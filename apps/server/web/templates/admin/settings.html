@@ -1,0 +1,25 @@
+{% extends "admin/_layout.html" %}
+{% block title %}{{ t("admin.tab.settings") }}{% endblock %}
+{% block admin_content %}
+<form method="post" class="form card narrow-left">
+  <label>{{ t("settings.server_name") }}
+    <input name="server_name" required maxlength="60" value="{{ values.server_name }}">
+    {% if errors.server_name %}<span class="error-text small">{{ t(errors.server_name) }}</span>{% endif %}
+  </label>
+  <label>{{ t("settings.registration_mode") }}
+    <select name="registration_mode">
+      {% for m in modes %}<option value="{{ m }}" {% if values.registration_mode == m %}selected{% endif %}>{{ t("settings.mode." ~ m) }}</option>{% endfor %}
+    </select>
+    <span class="muted small">{{ t("settings.registration_help") }}</span>
+  </label>
+  <label>{{ t("settings.unclaimed_ttl") }}
+    <input name="unclaimed_client_ttl_days" type="number" min="1" max="365" value="{{ values.unclaimed_client_ttl_days }}">
+    {% if errors.unclaimed_client_ttl_days %}<span class="error-text small">{{ t(errors.unclaimed_client_ttl_days) }}</span>{% endif %}
+  </label>
+  <label>{{ t("settings.ram_threshold") }}
+    <input name="ram_warning_threshold" type="number" min="1" max="50" value="{{ values.ram_warning_threshold }}">
+    {% if errors.ram_warning_threshold %}<span class="error-text small">{{ t(errors.ram_warning_threshold) }}</span>{% endif %}
+  </label>
+  <button type="submit" class="primary">{{ t("settings.save") }}</button>
+</form>
+{% endblock %}

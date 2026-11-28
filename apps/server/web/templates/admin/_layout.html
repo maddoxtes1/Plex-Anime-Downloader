@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ t("admin.title") }}</h1>
+<nav class="tabs" aria-label="{{ t('admin.title') }}">
+  {% for endpoint, key in (("admin.index", "admin.tab.overview"), ("admin.egresses", "admin.tab.egresses"), ("admin.settings", "admin.tab.settings")) %}
+  <a href="{{ url_for(endpoint) }}" {% if request.endpoint == endpoint %}aria-current="page"{% endif %}>{{ t(key) }}</a>
+  {% endfor %}
+  <span class="nav-disabled">{{ t("admin.tab.sources") }}</span>
+  <span class="nav-disabled">{{ t("admin.tab.crawlers") }}</span>
+  <span class="nav-disabled">{{ t("admin.tab.links") }}</span>
+  <span class="nav-disabled">{{ t("admin.tab.users") }}</span>
+</nav>
+{% if usable_count is defined and usable_count == 0 %}
+<p class="alert warn banner">{{ t("admin.scrapers_paused") }}
+  <a href="{{ url_for('admin.egresses') }}">{{ t("admin.add_egress_link") }}</a></p>
+{% endif %}
+{% for message in get_flashed_messages() %}
+<p class="alert ok" role="status">{{ t(message) }}</p>
+{% endfor %}
+{% block admin_content %}{% endblock %}
+{% endblock %}

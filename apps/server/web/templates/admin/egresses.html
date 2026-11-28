@@ -1,0 +1,7 @@
+{% extends "admin/_layout.html" %}
+{% block title %}{{ t("admin.tab.egresses") }}{% endblock %}
+{% block admin_content %}
+<p class="muted">{{ t("egress.intro") }}</p>
+{% include "admin/_egress_list.html" %}
+{% include "admin/_egress_form.html" %}
+{% endblock %}

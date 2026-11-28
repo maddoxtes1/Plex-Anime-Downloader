@@ -1,0 +1,12 @@
+{# Formulaire d'ajout d'une sortie. La réponse renvoie ce formulaire + la liste en hx-swap-oob. #}
+<form id="egress-form" class="form card add-form" hx-post="{{ url_for('admin.egresses_add') }}" hx-target="this" hx-swap="outerHTML">
+  <h2>{{ t("egress.add") }}</h2>
+  <label>{{ t("egress.name") }}
+    <input name="name" required maxlength="40" placeholder="vpn-1" value="{{ form_values.name if form_values else '' }}">
+  </label>
+  <label>{{ t("egress.url") }}
+    <input name="url" required placeholder="http://gluetun-1:8191" value="{{ form_values.url if form_values else '' }}">
+  </label>
+  {% if form_error %}<p class="alert error" role="alert">{{ t(form_error) }}</p>{% endif %}
+  <button type="submit" class="primary">{{ t("egress.add_submit") }}</button>
+</form>

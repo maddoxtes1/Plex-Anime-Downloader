@@ -1,0 +1,11 @@
+{% extends "admin/_layout.html" %}
+{% block title %}{{ t("admin.title") }}{% endblock %}
+{% block admin_content %}
+<section class="stats">
+  <div class="stat"><span class="stat-value">{{ stats.users }}</span><span class="muted">{{ t("admin.stat.users") }}</span></div>
+  <div class="stat"><span class="stat-value">{{ stats.clients }}</span><span class="muted">{{ t("admin.stat.clients") }}</span></div>
+  <div class="stat"><span class="stat-value">{{ stats.series }}</span><span class="muted">{{ t("admin.stat.series") }}</span></div>
+  <div class="stat"><span class="stat-value">{{ stats.links_pending }}</span><span class="muted">{{ t("admin.stat.links_pending") }}</span></div>
+  <div class="stat"><span class="stat-value">{{ usable_count }} / {{ egresses|length }}</span><span class="muted">{{ t("admin.stat.egresses") }}</span></div>
+</section>
+{% endblock %}
