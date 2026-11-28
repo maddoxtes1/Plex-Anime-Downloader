@@ -22,6 +22,16 @@
 </section>
 {% endif %}
 
+{% if public %}
+<section class="card">
+  <h2>{{ t("links.public_title") }}</h2>
+  <p>{{ t("links.public_help") }}</p>
+  <pre class="recovery-code">{{ base }}/link/{{ public }}</pre>
+  <form method="post" action="{{ url_for('admin.client_links_rotate') }}" data-confirm="{{ t('links.rotate_confirm') }}">
+    <button type="submit" class="small-button danger">{{ t("links.rotate") }}</button>
+  </form>
+</section>
+{% else %}
 <form method="post" action="{{ url_for('admin.client_links_create') }}" class="actions-left">
   {% if mode == "closed" %}
   <button type="button" class="primary" disabled>{{ t("links.create") }}</button>
@@ -30,6 +40,7 @@
   <button type="submit" class="primary">{{ t("links.create") }}</button>
   {% endif %}
 </form>
+{% endif %}
 
 {% if links %}
 <h2>{{ t("links.active") }}</h2>

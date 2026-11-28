@@ -376,9 +376,10 @@ def client_links():
         clients.purge_unclaimed(db, int(get_setting(db, "unclaimed_client_ttl_days", "7")))
     except ValueError:
         pass
+    mode = get_setting(db, "registration_mode")
     return render_template("admin/links.html", links=clients.active_links(db), all_clients=clients.all_clients(db),
-                           online=current_app.config["HUB"].online_ids(), base=public_base(),
-                           mode=get_setting(db, "registration_mode"), new_code=None)
+                           online=current_app.config["HUB"].online_ids(), base=public_base(), mode=mode,
+                           new_code=None, public=clients.public_code(db) if mode == "public" else None)
 
 
 @bp.post("/links")
@@ -391,11 +392,23 @@ def client_links_create():
     if get_setting(db, "registration_mode") == "closed":
         flash("links.closed")
         return redirect(url_for("admin.client_links"))
+    if get_setting(db, "registration_mode") == "public":
+        return redirect(url_for("admin.client_links"))   # en public : le lien fixe suffit
     code = clients.create_link(db, g.user["id"])
     # Le code n'est montré qu'une fois (seul son hash est gardé).
     return render_template("admin/links.html", links=clients.active_links(db), all_clients=clients.all_clients(db),
                            online=current_app.config["HUB"].online_ids(), base=public_base(),
-                           mode=get_setting(db, "registration_mode"), new_code=code)
+                           mode=get_setting(db, "registration_mode"), new_code=code, public=None)
+
+
+@bp.post("/links/public/rotate")
+@admin_required
+def client_links_rotate():
+    """Change le lien fixe du mode public (l'ancien arrête de marcher ; les clients déjà jumelés restent)."""
+    from apps.server.core import clients
+    clients.public_code(_db(), rotate=True)
+    flash("links.rotated")
+    return redirect(url_for("admin.client_links"))
 
 
 @bp.post("/clients/<int:client_id>/revoke")

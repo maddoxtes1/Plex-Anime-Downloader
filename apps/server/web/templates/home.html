@@ -5,9 +5,24 @@
   <p class="muted">{{ t("home.welcome") }}</p>
   <div class="actions">
     <a class="button primary" href="{{ url_for('pages.login') }}">{{ t("home.login") }}</a>
-    {% if registration_mode == "public" %}
-    <span class="button disabled" title="Phase 6">{{ t("home.add_client") }}</span>
-    {% endif %}
   </div>
 </section>
+{% if public_link %}
+<section class="card narrow">
+  <h2>{{ t("home.add_client") }}</h2>
+  <p>{{ t("home.public_help") }}</p>
+  <pre class="recovery-code">{{ public_link }}</pre>
+  <pre class="code-block">services:
+  client:
+    image: maddoxtes/plex-anime-downloader
+    environment:
+      MODE: client
+      LINK: {{ public_link }}
+    volumes:
+      - ./data:/data
+      - /chemin/vers/plex/anime:/downloads
+    restart: unless-stopped</pre>
+  <p class="muted small">{{ t("home.public_next") }}</p>
+</section>
+{% endif %}
 {% endblock %}

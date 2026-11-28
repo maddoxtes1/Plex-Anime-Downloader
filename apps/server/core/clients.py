@@ -46,11 +46,13 @@ def pair(db: Database, code: str, name: str, platform: str, client_version: str)
     if not NAME.match(name):
         name = "Client"
     now = int(time.time())
+    code = code.strip().upper()
     with db.transaction():
-        link = db.one("SELECT * FROM client_links WHERE code_hash = ?", (crypto.hash_token(code.strip().upper()),))
-        if link is None or link["used_at"] is not None or link["expires_at"] <= now:
-            raise ClientError("pair.bad_code", 403)
-        db.execute("UPDATE client_links SET used_at = ? WHERE code_hash = ?", (now, link["code_hash"]))
+        if not is_public_code(db, code):
+            link = db.one("SELECT * FROM client_links WHERE code_hash = ?", (crypto.hash_token(code),))
+            if link is None or link["used_at"] is not None or link["expires_at"] <= now:
+                raise ClientError("pair.bad_code", 403)
+            db.execute("UPDATE client_links SET used_at = ? WHERE code_hash = ?", (now, link["code_hash"]))
         token = crypto.new_token(32)
         client_id = db.execute(
             "INSERT INTO clients (token_hash, name, platform, client_version, created_at, last_seen) "
@@ -58,6 +60,26 @@ def pair(db: Database, code: str, name: str, platform: str, client_version: str)
             (crypto.hash_token(token), name, str(platform)[:60], str(client_version)[:30], now, now)).lastrowid
     log.info("Client jumelé : %s (#%s)", name, client_id)
     return client_id, token
+
+
+# --- Lien fixe du mode public (D41) ----------------------------------------------------------------
+
+def public_code(db: Database, rotate: bool = False) -> str:
+    """Code permanent et réutilisable du mode « public ». Créé au premier besoin ; `rotate` en
+    tire un nouveau (l'ancien ne marche plus). Gardé en clair : il est affiché à tout le monde."""
+    from apps.server.core.db import get_setting, set_setting
+    code = get_setting(db, "public_link_code")
+    if rotate or not code:
+        code = crypto.new_code(3)
+        set_setting(db, "public_link_code", code)
+    return code
+
+
+def is_public_code(db: Database, code: str) -> bool:
+    from apps.server.core.db import get_setting
+    stored = get_setting(db, "public_link_code")
+    return (get_setting(db, "registration_mode") == "public" and bool(stored)
+            and crypto.tokens_equal(crypto.hash_token(stored), crypto.hash_token(code)))
 
 
 def authenticate(db: Database, token: str | None):

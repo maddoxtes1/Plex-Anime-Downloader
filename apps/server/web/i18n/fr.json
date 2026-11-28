@@ -280,5 +280,12 @@
   "links.revoked": "Client révoqué.",
   "links.revoked_badge": "révoqué",
   "links.no_clients": "Aucun client pour l'instant.",
-  "links.closed": "Inscriptions fermées (Réglages) : aucun nouveau lien de client."
+  "links.closed": "Inscriptions fermées (Réglages) : aucun nouveau lien de client.",
+  "home.public_help": "Ce serveur est public : lance ton client avec ce lien (il est le même pour tout le monde), puis ouvre le lien de réclamation affiché dans les logs du client pour en devenir propriétaire.",
+  "home.public_next": "Le lien de réclamation, lui, est propre à ton client et reste secret : ne le partage pas.",
+  "links.public_title": "Lien fixe (mode public)",
+  "links.public_help": "En mode public, ce lien est le même pour tout le monde et sert autant de fois qu'il faut. Il est aussi affiché sur la page d'accueil. Chaque client doit ensuite être réclamé par son propriétaire ; les clients jamais réclamés sont supprimés après le délai réglé.",
+  "links.rotate": "Changer le lien",
+  "links.rotated": "Nouveau lien fixe : l'ancien ne marche plus (les clients déjà jumelés ne sont pas touchés).",
+  "links.rotate_confirm": "Changer le lien fixe ? L'ancien arrêtera de marcher pour les nouveaux clients."
 }

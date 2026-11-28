@@ -32,7 +32,13 @@ def home():
     if current_app.config.get("SETUP_CODE") is not None:
         return redirect(url_for("pages.setup"))
     db = current_app.config["DB"]
-    return render_template("home.html", registration_mode=get_setting(db, "registration_mode"))
+    mode = get_setting(db, "registration_mode")
+    link = None
+    if mode == "public":
+        from apps.server.core.clients import public_code
+        env = current_app.config["ENV_CONFIG"]
+        link = f"{env.public_url or request.host_url.rstrip('/')}/link/{public_code(db)}"
+    return render_template("home.html", registration_mode=mode, public_link=link)
 
 
 @bp.get("/setup")
