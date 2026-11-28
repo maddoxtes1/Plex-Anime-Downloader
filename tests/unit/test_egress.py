@@ -81,7 +81,7 @@ class EgressUnitTest(unittest.TestCase):
         egress_id = eg.add_egress(self.db, "a", "http://a:8191")
         row = self.db.one("SELECT * FROM egresses WHERE id = ?", (egress_id,))
         result = eg.check_egress(self.db, row, client_factory=FakeClient)
-        self.assertEqual(result, {"ok": True, "status": "ok", "ip": "185.1.2.3"})
+        self.assertEqual(result, {"ok": True, "status": "ok", "ip": "185.1.2.3", "proxy_ip": None})
         FakeClient.healthy = False
         try:
             row = self.db.one("SELECT * FROM egresses WHERE id = ?", (egress_id,))

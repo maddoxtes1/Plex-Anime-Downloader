@@ -7,6 +7,10 @@
   <label>{{ t("egress.url") }}
     <input name="url" required placeholder="http://gluetun-1:8191" value="{{ form_values.url if form_values else '' }}">
   </label>
+  <label>{{ t("egress.proxy") }}
+    <input name="proxy_url" placeholder="http://gluetun-1:8888" value="{{ form_values.proxy_url if form_values else '' }}">
+    <span class="muted small">{{ t("egress.proxy_help") }}</span>
+  </label>
   {% if form_error %}<p class="alert error" role="alert">{{ t(form_error) }}</p>{% endif %}
   <button type="submit" class="primary">{{ t("egress.add_submit") }}</button>
 </form>

@@ -1,7 +1,6 @@
-{# Liens externes d'une œuvre AniList : page AniList et page MyAnimeList (si AniList connaît l'ID MAL). #}
+{# Liens externes d'une œuvre AniList : page AniList. #}
 {% macro media_links(media, cls="ext-links") -%}
 <span class="{{ cls }}">
   {%- if media.site_url %}<a href="{{ media.site_url }}" target="_blank" rel="noopener noreferrer">AniList ↗</a>{% endif -%}
-  {%- if media.mal_id %}<a href="https://myanimelist.net/anime/{{ media.mal_id }}" target="_blank" rel="noopener noreferrer">MAL ↗</a>{% endif -%}
 </span>
 {%- endmacro %}

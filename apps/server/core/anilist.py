@@ -38,7 +38,6 @@ MIN_MARGIN = 5              # écart minimum avec le 2e candidat pour associer a
 
 MEDIA_FIELDS = """
   id
-  idMal
   title { romaji english native }
   synonyms
   coverImage { extraLarge large }
@@ -246,7 +245,7 @@ def save_media(db: Database, media: dict) -> int:
          media.get("format"), media.get("episodes"), media.get("status"),
          json.dumps(media.get("genres") or [], ensure_ascii=False), media.get("siteUrl"),
          media.get("averageScore"), ", ".join(studios) or None, json.dumps(streaming, ensure_ascii=False),
-         DETAILS_VERSION, media.get("idMal"), int(time.time())),
+         DETAILS_VERSION, None, int(time.time())),   # mal_id : plus utilisé (AniList seulement)
     )
     return media["id"]
 

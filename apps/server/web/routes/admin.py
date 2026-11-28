@@ -70,7 +70,7 @@ def egresses_list():
 def egresses_add():
     error = None
     try:
-        new_id = eg.add_egress(_db(), request.form.get("name"), request.form.get("url"))
+        new_id = eg.add_egress(_db(), request.form.get("name"), request.form.get("url"), request.form.get("proxy_url"))
     except eg.EgressError as exc:
         error = exc.key
     else:
@@ -148,8 +148,45 @@ def crawlers():
     db = _db()
     rows = db.all("SELECT c.*, s.name AS source_name FROM crawlers c JOIN sources s ON s.id = c.source_id "
                   "ORDER BY s.name, c.kind, c.id")
+    from apps.server.core import links
     items = [{**dict(r), "cursor": crawler_cursor(r)} for r in rows]
-    return render_template("admin/crawlers.html", crawlers=items, **egress_context())
+    sources = db.all("SELECT id, name FROM sources WHERE name IN (%s)" % ",".join("?" * len(links.RESOLVERS)),
+                     tuple(links.RESOLVERS))
+    progress = {s["id"]: links.progress(db, s["id"]) for s in sources}
+    return render_template("admin/crawlers.html", crawlers=items, link_sources=sources, progress=progress,
+                           **egress_context())
+
+
+@bp.post("/crawlers/add")
+@admin_required
+def crawlers_add():
+    """Un crawler de liens de plus (typiquement : une sortie / une IP de plus)."""
+    from apps.server.core import links
+    db = _db()
+    source = db.one("SELECT id, name FROM sources WHERE id = ?", (request.form.get("source_id", type=int),))
+    if source is None or source["name"] not in links.RESOLVERS:
+        return redirect(url_for("admin.crawlers"))
+    egress_id = request.form.get("egress_id", type=int)
+    if egress_id is not None and db.one("SELECT 1 FROM egresses WHERE id = ?", (egress_id,)) is None:
+        egress_id = None
+    db.execute("INSERT INTO crawlers (source_id, kind, egress_id, delay_ms, enabled) VALUES (?, 'links', ?, 1500, 1)",
+               (source["id"], egress_id))
+    flash("crawlers.added")
+    return redirect(url_for("admin.crawlers"))
+
+
+@bp.post("/crawlers/<int:crawler_id>/delete")
+@admin_required
+def crawlers_delete(crawler_id: int):
+    db = _db()
+    row = db.one("SELECT kind, source_id FROM crawlers WHERE id = ?", (crawler_id,))
+    # On garde au moins un crawler de chaque type par source (le gestionnaire le recréerait de toute façon).
+    if row is not None and db.one("SELECT COUNT(*) AS n FROM crawlers WHERE kind = ? AND source_id = ?",
+                                  (row["kind"], row["source_id"]))["n"] > 1:
+        db.execute("UPDATE episode_links SET locked_by = NULL WHERE locked_by = ?", (crawler_id,))
+        db.execute("DELETE FROM crawlers WHERE id = ?", (crawler_id,))
+        flash("crawlers.deleted")
+    return redirect(url_for("admin.crawlers"))
 
 
 @bp.post("/crawlers/<int:crawler_id>")
@@ -163,9 +200,6 @@ def crawlers_update(crawler_id: int):
     egress_id = int(egress_raw) if egress_raw.isdigit() else None
     if egress_id is not None and db.one("SELECT 1 FROM egresses WHERE id = ?", (egress_id,)) is None:
         egress_id = None
-    if row["kind"] == "links" and egress_id is None:
-        flash("crawlers.links_need_egress")
-        return redirect(url_for("admin.crawlers"))
     delay = request.form.get("delay_ms", "")
     delay_ms = min(max(int(delay), 200), 60000) if delay.isdigit() else row["delay_ms"]
     db.execute("UPDATE crawlers SET egress_id = ?, delay_ms = ?, enabled = ? WHERE id = ?",

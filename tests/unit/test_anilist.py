@@ -89,7 +89,6 @@ class MatchTest(unittest.TestCase):
         self.assertEqual(series["cover_url"], "https://img/10.jpg")
         self.assertEqual(series["description"], "Une histoire.\nFin & suite’.")  # balises et entités retirées
         self.assertEqual(self.db.one("SELECT action FROM anilist_history")["action"], "auto_match")
-        self.assertEqual(self.db.one("SELECT mal_id FROM anilist_media WHERE id = 10")["mal_id"], 1010)
 
     def test_uncertain_goes_to_review(self):
         s2 = self.add_season(2, episodes=12)

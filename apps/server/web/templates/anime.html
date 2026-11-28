@@ -24,9 +24,6 @@
         {% if main_media and main_media.site_url %}
         <a class="button ghost" href="{{ main_media.site_url }}" target="_blank" rel="noopener noreferrer">AniList ↗</a>
         {% endif %}
-        {% if main_media and main_media.mal_id %}
-        <a class="button ghost" href="https://myanimelist.net/anime/{{ main_media.mal_id }}" target="_blank" rel="noopener noreferrer">MyAnimeList ↗</a>
-        {% endif %}
         {% for s in sources %}
         <a class="button ghost" href="{{ s.base_url }}{{ s.path }}" target="_blank" rel="noopener noreferrer">{{ s.source_name }} ↗</a>
         {% endfor %}

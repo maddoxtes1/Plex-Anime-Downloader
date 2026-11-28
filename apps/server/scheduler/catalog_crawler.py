@@ -211,7 +211,8 @@ class CatalogCrawler:
 
 
 class CatalogCrawlerManager:
-    """Crée une ligne `crawlers` de catalogue par source si besoin, et un thread par crawler."""
+    """Crée les lignes `crawlers` par défaut (un de catalogue et un de liens par source)
+    et garde un thread par crawler : un crawler ajouté dans l'admin démarre tout seul."""
 
     def __init__(self, db: Database, check_interval: int = 30):
         self.db = db
@@ -220,24 +221,31 @@ class CatalogCrawlerManager:
         self._threads: dict[int, threading.Thread] = {}
 
     def ensure_rows(self) -> None:
+        from apps.server.core.links import RESOLVERS
         for source in self.db.all("SELECT id, name FROM sources"):
-            if source["name"] not in SOURCES:
-                continue
-            if self.db.one("SELECT 1 FROM crawlers WHERE source_id = ? AND kind = 'catalog'", (source["id"],)) is None:
-                self.db.execute("INSERT INTO crawlers (source_id, kind, egress_id, delay_ms, enabled) "
-                                "VALUES (?, 'catalog', NULL, 1500, 1)", (source["id"],))
+            wanted = []
+            if source["name"] in SOURCES:
+                wanted.append(("catalog", 1500))
+            if source["name"] in RESOLVERS:
+                wanted.append(("links", 1500))
+            for kind, delay in wanted:
+                if self.db.one("SELECT 1 FROM crawlers WHERE source_id = ? AND kind = ?", (source["id"], kind)) is None:
+                    self.db.execute("INSERT INTO crawlers (source_id, kind, egress_id, delay_ms, enabled) "
+                                    "VALUES (?, ?, NULL, ?, 1)", (source["id"], kind, delay))
 
     def start(self) -> None:
         self.ensure_rows()
         threading.Thread(target=self._supervise, name="crawler-manager", daemon=True).start()
 
     def _supervise(self) -> None:
+        from apps.server.scheduler.link_crawler import LinkCrawler
         while not self.stop.is_set():
-            for row in self.db.all("SELECT id FROM crawlers WHERE kind = 'catalog'"):
+            for row in self.db.all("SELECT id, kind FROM crawlers"):
                 thread = self._threads.get(row["id"])
                 if thread is None or not thread.is_alive():
-                    crawler = CatalogCrawler(self.db, row["id"], stop=self.stop)
-                    thread = threading.Thread(target=crawler.run, name=f"catalog-{row['id']}", daemon=True)
+                    cls = CatalogCrawler if row["kind"] == "catalog" else LinkCrawler
+                    crawler = cls(self.db, row["id"], stop=self.stop)
+                    thread = threading.Thread(target=crawler.run, name=f"{row['kind']}-{row['id']}", daemon=True)
                     thread.start()
                     self._threads[row["id"]] = thread
             self.stop.wait(self.check_interval)

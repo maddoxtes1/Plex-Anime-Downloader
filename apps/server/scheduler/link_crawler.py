@@ -1,0 +1,120 @@
+"""Crawler de liens (étage 2, D13 / D39) : un thread par ligne `crawlers` de type `links`.
+
+Chaque crawler a sa sortie : il passe par le proxy HTTP du Gluetun de la sortie (même IP VPN
+que son Flaresolverr) ou en direct (IP du serveur) s'il n'a pas de sortie / pas de proxy.
+Plusieurs crawlers de liens = plusieurs IP qui se partagent la même file.
+"""
+from __future__ import annotations
+
+import random
+import threading
+import time
+from typing import Callable
+
+from apps.server.core import egress as eg
+from apps.server.core import links
+from apps.shared.db import Database
+from apps.shared.log import get_logger
+
+log = get_logger("crawler.links")
+
+IDLE_WAIT = 30
+RATE_LIMIT_WAIT = 30            # si le site ne donne pas de Retry-After
+MAX_SLOWDOWN = 8                # délai normal x8 au plus après des limites
+BANNED_AFTER = 3                # 403 ou limites d'affilée avant de mettre la sortie en pause
+
+
+class LinkCrawler:
+    def __init__(self, db: Database, crawler_id: int, stop: threading.Event | None = None,
+                 sleep: Callable[[float], None] | None = None, resolver_factory=None):
+        self.db = db
+        self.crawler_id = crawler_id
+        self.stop = stop or threading.Event()
+        self._sleep = sleep or (lambda s: self.stop.wait(s))
+        self.resolver_factory = resolver_factory or self._default_resolver
+        self.slowdown = 1.0
+        self.strikes = 0
+
+    def _row(self):
+        return self.db.one(
+            "SELECT c.*, s.name AS source_name, s.base_url, s.enabled AS source_enabled, "
+            "e.proxy_url, e.name AS egress_name FROM crawlers c JOIN sources s ON s.id = c.source_id "
+            "LEFT JOIN egresses e ON e.id = c.egress_id WHERE c.id = ?", (self.crawler_id,))
+
+    @staticmethod
+    def _default_resolver(row):
+        cls = links.RESOLVERS.get(row["source_name"])
+        return cls(row["base_url"], proxy_url=row["proxy_url"]) if cls else None
+
+    def _pause(self) -> None:
+        row = self.db.one("SELECT delay_ms FROM crawlers WHERE id = ?", (self.crawler_id,))
+        delay = (row["delay_ms"] if row else 1500) / 1000 * self.slowdown
+        self._sleep(delay * random.uniform(0.8, 1.3))
+
+    def step(self) -> str:
+        row = self._row()
+        if row is None:
+            return "deleted"
+        if not row["enabled"] or not row["source_enabled"]:
+            return "disabled"
+        if not eg.usable_egresses(self.db):
+            return "no_egress"                       # D11 : sans sortie OK, les scrapers sont en pause
+        if row["egress_id"] is not None and row["egress_id"] not in {e["id"] for e in eg.usable_egresses(self.db)}:
+            return "egress_unavailable"              # sa sortie est en pause / hors ligne
+        resolver = self.resolver_factory(row)
+        if resolver is None:
+            return "unsupported"
+
+        link = links.claim(self.db, row["source_id"], self.crawler_id)
+        if link is None:
+            return "idle"
+        try:
+            url = resolver.resolve(link)
+        except links.RateLimited as exc:
+            links.release(self.db, link["id"])
+            self.slowdown = min(self.slowdown * 2, MAX_SLOWDOWN)
+            self.strikes += 1
+            log.warning("[%s] limité par le site, pause %s s (ralenti x%g)", row["source_name"],
+                        exc.retry_after or RATE_LIMIT_WAIT, self.slowdown)
+            if self.strikes >= BANNED_AFTER and row["egress_id"] is not None:
+                eg.record_failure(self.db, row["egress_id"], banned=True)
+                self.strikes = 0
+            self._sleep(min(exc.retry_after or RATE_LIMIT_WAIT, 300))
+            return "rate_limited"
+        except links.Blocked as exc:
+            links.release(self.db, link["id"])
+            self.strikes += 1
+            log.warning("[%s] bloqué (%s)", row["source_name"], exc)
+            if row["egress_id"] is not None and self.strikes >= BANNED_AFTER:
+                eg.record_failure(self.db, row["egress_id"], banned=True)
+                self.strikes = 0
+            self._sleep(RATE_LIMIT_WAIT)
+            return "blocked"
+        except links.NetworkError as exc:
+            links.release(self.db, link["id"], delay=60)
+            log.warning("[%s] réseau / proxy : %s", row["source_name"], exc)
+            self._sleep(RATE_LIMIT_WAIT)
+            return "network"
+        except links.LinkError as exc:
+            result = links.mark_failed(self.db, link["id"], str(exc))
+            self.strikes = 0
+            self._pause()
+            return f"failed_{result}"
+        result = links.mark_ok(self.db, link["id"], url)
+        self.strikes = 0
+        self.slowdown = max(1.0, self.slowdown * 0.9)   # on réaccélère doucement
+        self._pause()
+        return result
+
+    def run(self) -> None:
+        while not self.stop.is_set():
+            try:
+                result = self.step()
+            except Exception:
+                log.exception("Erreur inattendue dans le crawler de liens %s", self.crawler_id)
+                result = "error"
+                self._sleep(IDLE_WAIT)
+            if result == "deleted":
+                return
+            if result in ("disabled", "no_egress", "egress_unavailable", "unsupported", "idle"):
+                self._sleep(IDLE_WAIT)
