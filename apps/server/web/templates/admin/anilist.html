@@ -1,0 +1,83 @@
+{% extends "admin/_layout.html" %}
+{% block title %}{{ t("admin.tab.anilist") }}{% endblock %}
+{% block admin_content %}
+<p class="muted">{{ t("anilist.intro", auto=auto, review=review) }}</p>
+<section class="stats">
+  {% for key in ("matched", "manual", "review", "not_found", "pending") %}
+  <div class="stat"><span class="stat-value">{{ stats.get(key, 0) }}</span><span class="muted">{{ t("anilist.status." ~ key) }}</span></div>
+  {% endfor %}
+</section>
+
+{% if merges %}
+<h2>{{ t("merge.title") }}</h2>
+<div class="table">
+  {% for m in merges %}
+  <article class="row review">
+    <div class="row-main"><span class="badge status-paused">{{ t("merge.proposed") }}</span>
+      <span class="muted small">{{ m.merge.reason }}</span></div>
+    <div class="merge-sides">
+      {% for side in m.sides %}
+      <div class="merge-side">
+        {% if side.series.cover_url %}<img src="{{ side.series.cover_url }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% endif %}
+        <div class="small">
+          <strong><a href="{{ url_for('pages.anime', series_id=side.series.id) }}">{{ side.series.title }}</a></strong>
+          {% if loop.first %}<span class="muted">({{ t("merge.kept") }})</span>{% endif %}<br>
+          {% for l in side.links %}<a href="{{ l.url }}" target="_blank" rel="noopener noreferrer">{{ l.source }} ↗</a> {% endfor %}<br>
+          <span class="muted">{% for s in side.seasons %}S{{ s.number }}{% if s.anilist_id %} → {{ s.anilist_id }}{% endif %}{% if not loop.last %} · {% endif %}{% endfor %}</span>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="row-actions">
+      <form method="post" action="{{ url_for('admin.merge_decide', merge_id=m.merge.id) }}"><input type="hidden" name="action" value="approve"><button class="small-button" type="submit">{{ t("merge.approve") }}</button></form>
+      <form method="post" action="{{ url_for('admin.merge_decide', merge_id=m.merge.id) }}"><input type="hidden" name="action" value="reject"><button class="small-button danger" type="submit">{{ t("merge.reject") }}</button></form>
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% endif %}
+
+<h2>{{ t("anilist.to_check") }}</h2>
+{% if not queue %}<p class="muted">{{ t("anilist.nothing") }}</p>{% endif %}
+<div class="table">
+  {% for item in queue %}{% set s = item.season %}
+  <article class="row review">
+    <div class="row-main">
+      <strong>{{ s.source_title }}</strong> <span class="muted">· {{ s.label }}</span>
+      <span class="badge status-{{ 'paused' if s.anilist_status == 'review' else 'offline' }}">{{ t("anilist.status." ~ s.anilist_status) }}</span>
+      <code class="small">{{ s.anilist_query }}</code>
+    </div>
+    <div class="row-meta small">
+      {% for l in item.links %}
+      <a href="{{ l.url }}/" target="_blank" rel="noopener noreferrer">{{ l.source }} · {{ l.lang|upper }} · {{ t("anime.episodes", n=l.episode_count) }} ↗</a>
+      {% endfor %}
+    </div>
+    <div class="candidates">
+      {% for c in item.candidates %}
+      <form method="post" action="{{ url_for('admin.anilist_decide', season_id=s.id) }}" class="candidate {% if c.media.id == s.anilist_id %}proposed{% endif %}">
+        {% if c.media.cover_url %}<img src="{{ c.media.cover_url }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% endif %}
+        <span class="small"><strong>{{ c.title }}</strong><br>{{ c.media.format or "?" }} · {{ c.media.year or "?" }} · {{ c.media.episodes or "?" }} ép.</span>
+        <span class="badge">{{ t("anilist.score", n=c.score) }}</span>
+        <input type="hidden" name="action" value="approve">
+        <input type="hidden" name="anilist_id" value="{{ c.media.id }}">
+        <button type="submit" class="small-button">{{ t("anilist.choose") }}</button>
+      </form>
+      {% endfor %}
+    </div>
+    <div class="row-actions">
+      <form method="post" action="{{ url_for('admin.anilist_decide', season_id=s.id) }}" class="inline-form">
+        <input type="hidden" name="action" value="manual">
+        <input name="manual_id" placeholder="{{ t('anilist.manual_placeholder') }}" required>
+        <button type="submit" class="small-button">{{ t("anilist.manual") }}</button>
+      </form>
+      {% if s.anilist_status == "review" %}
+      <form method="post" action="{{ url_for('admin.anilist_decide', season_id=s.id) }}">
+        <input type="hidden" name="action" value="reject">
+        <button type="submit" class="small-button danger">{{ t("anilist.reject") }}</button>
+      </form>
+      {% endif %}
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% endblock %}

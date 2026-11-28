@@ -1,0 +1,25 @@
+<section id="catalogue-results">
+  <p class="muted small">{{ t("catalogue.count", n=total) }}</p>
+  {% if series %}
+  <div class="grid">
+    {% for s in series %}
+    <a class="poster" href="{{ url_for('pages.anime', series_id=s.id) }}">
+      {% if s.cover_url %}<img src="{{ s.cover_url }}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">{% else %}<span class="poster-empty"></span>{% endif %}
+      <span class="poster-title">{{ s.title }}</span>
+      {% if s.year %}<span class="poster-year muted small">{{ s.year }}</span>{% endif %}
+    </a>
+    {% endfor %}
+  </div>
+  {% if pages > 1 %}
+  <nav class="pager" aria-label="Pages">
+    {% if page > 1 %}<a class="button" href="{{ url_for('pages.catalogue', q=query or None, page=page - 1) }}"
+       hx-get="{{ url_for('pages.catalogue', q=query or None, page=page - 1) }}" hx-target="#catalogue-results" hx-swap="outerHTML" hx-push-url="true">←</a>{% endif %}
+    <span class="muted">{{ page }} / {{ pages }}</span>
+    {% if page < pages %}<a class="button" href="{{ url_for('pages.catalogue', q=query or None, page=page + 1) }}"
+       hx-get="{{ url_for('pages.catalogue', q=query or None, page=page + 1) }}" hx-target="#catalogue-results" hx-swap="outerHTML" hx-push-url="true">→</a>{% endif %}
+  </nav>
+  {% endif %}
+  {% else %}
+  <p class="muted empty">{{ t("catalogue.no_result") if query else t("catalogue.empty") }}</p>
+  {% endif %}
+</section>

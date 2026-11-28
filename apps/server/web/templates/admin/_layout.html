@@ -2,11 +2,10 @@
 {% block content %}
 <h1>{{ t("admin.title") }}</h1>
 <nav class="tabs" aria-label="{{ t('admin.title') }}">
-  {% for endpoint, key in (("admin.index", "admin.tab.overview"), ("admin.egresses", "admin.tab.egresses"), ("admin.settings", "admin.tab.settings")) %}
+  {% for endpoint, key in (("admin.index", "admin.tab.overview"), ("admin.egresses", "admin.tab.egresses"), ("admin.crawlers", "admin.tab.crawlers"), ("admin.anilist", "admin.tab.anilist"), ("admin.series_list", "admin.tab.series"), ("admin.history", "admin.tab.history"), ("admin.settings", "admin.tab.settings")) %}
   <a href="{{ url_for(endpoint) }}" {% if request.endpoint == endpoint %}aria-current="page"{% endif %}>{{ t(key) }}</a>
   {% endfor %}
   <span class="nav-disabled">{{ t("admin.tab.sources") }}</span>
-  <span class="nav-disabled">{{ t("admin.tab.crawlers") }}</span>
   <span class="nav-disabled">{{ t("admin.tab.links") }}</span>
   <span class="nav-disabled">{{ t("admin.tab.users") }}</span>
 </nav>

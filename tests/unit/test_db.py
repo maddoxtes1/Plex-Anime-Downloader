@@ -17,14 +17,14 @@ class MigrationTest(unittest.TestCase):
 
     def test_server_schema(self):
         db = open_server_db(self.dir / "server.db")
-        self.assertEqual(db.version, 1)
+        self.assertEqual(db.version, len(list((Path(__file__).parents[2] / "apps/server/core/migrations").glob("*.sql"))))
         self.assertEqual(get_setting(db, "registration_mode"), "invite")
         set_setting(db, "registration_mode", "public")
         self.assertEqual(get_setting(db, "registration_mode"), "public")
         names = [r["name"] for r in db.all("SELECT name FROM sources ORDER BY name")]
         self.assertEqual(names, ["anime-sama", "franime"])
         # Réouverture : rien n'est rejoué.
-        self.assertEqual(open_server_db(self.dir / "server.db").version, 1)
+        self.assertEqual(open_server_db(self.dir / "server.db").version, db.version)
 
     def test_link_score_bounds(self):
         db = open_server_db(self.dir / "server.db")

@@ -137,3 +137,109 @@ code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; word-bre
   .row-meta, .row > p { grid-column: 1; }
   .row-actions { grid-column: 2; grid-row: 1 / span 3; }
 }
+
+/* --- Catalogue et fiche --------------------------------------------------- */
+.poster { display: flex; flex-direction: column; gap: .35rem; text-decoration: none; }
+.poster img, .poster-empty {
+  width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 10px;
+  background: var(--surface-2); border: 1px solid var(--border);
+}
+.poster-empty { display: block; }
+.poster-title { font-weight: 600; font-size: .95rem; line-height: 1.3; }
+.poster:hover .poster-title { text-decoration: underline; }
+.pager { display: flex; align-items: center; justify-content: center; gap: 1rem; margin-top: 1.5rem; }
+.anime { display: grid; gap: 1.25rem; margin-bottom: 1rem; }
+.anime-cover img { width: 100%; max-width: 320px; border-radius: 12px; border: 1px solid var(--border); }
+.description { white-space: pre-line; max-width: 70ch; }
+@media (min-width: 768px) {
+  .anime { grid-template-columns: 280px 1fr; align-items: start; }
+}
+.crawler-form { align-items: end; }
+.crawler-form label { display: flex; flex-direction: column; gap: .2rem; }
+.crawler-form input[type=number] { width: 8rem; }
+label.checkbox { flex-direction: row !important; align-items: center; gap: .4rem; }
+label.checkbox input { width: auto; }
+
+/* --- Indexation AniList --------------------------------------------------- */
+.candidates { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: .5rem; }
+.candidate { display: grid; grid-template-columns: 48px 1fr; gap: .25rem .6rem; align-items: center;
+  padding: .5rem; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); }
+.candidate.proposed { border-color: var(--accent); }
+.candidate img { width: 48px; height: 68px; object-fit: cover; border-radius: 6px; grid-row: span 3; }
+.inline-form { display: flex; gap: .5rem; flex-wrap: wrap; }
+.inline-form input { width: auto; flex: 1 1 12rem; }
+.row.review { grid-template-columns: 1fr !important; }
+.row.review .row-actions { grid-column: 1; grid-row: auto; }
+.season-anilist { display: flex; gap: .75rem; align-items: center; }
+.season-anilist img { width: 46px; height: 66px; object-fit: cover; border-radius: 6px; }
+.genres { display: flex; flex-wrap: wrap; gap: .35rem; }
+
+/* --- Fiche anime façon Emby ------------------------------------------------- */
+.hero {
+  position: relative; overflow: hidden; isolation: isolate;
+  margin: -1.25rem -1rem 1.5rem; padding: 1.5rem 1rem 2rem;
+}
+.hero-bg {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2;
+  filter: blur(6px) saturate(1.1); transform: scale(1.06); opacity: .45;
+}
+.hero::after {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(180deg, transparent 0%, var(--bg) 92%),
+              linear-gradient(90deg, var(--bg) 0%, transparent 70%);
+}
+.hero-content { display: grid; gap: 1.25rem; max-width: 1200px; margin: 0 auto; }
+.hero-cover img, .hero-cover .poster-empty {
+  width: 100%; max-width: 220px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 10px;
+  box-shadow: 0 10px 30px rgb(0 0 0 / .45); display: block;
+}
+.hero-info h1 { font-size: 2rem; margin-bottom: .4rem; }
+.hero-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .9rem; margin: 0 0 1rem; font-size: .9rem; }
+.hero-meta .score { color: var(--warn); font-weight: 700; }
+.hero-meta .tag { border: 1px solid var(--text); border-radius: 4px; padding: 0 .35rem; font-size: .75rem; }
+.hero-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
+.button.ghost { background: rgb(127 127 127 / .18); border-color: transparent; }
+.hero-description { max-width: 75ch; white-space: pre-line; line-height: 1.55; margin: 0;
+  display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
+@media (min-width: 768px) {
+  .hero { padding: 2.5rem 1.5rem 3rem; }
+  .hero-content { grid-template-columns: 220px 1fr; align-items: start; }
+}
+
+.episode-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-bottom: 1rem; }
+.pill-select { width: auto; font-weight: 700; font-size: 1.05rem; padding: .35rem .8rem;
+  border-radius: 999px; background: var(--surface); }
+.episode-bar-info a { color: inherit; }
+.episode-row {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(220px, 260px); gap: 1rem;
+  overflow-x: auto; padding-bottom: .75rem; scroll-snap-type: x proximity;
+}
+.episode-card { scroll-snap-align: start; }
+.episode-thumb { position: relative; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden;
+  background: var(--surface-2); border: 1px solid var(--border); }
+.episode-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.episode-thumb .thumb-fallback { filter: blur(2px) brightness(.6); object-position: top; }
+.thumb-empty { display: block; width: 100%; height: 100%; }
+.episode-ok { position: absolute; top: .4rem; right: .4rem; width: 1.5rem; height: 1.5rem; border-radius: 50%;
+  display: grid; place-items: center; background: var(--ok); color: #fff; font-size: .85rem; font-weight: 700; }
+.episode-title { margin: .45rem 0 .1rem; font-size: .9rem; line-height: 1.3;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.episode-card p.small { margin: 0; }
+.merge-sides { display: grid; gap: .75rem; }
+@media (min-width: 768px) { .merge-sides { grid-template-columns: 1fr 1fr; } }
+.merge-side { display: flex; gap: .6rem; align-items: flex-start; padding: .5rem; border: 1px solid var(--border); border-radius: 10px; }
+.merge-side img { width: 46px; height: 66px; object-fit: cover; border-radius: 6px; }
+
+/* --- Édition des séries ----------------------------------------------------- */
+a.series-row { text-decoration: none; }
+a.series-row:hover strong { text-decoration: underline; }
+.series-row img, .mini-cover { width: 34px; height: 48px; object-fit: cover; border-radius: 4px; }
+.edit-block { margin-bottom: 1rem; }
+.edit-head { display: flex; gap: 1rem; align-items: flex-end; }
+.edit-head img { width: 70px; border-radius: 8px; }
+.grow { flex: 1 1 auto; }
+.inline-form label.grow { display: flex; flex-direction: column; gap: .3rem; font-weight: 600; }
+.edit-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.narrow-input { width: 5rem !important; flex: 0 0 auto !important; }
+.row.is-hidden { opacity: .55; }
+.inline-form label input { flex: none; width: 100%; }

@@ -1,0 +1,265 @@
+"""Phase 4 : parseurs Anime-Sama, enregistrement du catalogue, crawler, pages du site."""
+import tempfile
+import unittest
+from pathlib import Path
+
+from apps.server.core import egress as eg
+from apps.server.core.db import open_server_db
+from apps.shared.env import load_env
+
+FIXTURES = Path(__file__).resolve().parent.parent / "fixtures" / "anime_sama"
+
+try:
+    import bs4  # noqa: F401
+    from apps.server.core import catalog
+    from apps.server.scheduler.catalog_crawler import CatalogCrawler, CatalogCrawlerManager
+    from apps.server.scrapers import anime_sama as asm
+    from apps.server.scrapers.base import BlockedError, CatalogItem, NotFoundError
+    READY = True
+except ImportError:
+    READY = False
+
+
+def fixture(name: str) -> str:
+    return (FIXTURES / name).read_text(encoding="utf-8")
+
+
+ROUTES = {
+    "/catalogue/?type[]=Anime&page=1": "catalogue.html",
+    "/catalogue/alpha-show/": "anime.html",
+    "/catalogue/alpha-show/saison1/vostfr/": "season.html",
+    "/catalogue/alpha-show/saison1/vf/": "season_empty.html",
+    "/catalogue/alpha-show/saison2/vostfr/": "season.html",
+    "/catalogue/alpha-show/saison2/vf/": "season_empty.html",
+    "/catalogue/alpha-show/saison2-2/vostfr/": "season.html",
+    "/catalogue/alpha-show/saison2-2/vf/": "season_empty.html",
+    # saison1 existe, mais /catalogue/alpha-show/saison9/... n'existe pas (404)
+    "/catalogue/gamma-tv/": "anime_unrendered.html",
+    "/catalogue/gamma-tv/saison1/vf/": "season.html",
+    "/catalogue/gamma-tv/saison1/vostfr/": "season_empty.html",
+    "/planning/": "planning.html",
+}
+
+
+class FakeFetcher:
+    def __init__(self, routes=None, blocked=False):
+        self.routes = dict(ROUTES if routes is None else routes)
+        self.blocked = blocked
+        self.calls = []
+
+    def get(self, url, referer=None):
+        path = url.split("anime-sama.to", 1)[-1]
+        self.calls.append(path)
+        if self.blocked:
+            raise BlockedError("403")
+        if path not in self.routes:
+            raise NotFoundError(path)
+        value = self.routes[path]
+        return value if value.lstrip().startswith("<") else fixture(value)  # HTML brut ou nom de fichier
+
+
+@unittest.skipUnless(READY, "beautifulsoup4 absent (lancer dans Docker)")
+class ParserTest(unittest.TestCase):
+    def test_catalog(self):
+        page = asm.parse_catalog_page(fixture("catalogue.html"), 1)
+        self.assertEqual([i.key for i in page.items], ["alpha-show", "gamma-tv"])  # les scans sont ignorés
+        self.assertEqual(page.last_page, 12)
+        self.assertEqual(page.items[1].title, "Gamma TV")  # nom provisoire seulement (D32)
+
+    def test_series(self):
+        item = CatalogItem("alpha-show", "Alpha Show", "/catalogue/alpha-show/")
+        details = asm.parse_series_page(fixture("anime.html"), item)
+        self.assertEqual(details.title, "Alpha Show")
+        self.assertFalse(hasattr(details, "genres"))  # les infos viennent d'AniList (D32)
+        self.assertEqual([(s.number, s.part, s.lang) for s in details.seasons], [(1, 1, "vostfr"), (2, 1, "vostfr"), (2, 2, "vostfr"), (9, 1, "vostfr")])
+        self.assertEqual(details.seasons[2].path, "/catalogue/alpha-show/saison2-2")
+
+    def test_series_without_rendering(self):
+        item = CatalogItem("gamma-tv", "Gamma TV", "/catalogue/gamma-tv/")
+        details = asm.parse_series_page(fixture("anime_unrendered.html"), item)
+        self.assertEqual([(s.number, s.lang) for s in details.seasons], [(1, "vf")])
+
+    def test_season(self):
+        page = asm.parse_season_page(fixture("season.html"), "/catalogue/x/saison1/vostfr", "vostfr")
+        self.assertEqual(page.available_langs, ["vostfr", "vf"])
+        self.assertEqual(page.jeton, "jeton-de-test")
+        self.assertEqual([[r.link_key for r in ep] for ep in page.episodes], [["101", "201"], ["102"], ["103", "203"]])
+        empty = asm.parse_season_page(fixture("season_empty.html"), "/x", "vostfr")
+        self.assertEqual(empty.episode_count, 0)
+
+    def test_planning(self):
+        items = asm.parse_planning(fixture("planning.html"))
+        self.assertEqual([(i.weekday, i.key, i.lang) for i in items],
+                         [(0, "alpha-show", "vostfr"), (3, "delta-new", "vf"), (7, "gamma-tv", "vostfr")])
+
+    def test_season_target(self):
+        self.assertEqual(asm.parse_season_target("saison3-2/vostfr", "x"), ("/catalogue/x/saison3-2", "vostfr", 3, 2))
+        self.assertIsNone(asm.parse_season_target("film/vostfr", "x"))
+        self.assertIsNone(asm.parse_season_target("scan/vf", "x"))
+
+
+@unittest.skipUnless(READY, "beautifulsoup4 absent (lancer dans Docker)")
+class CrawlerTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.db = open_server_db(Path(self.tmp.name) / "server.db")
+        CatalogCrawlerManager(self.db).ensure_rows()
+        self.crawler_id = self.db.one("SELECT id FROM crawlers WHERE kind = 'catalog'")["id"]
+        self.fetcher = FakeFetcher()
+        self.sleeps = []
+        self.crawler = CatalogCrawler(self.db, self.crawler_id, sleep=self.sleeps.append,
+                                      fetcher_factory=lambda row: self.fetcher)
+        self.db.execute("UPDATE crawlers SET delay_ms = 0")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def add_ok_egress(self):
+        egress_id = eg.add_egress(self.db, "direct", "http://flaresolverr:8191")
+        eg.record_ok(self.db, egress_id, "1.2.3.4")
+        return egress_id
+
+    def test_paused_without_egress(self):
+        self.assertEqual(self.crawler.step(), "no_egress")
+        self.assertEqual(self.fetcher.calls, [])
+
+    def test_planning_then_catalogue(self):
+        self.add_ok_egress()
+        self.assertEqual(self.crawler.step(), "planning")
+        # Les animes inconnus du planning passent en priorité.
+        self.assertIn("delta-new", self.crawler._queue)
+        self.crawler._queue.clear()
+        self.assertEqual(self.crawler.step(), "item")
+        self.assertEqual(self.crawler.step(), "item")
+        cursor = catalog.crawler_cursor(self.db.one("SELECT cursor_json FROM crawlers WHERE id = ?", (self.crawler_id,)))
+        self.assertEqual((cursor["page"], cursor["index"], cursor["last_page"]), (1, 2, 12))
+        self.assertEqual(self.crawler.step(), "next_page")
+
+        series, total = catalog.search_series(self.db, "alpha")
+        self.assertEqual(total, 1)
+        detail = catalog.series_detail(self.db, series[0]["id"])
+        numbers = [(s["season"]["number"], s["episode_count"]) for s in detail["seasons"]]
+        self.assertEqual(numbers, [(1, 3), (2, 6)])  # saison 2 + partie 2 fusionnées, épisodes 1-6
+        links = self.db.one("SELECT COUNT(*) AS n FROM episode_links el JOIN episodes e ON e.id = el.episode_id "
+                            "JOIN seasons s ON s.id = e.season_id WHERE s.number = 2")["n"]
+        self.assertEqual(links, 10)  # 5 liens lisibles par partie (voe.sx filtré)
+        jeton = self.db.one("SELECT jeton FROM source_seasons LIMIT 1")["jeton"]
+        self.assertEqual(jeton, "jeton-de-test")
+
+    def test_recrawl_marks_missing_links_stale_and_keeps_scores(self):
+        self.add_ok_egress()
+        self.crawler._queue = ["alpha-show"]
+        self.crawler.step()
+        self.db.execute("UPDATE episode_links SET score = 8, url = 'https://video.sibnet.ru/shell.php?videoid=1', status = 'ok' "
+                        "WHERE link_key = '101'")
+        # Le lien 102 disparaît de la page.
+        self.fetcher.routes["/catalogue/alpha-show/saison1/vostfr/"] = fixture("season.html").replace('"lien:102"', '""')
+        self.crawler._queue = ["alpha-show"]
+        self.crawler.step()
+        rows = {r["link_key"]: r for r in self.db.all(
+            "SELECT el.* FROM episode_links el JOIN source_seasons ss ON ss.id = el.source_season_id "
+            "WHERE ss.path = '/catalogue/alpha-show/saison1/vostfr'")}
+        self.assertEqual(rows["102"]["status"], "stale")
+        self.assertEqual((rows["101"]["score"], rows["101"]["status"]), (8, "ok"))
+
+    def test_blocked_pauses_egress(self):
+        egress_id = self.add_ok_egress()
+        self.db.execute("UPDATE crawlers SET egress_id = ?", (egress_id,))
+        self.fetcher.blocked = True
+        self.assertEqual(self.crawler.step(), "blocked")
+        self.assertEqual(self.db.one("SELECT status FROM egresses")["status"], "paused")
+        self.assertEqual(self.crawler.step(), "no_egress")
+
+    def test_season_removed_from_site_is_pruned(self):
+        self.add_ok_egress()
+        self.crawler._queue = ["alpha-show"]
+        self.crawler.step()
+        self.assertEqual(self.db.one("SELECT COUNT(*) AS n FROM seasons")["n"], 2)
+        # Anime-Sama masque la saison 2 (et sa partie 2) en commentaire.
+        self.fetcher.routes["/catalogue/alpha-show/"] = fixture("anime.html").replace(
+            '<a href="/catalogue/alpha-show/saison2/vostfr"', '<!-- <a href="/catalogue/alpha-show/saison2/vostfr"').replace(
+            'Saison 2 Partie 2</span></a>', 'Saison 2 Partie 2</span></a> -->')
+        self.crawler._queue = ["alpha-show"]
+        self.crawler.step()
+        self.assertEqual([r["number"] for r in self.db.all("SELECT number FROM seasons")], [1])
+        self.assertEqual(self.db.one("SELECT COUNT(*) AS n FROM episodes")["n"], 3)
+
+    def test_gone_anime(self):
+        self.add_ok_egress()
+        self.crawler._queue = ["alpha-show"]
+        self.crawler.step()
+        del self.fetcher.routes["/catalogue/alpha-show/"]
+        self.crawler._queue = ["alpha-show"]
+        self.crawler.step()
+        self.assertEqual(catalog.search_series(self.db, "alpha")[1], 0)
+
+
+try:
+    import nacl  # noqa: F401
+    from apps.server.app import create_app
+    from tests.unit.test_auth import HEADERS, HOST, make_identity
+    WEB_READY = READY
+except ImportError:
+    WEB_READY = False
+
+
+@unittest.skipUnless(WEB_READY, "dépendances absentes (lancer dans Docker)")
+class CataloguePagesTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        env = load_env({"MODE": "server", "DATA_DIR": self.tmp.name, "ADMIN_SETUP_CODE": "TEST-CODE-0000"})
+        self.app = create_app(env, start_local_client=False)
+        self.http = self.app.test_client()
+        _, body = make_identity("admin1")
+        body["setup_code"] = "TEST-CODE-0000"
+        self.http.post("/api/v1/auth/setup", json=body, headers=HEADERS, base_url=f"http://{HOST}")
+        db = self.app.config["DB"]
+        crawler_id = db.one("SELECT id FROM crawlers WHERE kind = 'catalog'")["id"]
+        egress_id = eg.add_egress(db, "direct", "http://flaresolverr:8191")
+        eg.record_ok(db, egress_id, None)
+        db.execute("UPDATE crawlers SET delay_ms = 0")
+        crawler = CatalogCrawler(db, crawler_id, sleep=lambda s: None, fetcher_factory=lambda row: FakeFetcher())
+        crawler._queue = ["alpha-show", "gamma-tv"]
+        crawler.step()
+        crawler.step()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_catalogue_and_search(self):
+        html = self.http.get("/catalogue").get_data(as_text=True)
+        self.assertIn("Alpha Show", html)
+        self.assertIn("Gamma Tv", html)  # nom provisoire tiré du slug
+        fragment = self.http.get("/catalogue?q=gam", headers={"HX-Request": "true", "HX-Target": "catalogue-results"})
+        text = fragment.get_data(as_text=True)
+        self.assertTrue(text.lstrip().startswith('<section id="catalogue-results">'))
+        self.assertIn("Gamma Tv", text)
+        self.assertNotIn("Alpha Show", text)
+
+    def test_anime_page(self):
+        series_id = self.app.config["DB"].one("SELECT id FROM series WHERE title = 'Alpha Show'")["id"]
+        html = self.http.get(f"/anime/{series_id}").get_data(as_text=True)
+        self.assertIn("Saison 2", html)                      # dans le choix de saison
+        self.assertIn("3 épisode(s)", html)                  # saison 1 par défaut
+        self.assertIn("anime-sama.to/catalogue/alpha-show/", html)
+        season2 = self.app.config["DB"].one("SELECT id FROM seasons WHERE number = 2")["id"]
+        fragment = self.http.get(f"/anime/{series_id}/episodes?season={season2}&lang=vostfr").get_data(as_text=True)
+        self.assertTrue(fragment.lstrip().startswith("{#") is False and 'id="episodes"' in fragment)
+        self.assertIn("6 épisode(s)", fragment)              # parties 1 et 2 fusionnées
+        self.assertIn("<strong>6.</strong>", fragment)
+        self.assertEqual(self.http.get("/anime/9999").status_code, 404)
+
+    def test_admin_crawlers(self):
+        self.assertEqual(self.http.get("/admin/crawlers").status_code, 200)
+        db = self.app.config["DB"]
+        crawler_id = db.one("SELECT id FROM crawlers WHERE kind = 'catalog'")["id"]
+        egress_id = db.one("SELECT id FROM egresses")["id"]
+        response = self.http.post(f"/admin/crawlers/{crawler_id}", data={"egress_id": str(egress_id), "delay_ms": "2500", "enabled": "1"},
+                                  headers=HEADERS, base_url=f"http://{HOST}")
+        self.assertEqual(response.status_code, 302)
+        row = db.one("SELECT egress_id, delay_ms, enabled FROM crawlers WHERE id = ?", (crawler_id,))
+        self.assertEqual((row["egress_id"], row["delay_ms"], row["enabled"]), (egress_id, 2500, 1))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}{{ series.title }}{% endblock %}
+{% block content %}
+{% set backdrop = (main_media.banner_url if main_media and main_media.banner_url else series.cover_url) %}
+<article class="hero">
+  {% if backdrop %}<img class="hero-bg" src="{{ backdrop }}" alt="" referrerpolicy="no-referrer">{% endif %}
+  <div class="hero-content">
+    <div class="hero-cover">
+      {% if series.cover_url %}<img src="{{ series.cover_url }}" alt="" referrerpolicy="no-referrer">{% else %}<span class="poster-empty"></span>{% endif %}
+    </div>
+    <div class="hero-info">
+      <h1>{{ series.title }}</h1>
+      <p class="hero-meta">
+        {% if main_media and main_media.average_score %}<span class="score">★ {{ "%.1f"|format(main_media.average_score / 10) }}</span>{% endif %}
+        {% if series.year %}<span>{{ series.year }}</span>{% endif %}
+        {% if main_media and main_media.studio %}<span>{{ main_media.studio }}</span>{% endif %}
+        <span>{{ t("anime.season_count", n=seasons|length) }}</span>
+        {% if main_media and main_media.format %}<span class="tag">{{ main_media.format }}</span>{% endif %}
+        {% for g in genres[:4] %}<span>{{ g }}</span>{% endfor %}
+      </p>
+      <div class="hero-actions">
+        <button class="primary" disabled title="{{ t('anime.add_soon') }}">＋ {{ t("anime.add") }}</button>
+        {% if main_media and main_media.site_url %}
+        <a class="button ghost" href="{{ main_media.site_url }}" target="_blank" rel="noopener noreferrer">AniList ↗</a>
+        {% endif %}
+        {% for s in sources %}
+        <a class="button ghost" href="{{ s.base_url }}{{ s.path }}" target="_blank" rel="noopener noreferrer">{{ s.source_name }} ↗</a>
+        {% endfor %}
+      </div>
+      {% if series.description %}<p class="hero-description">{{ series.description }}</p>{% endif %}
+    </div>
+  </div>
+</article>
+
+{% include "_anime_episodes.html" %}
+{% endblock %}

@@ -1,0 +1,52 @@
+{# Fragment HTMX : choix saison / langue + rangée d'épisodes (remplacé en entier). #}
+<section id="episodes" class="episodes">
+  {% if current %}
+  <form class="episode-bar" hx-get="{{ url_for('pages.anime_episodes', series_id=series.id) }}"
+        hx-trigger="change" hx-target="#episodes" hx-swap="outerHTML" method="get"
+        action="{{ url_for('pages.anime', series_id=series.id) }}">
+    <label class="sr-only" for="season-select">{{ t("anime.seasons") }}</label>
+    <select id="season-select" name="season" class="pill-select">
+      {% for s in seasons %}
+      <option value="{{ s.season.id }}" {% if s.season.id == current.season.id %}selected{% endif %}>{{ s.season.label }}</option>
+      {% endfor %}
+    </select>
+    {% if current.langs %}
+    <label class="sr-only" for="lang-select">{{ t("anime.lang") }}</label>
+    <select id="lang-select" name="lang" class="pill-select">
+      {% for l in current.langs %}
+      <option value="{{ l.lang }}" {% if l.lang == lang %}selected{% endif %}>{{ l.lang|upper }}</option>
+      {% endfor %}
+    </select>
+    {% endif %}
+    <noscript><button type="submit">OK</button></noscript>
+    <span class="muted small episode-bar-info">
+      {% if current.media %}
+      <a href="{{ current.media.site_url }}" target="_blank" rel="noopener noreferrer">{{ current.media_title }}</a>
+      {% else %}{{ t("anime.no_anilist") }}{% endif %}
+      · {{ t("anime.episodes", n=episodes|length) }}
+    </span>
+  </form>
+
+  {% if episodes %}
+  <div class="episode-row">
+    {% for e in episodes %}
+    <article class="episode-card">
+      <div class="episode-thumb">
+        {% if e.thumbnail %}<img src="{{ e.thumbnail }}" alt="" loading="lazy" referrerpolicy="no-referrer"
+             {% if current.media and current.media.cover_url %}data-fallback="{{ current.media.cover_url }}"{% endif %}>
+        {% elif current.media and current.media.cover_url %}<img class="thumb-fallback" src="{{ current.media.cover_url }}" alt="" loading="lazy" referrerpolicy="no-referrer">
+        {% else %}<span class="thumb-empty"></span>{% endif %}
+        {% if e.ready %}<span class="episode-ok" title="{{ t('anime.ready_title') }}">✓</span>{% endif %}
+      </div>
+      <p class="episode-title"><strong>{{ e.number }}.</strong> {{ e.title or t("anime.episode", n=e.number) }}</p>
+      <p class="muted small">{{ t("anime.links_state", ready=e.ready, total=e.links) }}</p>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="muted">{{ t("anime.no_episodes") }}</p>
+  {% endif %}
+  {% else %}
+  <p class="muted">{{ t("anime.no_seasons") }}</p>
+  {% endif %}
+</section>

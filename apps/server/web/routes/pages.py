@@ -56,10 +56,58 @@ def logout():
     return response
 
 
+PAGE_SIZE = 48
+
+
 @bp.get("/catalogue")
 @login_required
 def catalogue():
-    return render_template("catalogue.html")
+    from apps.server.core.catalog import search_series
+    query = (request.args.get("q") or "").strip()[:100]
+    page = max(request.args.get("page", 1, type=int) or 1, 1)
+    rows, total = search_series(current_app.config["DB"], query, PAGE_SIZE, (page - 1) * PAGE_SIZE)
+    context = {"series": rows, "total": total, "query": query, "page": page,
+               "pages": max((total + PAGE_SIZE - 1) // PAGE_SIZE, 1)}
+    # HTMX (recherche ou pagination) : seulement la grille.
+    if request.headers.get("HX-Request") and request.headers.get("HX-Target") == "catalogue-results":
+        return render_template("_catalogue_results.html", **context)
+    return render_template("catalogue.html", **context)
+
+
+def _episode_context(detail: dict, season_id: int | None, lang: str | None) -> dict:
+    """Saison et langue choisies (par défaut : la première saison, sa première langue)."""
+    from apps.server.core.catalog import episodes_for
+    seasons = detail["seasons"]
+    current = next((s for s in seasons if s["season"]["id"] == season_id), seasons[0] if seasons else None)
+    if current is None:
+        return {"current": None, "lang": None, "episodes": []}
+    langs = [l["lang"] for l in current["langs"]]
+    lang = lang if lang in langs else (langs[0] if langs else None)
+    episodes = episodes_for(current_app.config["DB"], current["season"]["id"], lang) if lang else []
+    return {"current": current, "lang": lang, "episodes": episodes}
+
+
+@bp.get("/anime/<int:series_id>")
+@login_required
+def anime(series_id: int):
+    from apps.server.core.catalog import series_detail
+    detail = series_detail(current_app.config["DB"], series_id)
+    if detail is None:
+        abort(404)
+    context = _episode_context(detail, request.args.get("season", type=int), request.args.get("lang"))
+    return render_template("anime.html", **detail, **context)
+
+
+@bp.get("/anime/<int:series_id>/episodes")
+@login_required
+def anime_episodes(series_id: int):
+    """Fragment HTMX : sélecteurs saison / langue + rangée d'épisodes."""
+    from apps.server.core.catalog import series_detail
+    detail = series_detail(current_app.config["DB"], series_id)
+    if detail is None:
+        abort(404)
+    context = _episode_context(detail, request.args.get("season", type=int), request.args.get("lang"))
+    return render_template("_anime_episodes.html", **detail, **context)
 
 
 @bp.post("/web/theme")

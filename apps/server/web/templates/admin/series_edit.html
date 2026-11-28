@@ -1,0 +1,85 @@
+{% extends "admin/_layout.html" %}
+{% block title %}{{ series.title }}{% endblock %}
+{% block admin_content %}
+<p><a href="{{ url_for('admin.series_list') }}">← {{ t("admin.tab.series") }}</a> ·
+   <a href="{{ url_for('pages.anime', series_id=series.id) }}">{{ t("edit.view_page") }}</a> ·
+   <a href="{{ url_for('admin.history') }}">{{ t("admin.tab.history") }}</a></p>
+
+<section class="card edit-block">
+  <div class="edit-head">
+    {% if series.cover_url %}<img src="{{ series.cover_url }}" alt="" referrerpolicy="no-referrer">{% endif %}
+    <form method="post" class="inline-form grow">
+      <input type="hidden" name="action" value="title">
+      <label class="grow">{{ t("edit.title") }}
+        <input name="title" value="{{ series.title if series.title_locked else '' }}" placeholder="{{ series.title }}" maxlength="200">
+      </label>
+      <button type="submit" class="small-button">{{ t("settings.save") }}</button>
+    </form>
+  </div>
+  <p class="muted small">{{ t("edit.title_help") }}{% if series.title_locked %} <strong>{{ t("edit.locked") }}</strong>{% endif %}</p>
+</section>
+
+<h2>{{ t("edit.entries_title") }}</h2>
+<div class="table">
+  {% for e in entries %}
+  <div class="row">
+    <div class="row-main">
+      <strong>{{ e.source_name }}</strong>
+      <a href="{{ e.url }}" target="_blank" rel="noopener noreferrer"><code class="small">{{ e.path }}</code> ↗</a>
+      <span class="badge">{{ e.crawl_status }}</span>
+    </div>
+    {% if entries|length > 1 %}
+    <div class="row-actions">
+      <form method="post" class="confirm-form" data-confirm="{{ t('edit.detach_confirm', key=e.source_key) }}">
+        <input type="hidden" name="action" value="detach"><input type="hidden" name="entry_id" value="{{ e.id }}">
+        <button type="submit" class="small-button danger">{{ t("edit.detach") }}</button>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+
+<h2>{{ t("anime.seasons") }}</h2>
+<div class="table">
+  {% for s in seasons %}{% set season = s.season %}
+  <article class="row review {% if season.hidden %}is-hidden{% endif %}">
+    <div class="row-main">
+      {% if s.media and s.media.cover_url %}<img class="mini-cover" src="{{ s.media.cover_url }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% endif %}
+      <strong>{{ season.label }}</strong>
+      <span class="badge status-{{ {'matched': 'ok', 'manual': 'ok', 'review': 'paused', 'not_found': 'offline'}.get(season.anilist_status, 'unknown') }}">{{ t("anilist.status." ~ season.anilist_status) }}</span>
+      {% if season.anilist_score %}<span class="badge">{{ t("anilist.score", n=season.anilist_score) }}</span>{% endif %}
+      {% if season.hidden %}<span class="badge status-offline">{{ t("edit.hidden") }}</span>{% endif %}
+      <span class="muted small">{{ t("anime.episodes", n=s.episodes) }}</span>
+    </div>
+    <div class="row-meta small">
+      {% if s.media %}<a href="{{ s.media.site_url }}" target="_blank" rel="noopener noreferrer">AniList {{ s.media.id }} · {{ s.media_title }} ({{ s.media.format or "?" }}, {{ s.media.episodes or "?" }} ép.) ↗</a>{% else %}<span class="muted">{{ t("anime.no_anilist") }}</span>{% endif %}
+    </div>
+    <div class="row-meta small">
+      {% for p in s.pages %}<a href="{{ p.url }}/" target="_blank" rel="noopener noreferrer">{{ p.source_key }} · {{ p.lang|upper }}{% if p.part > 1 %} · partie {{ p.part }}{% endif %} · {{ p.episode_count }} ép. ↗</a>{% endfor %}
+    </div>
+    <div class="row-actions edit-actions">
+      <form method="post" class="inline-form">
+        <input type="hidden" name="action" value="season"><input type="hidden" name="season_id" value="{{ season.id }}">
+        <input name="number" type="number" min="0" max="999" value="{{ season.number }}" class="narrow-input" aria-label="{{ t('edit.number') }}">
+        <input name="label" value="{{ season.label }}" maxlength="80" aria-label="{{ t('edit.label') }}">
+        <button type="submit" class="small-button">{{ t("settings.save") }}</button>
+      </form>
+      <form method="post" class="inline-form">
+        <input type="hidden" name="action" value="anilist"><input type="hidden" name="season_id" value="{{ season.id }}">
+        <input name="anilist_id" placeholder="{{ t('anilist.manual_placeholder') }}" required>
+        <button type="submit" class="small-button">{{ t("anilist.manual") }}</button>
+      </form>
+      <form method="post">
+        <input type="hidden" name="action" value="reset"><input type="hidden" name="season_id" value="{{ season.id }}">
+        <button type="submit" class="small-button">{{ t("edit.reset") }}</button>
+      </form>
+      <form method="post">
+        <input type="hidden" name="action" value="{{ 'show' if season.hidden else 'hide' }}"><input type="hidden" name="season_id" value="{{ season.id }}">
+        <button type="submit" class="small-button">{{ t("edit.show") if season.hidden else t("edit.hide") }}</button>
+      </form>
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% endblock %}

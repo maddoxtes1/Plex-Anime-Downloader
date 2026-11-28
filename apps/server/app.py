@@ -78,6 +78,17 @@ def create_app(env: Env | None = None, start_local_client: bool = True,
         monitor = EgressMonitor(app.config["DB"], ip_check_url=get_setting(app.config["DB"], "ip_check_url", DEFAULT_IP_CHECK_URL))
         monitor.start()
         app.config["EGRESS_MONITOR"] = monitor
+        from apps.server.scheduler.catalog_crawler import CatalogCrawlerManager
+        crawlers = CatalogCrawlerManager(app.config["DB"])
+        crawlers.start()
+        app.config["CRAWLERS"] = crawlers
+        from apps.server.core.anilist import AniListMatcher
+        matcher = AniListMatcher(app.config["DB"])
+        matcher.start()
+        app.config["ANILIST_MATCHER"] = matcher
+    else:
+        from apps.server.scheduler.catalog_crawler import CatalogCrawlerManager
+        CatalogCrawlerManager(app.config["DB"]).ensure_rows()
 
     @app.context_processor
     def _template_globals():

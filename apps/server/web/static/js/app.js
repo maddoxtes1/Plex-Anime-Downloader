@@ -19,6 +19,21 @@
     if (el.matches && el.matches("select[data-autosubmit]") && el.form) el.form.requestSubmit();
   });
 
+  // Image morte (ex. vieille vignette Crunchyroll) : on affiche l'image de secours.
+  document.addEventListener("error", (event) => {
+    const img = event.target;
+    if (img.tagName === "IMG" && img.dataset.fallback && img.src !== img.dataset.fallback) {
+      img.src = img.dataset.fallback;
+      img.classList.add("thumb-fallback");
+    }
+  }, true);
+
+  // Formulaire à confirmer (pas de JS inline à cause de la CSP).
+  document.addEventListener("submit", (event) => {
+    const form = event.target;
+    if (form.dataset && form.dataset.confirm && !window.confirm(form.dataset.confirm)) event.preventDefault();
+  }, true);
+
   // Déconnexion : on oublie aussi les clés gardées dans l'onglet.
   document.addEventListener("submit", (event) => {
     const form = event.target;

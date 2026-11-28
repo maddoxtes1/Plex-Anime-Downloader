@@ -1,0 +1,37 @@
+{% extends "admin/_layout.html" %}
+{% block title %}{{ t("admin.tab.crawlers") }}{% endblock %}
+{% block admin_content %}
+<p class="muted">{{ t("crawlers.intro") }}</p>
+<div class="table" id="crawler-list">
+  {% for c in crawlers %}
+  <form class="row" method="post" action="{{ url_for('admin.crawlers_update', crawler_id=c.id) }}">
+    <div class="row-main">
+      <strong>{{ c.source_name }}</strong>
+      <span class="badge">{{ t("crawlers.kind." ~ c.kind) }}</span>
+      {% if not c.enabled %}<span class="badge status-offline">{{ t("crawlers.disabled") }}</span>{% endif %}
+    </div>
+    <div class="row-meta small muted">
+      {% set cur = c.cursor %}
+      <span>{{ t("crawlers.position", page=cur.page or 1, last=cur.last_page or "?", index=cur.index or 0) }}</span>
+      {% if cur.last_item %}<span>{{ t("crawlers.last_item") }} {{ cur.last_item }}</span>{% endif %}
+      {% if cur.last_planning %}<span>{{ t("crawlers.last_planning") }} {{ cur.last_planning|datetime }}</span>{% endif %}
+      {% if cur.laps %}<span>{{ t("crawlers.laps", n=cur.laps) }}</span>{% endif %}
+      {% if cur.last_error %}<span class="error-text">{{ cur.last_error }}</span>{% endif %}
+    </div>
+    <div class="row-actions crawler-form">
+      <label class="small">{{ t("crawlers.egress") }}
+        <select name="egress_id">
+          {% if c.kind == "catalog" %}<option value="">{{ t("crawlers.direct") }}</option>{% endif %}
+          {% for e in egresses %}<option value="{{ e.id }}" {% if c.egress_id == e.id %}selected{% endif %}>{{ e.name }} ({{ t("egress.status." ~ e.status) }})</option>{% endfor %}
+        </select>
+      </label>
+      <label class="small">{{ t("crawlers.delay") }}
+        <input name="delay_ms" type="number" min="200" max="60000" step="100" value="{{ c.delay_ms }}">
+      </label>
+      <label class="small checkbox"><input type="checkbox" name="enabled" value="1" {% if c.enabled %}checked{% endif %}> {{ t("crawlers.enabled") }}</label>
+      <button type="submit" class="small-button">{{ t("settings.save") }}</button>
+    </div>
+  </form>
+  {% endfor %}
+</div>
+{% endblock %}

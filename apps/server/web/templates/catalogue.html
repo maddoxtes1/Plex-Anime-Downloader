@@ -2,8 +2,11 @@
 {% block title %}{{ t("catalogue.title") }}{% endblock %}
 {% block content %}
 <h1>{{ t("catalogue.title") }}</h1>
-<input type="search" class="search" placeholder="{{ t('catalogue.search') }}" disabled>
-<section class="grid" id="catalogue-grid">
-  <p class="muted empty">{{ t("catalogue.empty") }}</p>
-</section>
+<form class="search-form" action="{{ url_for('pages.catalogue') }}" method="get" role="search">
+  <input type="search" name="q" class="search" value="{{ query }}" placeholder="{{ t('catalogue.search') }}"
+         aria-label="{{ t('catalogue.search') }}" autocomplete="off"
+         hx-get="{{ url_for('pages.catalogue') }}" hx-target="#catalogue-results" hx-swap="outerHTML"
+         hx-trigger="input changed delay:300ms, search" hx-push-url="true">
+</form>
+{% include "_catalogue_results.html" %}
 {% endblock %}
