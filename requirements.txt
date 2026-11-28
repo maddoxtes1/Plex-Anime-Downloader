@@ -1,0 +1,8 @@
+# Serveur + client (une seule image, D17)
+Flask==3.1.0
+flask-sock==0.7.0
+gunicorn==23.0.0
+requests==2.32.3
+beautifulsoup4==4.12.3
+PyNaCl==1.5.0
+MP4MDL==0.1.8
