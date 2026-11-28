@@ -1,0 +1,34 @@
+/* Thème « blanc ». Utilisé aussi en « auto » quand le système est en mode clair. */
+:root[data-theme="blanc"] {
+  color-scheme: light;
+  --bg: #ffffff;
+  --surface: #f6f6f7;
+  --surface-2: #ececee;
+  --text: #111113;
+  --muted: #5f5f66;
+  --border: #d9d9de;
+  --accent: #111113;
+  --accent-text: #ffffff;
+  --danger: #c62828;
+  --ok: #1b7f45;
+  --warn: #a46a00;
+  --focus: #1a56db;
+}
+
+@media (prefers-color-scheme: light) {
+  :root[data-theme="auto"] {
+    color-scheme: light;
+    --bg: #ffffff;
+    --surface: #f6f6f7;
+    --surface-2: #ececee;
+    --text: #111113;
+    --muted: #5f5f66;
+    --border: #d9d9de;
+    --accent: #111113;
+    --accent-text: #ffffff;
+    --danger: #c62828;
+    --ok: #1b7f45;
+    --warn: #a46a00;
+    --focus: #1a56db;
+  }
+}

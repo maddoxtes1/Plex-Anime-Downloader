@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}{{ t("catalogue.title") }}{% endblock %}
+{% block content %}
+<h1>{{ t("catalogue.title") }}</h1>
+<input type="search" class="search" placeholder="{{ t('catalogue.search') }}" disabled>
+<section class="grid" id="catalogue-grid">
+  <p class="muted empty">{{ t("catalogue.empty") }}</p>
+</section>
+{% endblock %}

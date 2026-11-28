@@ -1,0 +1,139 @@
+/* Mise en page commune. N'utilise que les variables des thèmes. Mobile d'abord. */
+*, *::before, *::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+a { color: inherit; }
+h1 { font-size: 1.6rem; margin: 0 0 1rem; }
+h2 { font-size: 1.2rem; margin: 1.5rem 0 .5rem; }
+.muted { color: var(--muted); }
+.small { font-size: .875rem; }
+.center { text-align: center; }
+[hidden] { display: none !important; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* --- Barre du haut ------------------------------------------------------ */
+.topbar {
+  position: sticky; top: 0; z-index: 10;
+  display: flex; align-items: center; gap: .75rem; flex-wrap: wrap;
+  padding: .6rem 1rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.brand { font-weight: 700; text-decoration: none; margin-right: auto; }
+.nav-toggle { display: none; padding: .2rem .6rem; font-size: 1.2rem; }
+.nav { order: 3; width: 100%; display: flex; flex-direction: column; gap: .25rem; padding: .5rem 0; }
+/* Avec JS sur petit écran : menu replié derrière le bouton ☰. Sans JS : toujours visible. */
+.js .nav-toggle { display: inline-flex; }
+.js .nav:not(.open) { display: none; }
+.nav a, .nav .nav-disabled, .nav .nav-user { padding: .4rem .25rem; text-decoration: none; }
+.nav a[aria-current="page"] { font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+.nav-disabled { color: var(--muted); cursor: not-allowed; }
+.nav-user { color: var(--muted); }
+.theme-form select { font-size: .85rem; padding: .2rem .4rem; }
+
+@media (min-width: 768px) {
+  .js .nav-toggle { display: none; }
+  .nav, .js .nav:not(.open) { display: flex; order: 0; width: auto; flex-direction: row; align-items: center; gap: 1rem; padding: 0; }
+}
+
+/* --- Contenu ------------------------------------------------------------ */
+.container { max-width: 1200px; margin: 0 auto; padding: 1.25rem 1rem 3rem; }
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1.5rem;
+}
+.narrow { max-width: 440px; margin: 2rem auto; }
+.actions { display: flex; gap: .75rem; justify-content: center; flex-wrap: wrap; margin-top: 1rem; }
+
+/* --- Formulaires -------------------------------------------------------- */
+.form { display: flex; flex-direction: column; gap: 1rem; }
+.form label { display: flex; flex-direction: column; gap: .35rem; font-weight: 600; font-size: .95rem; }
+input, select, button, .button { font: inherit; }
+input, select {
+  width: 100%;
+  padding: .65rem .75rem;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.theme-form select { width: auto; }
+input[readonly] { opacity: .7; }
+meter { width: 100%; height: .5rem; }
+button, .button {
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: .65rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--text);
+  cursor: pointer;
+  text-decoration: none;
+}
+button.primary, .button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 600; }
+button:disabled, .button.disabled { opacity: .5; cursor: not-allowed; }
+button.link { background: none; border: 0; padding: .4rem .25rem; text-decoration: underline; }
+form.inline { display: inline; }
+
+.alert { padding: .65rem .75rem; border-radius: 8px; border: 1px solid; margin: 0; }
+.alert.error { color: var(--danger); border-color: var(--danger); }
+.alert.warn { color: var(--warn); border-color: var(--warn); }
+
+.recovery-code {
+  font: 600 1.2rem/1.6 ui-monospace, "Cascadia Mono", Consolas, monospace;
+  letter-spacing: .05em;
+  padding: 1rem;
+  background: var(--bg);
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  white-space: pre-wrap; word-break: break-all;
+  user-select: all;
+}
+
+/* --- Catalogue ---------------------------------------------------------- */
+.search { margin-bottom: 1rem; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 1rem; }
+.grid .empty { grid-column: 1 / -1; }
+
+/* --- Admin ---------------------------------------------------------------- */
+.tabs { display: flex; gap: .25rem 1rem; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 1rem; padding-bottom: .5rem; }
+.tabs a { text-decoration: none; padding: .25rem 0; }
+.tabs a[aria-current="page"] { font-weight: 700; text-decoration: underline; text-underline-offset: 6px; }
+.banner { margin-bottom: 1rem; }
+.alert.ok { color: var(--ok); border-color: var(--ok); margin-bottom: 1rem; }
+.ok-text { color: var(--ok); }
+.error-text { color: var(--danger); }
+.stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 1rem; }
+.stat { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1rem; display: flex; flex-direction: column; }
+.stat-value { font-size: 1.6rem; font-weight: 700; }
+.table { display: flex; flex-direction: column; gap: .75rem; margin-bottom: 1.5rem; }
+.row { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: .9rem 1rem; display: grid; gap: .4rem; }
+.row-main { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; }
+.row-meta { display: flex; flex-wrap: wrap; gap: .25rem 1rem; }
+.row-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+.badge { font-size: .75rem; padding: .1rem .5rem; border-radius: 999px; border: 1px solid var(--border); }
+.status-ok { color: var(--ok); border-color: var(--ok); }
+.status-paused { color: var(--warn); border-color: var(--warn); }
+.status-offline { color: var(--danger); border-color: var(--danger); }
+.status-unknown { color: var(--muted); }
+.small-button { padding: .35rem .7rem; font-size: .875rem; }
+button.danger { color: var(--danger); border-color: var(--danger); background: transparent; }
+.ram { padding: .5rem .75rem; margin: 0 0 1rem; }
+.add-form { max-width: 520px; }
+.narrow-left { max-width: 520px; }
+code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; word-break: break-all; }
+.htmx-request button, button.htmx-request { opacity: .6; }
+@media (min-width: 768px) {
+  .row { grid-template-columns: 1fr auto; align-items: center; }
+  .row-meta, .row > p { grid-column: 1; }
+  .row-actions { grid-column: 2; grid-row: 1 / span 3; }
+}

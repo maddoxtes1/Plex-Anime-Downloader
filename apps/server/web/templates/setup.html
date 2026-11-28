@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}{{ t("setup.title") }}{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>{{ t("setup.title") }}</h1>
+  <p class="muted">{{ t("setup.intro") }}</p>
+  <noscript><p class="alert error">{{ t("js.required") }}</p></noscript>
+  <form id="setup-form" class="form" novalidate>
+    <label>{{ t("setup.code") }}
+      <input name="setup_code" autocomplete="off" required placeholder="XXXX-XXXX-XXXX" autofocus>
+    </label>
+    <label>{{ t("login.username") }}
+      <input name="username" autocomplete="username" required minlength="3" maxlength="32">
+    </label>
+    <label>{{ t("login.password") }}
+      <input name="password" type="password" autocomplete="new-password" required minlength="12">
+      <meter min="0" max="4" value="0" data-strength aria-label="{{ t('password.strength') }}"></meter>
+    </label>
+    <label>{{ t("setup.password_confirm") }}
+      <input name="password_confirm" type="password" autocomplete="new-password" required>
+    </label>
+    <p class="alert error" role="alert" hidden data-error></p>
+    <p class="muted small" hidden data-working>{{ t("login.working") }}</p>
+    <button type="submit" class="primary">{{ t("setup.submit") }}</button>
+  </form>
+
+  <div id="recovery" hidden>
+    <h2>{{ t("setup.recovery_title") }}</h2>
+    <p>{{ t("setup.recovery_text") }}</p>
+    <pre class="recovery-code" data-recovery-code></pre>
+    <a class="button primary" href="{{ url_for('pages.catalogue') }}">{{ t("setup.recovery_confirm") }}</a>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/tweetnacl-1.0.3.min.js') }}" defer></script>
+<script src="{{ url_for('static', filename='vendor/hash-wasm-argon2-4.12.0.min.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/keys.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/auth-pages.js') }}" defer></script>
+{% endblock %}

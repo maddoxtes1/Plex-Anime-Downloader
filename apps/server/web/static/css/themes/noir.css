@@ -1,0 +1,18 @@
+/* Thème « noir ». Un thème ne définit QUE des variables (PLAN_v2.md D28).
+   Il sert aussi de thème « auto » quand le système est en mode sombre (et par défaut). */
+:root,
+:root[data-theme="noir"] {
+  color-scheme: dark;
+  --bg: #0b0b0c;
+  --surface: #151517;
+  --surface-2: #1e1e21;
+  --text: #f2f2f2;
+  --muted: #9a9aa0;
+  --border: #2c2c30;
+  --accent: #ffffff;
+  --accent-text: #0b0b0c;
+  --danger: #ff6b6b;
+  --ok: #5fd38d;
+  --warn: #f0b429;
+  --focus: #8ab4ff;
+}

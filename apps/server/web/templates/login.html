@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}{{ t("login.title") }}{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>{{ t("login.title") }}</h1>
+  <noscript><p class="alert error">{{ t("js.required") }}</p></noscript>
+  <form id="login-form" class="form" data-next="{{ next_url }}" novalidate>
+    <label>{{ t("login.username") }}
+      <input name="username" autocomplete="username" required minlength="3" maxlength="32" autofocus>
+    </label>
+    <label>{{ t("login.password") }}
+      <input name="password" type="password" autocomplete="current-password" required>
+    </label>
+    <p class="alert error" role="alert" hidden data-error></p>
+    <p class="muted small" hidden data-working>{{ t("login.working") }}</p>
+    <button type="submit" class="primary">{{ t("login.submit") }}</button>
+  </form>
+  <p class="muted small">{{ t("login.note") }}</p>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/tweetnacl-1.0.3.min.js') }}" defer></script>
+<script src="{{ url_for('static', filename='vendor/hash-wasm-argon2-4.12.0.min.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/keys.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/auth-pages.js') }}" defer></script>
+{% endblock %}
