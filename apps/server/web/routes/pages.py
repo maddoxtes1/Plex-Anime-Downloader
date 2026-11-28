@@ -126,6 +126,26 @@ def anime_episodes(series_id: int):
     return render_template("_anime_episodes.html", **detail, **context)
 
 
+@bp.get("/claim/<int:client_id>")
+def claim(client_id: int):
+    """Réclamer un client : le secret est après « # » dans l'URL (jamais envoyé au serveur)."""
+    db = current_app.config["DB"]
+    client = db.one("SELECT id, name, claimed, revoked FROM clients WHERE id = ?", (client_id,))
+    if client is None or client["revoked"]:
+        abort(404)
+    online = current_app.config["HUB"].is_online(client_id)
+    return render_template("claim.html", client=client, online=online,
+                           js_messages=JS_MESSAGE_PREFIXES + ("claim.",))
+
+
+@bp.get("/clients")
+@login_required
+def my_clients():
+    from apps.server.core.clients import for_user
+    db, hub = current_app.config["DB"], current_app.config["HUB"]
+    return render_template("clients.html", clients=for_user(db, g.user["id"]), online=hub.online_ids())
+
+
 @bp.post("/web/theme")
 def set_theme():
     theme = request.form.get("theme", "auto")

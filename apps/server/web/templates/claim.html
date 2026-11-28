@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}{{ t("claim.title") }}{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>{{ t("claim.title") }}</h1>
+  <p>{{ t("claim.intro", name=client.name, server=server_name) }}</p>
+  <noscript><p class="alert error">{{ t("js.required") }}</p></noscript>
+  {% if client.claimed %}
+  <p class="alert warn">{{ t("claim.already") }}</p>
+  {% elif not online %}
+  <p class="alert warn">{{ t("claim.offline") }}</p>
+  {% else %}
+  <p class="alert error" hidden data-no-secret>{{ t("claim.no_secret") }}</p>
+  <div id="claim-area" data-client-id="{{ client.id }}">
+    {% if g.user %}
+    <form id="claim-me" class="form" novalidate>
+      <p>{{ t("claim.as_user", user=g.user.username) }}</p>
+      <input type="hidden" name="username" value="{{ g.user.username }}">
+      <label>{{ t("login.password") }}
+        <input name="password" type="password" autocomplete="current-password" required>
+        <span class="muted small">{{ t("claim.password_why") }}</span>
+      </label>
+      <p class="alert error" role="alert" hidden data-error></p>
+      <p class="muted small" hidden data-working>{{ t("login.working") }}</p>
+      <button type="submit" class="primary">{{ t("claim.submit") }}</button>
+    </form>
+    {% else %}
+    <nav class="tabs">
+      <a href="#" data-tab="claim-register" aria-current="page">{{ t("claim.tab_register") }}</a>
+      <a href="#" data-tab="claim-login">{{ t("claim.tab_login") }}</a>
+    </nav>
+    <form id="claim-register" class="form" novalidate>
+      <label>{{ t("login.username") }}<input name="username" autocomplete="username" required minlength="3" maxlength="32"></label>
+      <label>{{ t("login.password") }}
+        <input name="password" type="password" autocomplete="new-password" required minlength="12">
+        <meter min="0" max="4" value="0" data-strength aria-label="{{ t('password.strength') }}"></meter>
+      </label>
+      <label>{{ t("setup.password_confirm") }}<input name="password_confirm" type="password" autocomplete="new-password" required></label>
+      <p class="alert error" role="alert" hidden data-error></p>
+      <p class="muted small" hidden data-working>{{ t("login.working") }}</p>
+      <button type="submit" class="primary">{{ t("claim.submit_register") }}</button>
+    </form>
+    <form id="claim-login" class="form" novalidate hidden>
+      <label>{{ t("login.username") }}<input name="username" autocomplete="username" required></label>
+      <label>{{ t("login.password") }}<input name="password" type="password" autocomplete="current-password" required></label>
+      <p class="alert error" role="alert" hidden data-error></p>
+      <p class="muted small" hidden data-working>{{ t("login.working") }}</p>
+      <button type="submit" class="primary">{{ t("claim.submit") }}</button>
+    </form>
+    {% endif %}
+  </div>
+  <div id="claim-done" hidden>
+    <p class="alert ok">{{ t("claim.done") }}</p>
+    <div hidden data-recovery>
+      <h2>{{ t("setup.recovery_title") }}</h2>
+      <p>{{ t("setup.recovery_text") }}</p>
+      <pre class="recovery-code" data-recovery-code></pre>
+    </div>
+    <a class="button primary" href="{{ url_for('pages.my_clients') }}">{{ t("nav.clients") }}</a>
+  </div>
+  {% endif %}
+  <p class="muted small">{{ t("claim.security") }}</p>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/tweetnacl-1.0.3.min.js') }}" defer></script>
+<script src="{{ url_for('static', filename='vendor/hash-wasm-argon2-4.12.0.min.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/keys.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/claim.js') }}" defer></script>
+{% endblock %}

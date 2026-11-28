@@ -1,0 +1,74 @@
+{% extends "admin/_layout.html" %}
+{% block title %}{{ t("admin.tab.links") }}{% endblock %}
+{% block admin_content %}
+<p class="muted">{{ t("links.intro") }}</p>
+
+{% if new_code %}
+<section class="card">
+  <h2>{{ t("links.new") }}</h2>
+  <p>{{ t("links.new_help") }}</p>
+  <pre class="recovery-code">{{ base }}/link/{{ new_code }}</pre>
+  <p class="muted small">{{ t("links.compose") }}</p>
+  <pre class="code-block">services:
+  client:
+    image: maddoxtes/plex-anime-downloader
+    environment:
+      MODE: client
+      LINK: {{ base }}/link/{{ new_code }}
+    volumes:
+      - ./data:/data
+      - /chemin/vers/plex/anime:/downloads
+    restart: unless-stopped</pre>
+</section>
+{% endif %}
+
+<form method="post" action="{{ url_for('admin.client_links_create') }}" class="actions-left">
+  {% if mode == "closed" %}
+  <button type="button" class="primary" disabled>{{ t("links.create") }}</button>
+  <span class="muted small">{{ t("links.closed") }}</span>
+  {% else %}
+  <button type="submit" class="primary">{{ t("links.create") }}</button>
+  {% endif %}
+</form>
+
+{% if links %}
+<h2>{{ t("links.active") }}</h2>
+<div class="table">
+  {% for l in links %}
+  <div class="row"><div class="row-main small">
+    <span>{{ t("links.expires") }} {{ l.expires_at|datetime }}</span>
+    <span class="muted">{{ t("links.by") }} {{ l.username or "système" }}</span>
+  </div></div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<h2>{{ t("links.clients") }}</h2>
+<div class="table">
+  {% for c in all_clients %}
+  <div class="row {% if c.revoked %}is-hidden{% endif %}">
+    <div class="row-main">
+      <strong>{{ c.name }}</strong> <span class="muted small">#{{ c.id }}</span>
+      {% if c.revoked %}<span class="badge status-offline">{{ t("links.revoked_badge") }}</span>
+      {% elif c.id in online %}<span class="badge status-ok">{{ t("clients.online") }}</span>
+      {% else %}<span class="badge">{{ t("clients.offline") }}</span>{% endif %}
+      {% if not c.claimed %}<span class="badge status-paused">{{ t("links.unclaimed") }}</span>{% endif %}
+    </div>
+    <div class="row-meta small muted">
+      <span>{{ c.platform or "?" }} · v{{ c.client_version or "?" }}</span>
+      {% if c.members %}<span>{{ t("links.members") }} {{ c.members }}</span>{% endif %}
+      {% if c.last_seen %}<span>{{ t("clients.last_seen") }} {{ c.last_seen|datetime }}</span>{% endif %}
+    </div>
+    {% if not c.revoked %}
+    <div class="row-actions">
+      <form method="post" action="{{ url_for('admin.client_revoke', client_id=c.id) }}" data-confirm="{{ t('links.revoke_confirm', name=c.name) }}">
+        <button type="submit" class="small-button danger">{{ t("links.revoke") }}</button>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+  {% else %}
+  <p class="muted">{{ t("links.no_clients") }}</p>
+  {% endfor %}
+</div>
+{% endblock %}

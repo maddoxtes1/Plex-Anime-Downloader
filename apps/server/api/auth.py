@@ -97,4 +97,8 @@ def setup():
         return _error(exc.key, exc.status)
     current_app.config["SETUP_CODE"] = None
     start_session(auth.get_user(db, user_id))
+    # Mode both : le premier admin devient propriétaire du client local.
+    import threading
+    from apps.server.core.clients import try_local_claim
+    threading.Thread(target=try_local_claim, args=(db, current_app.config["HUB"]), daemon=True).start()
     return jsonify(ok=True, user_id=user_id), 201

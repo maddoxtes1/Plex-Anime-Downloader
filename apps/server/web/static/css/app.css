@@ -293,3 +293,6 @@ html { font-size: clamp(16px, calc(0.42vw + 9px), 24px); }
 .plan-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(15rem, 18rem); gap: .5rem; overflow-x: auto; padding-bottom: .5rem; }
 .plan-row .plan-card { background: var(--surface); border: 1px solid var(--border); }
 a.stat { text-decoration: none; } a.stat:hover { border-color: var(--accent); }
+.code-block { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: .8rem 1rem;
+  font: .85rem/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; overflow-x: auto; }
+.actions-left { display: flex; gap: 1rem; align-items: center; margin: 1rem 0; }

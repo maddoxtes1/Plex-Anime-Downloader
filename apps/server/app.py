@@ -64,6 +64,11 @@ def create_app(env: Env | None = None, start_local_client: bool = True,
     app.register_blueprint(info_bp)
     app.register_blueprint(auth_bp)
     app.register_blueprint(pages_bp)
+    from apps.server.api.clients import bp as clients_api_bp, register_ws
+    from apps.server.core.hub import Hub
+    app.config["HUB"] = Hub()
+    app.register_blueprint(clients_api_bp)
+    register_ws(app)
     from apps.server.web.routes.admin import bp as admin_bp
     app.register_blueprint(admin_bp)
 
@@ -124,6 +129,10 @@ def create_app(env: Env | None = None, start_local_client: bool = True,
 
     if env.public_url_is_insecure():
         log.warning("PUBLIC_URL est en http:// sur Internet : utilise HTTPS (tunnel ou Caddy).")
+
+    if env.mode == "both":
+        from apps.server.core.clients import prepare_local_link
+        prepare_local_link(app.config["DB"], env.data_dir)
 
     if env.mode == "both" and start_local_client:
         _start_local_client(env)

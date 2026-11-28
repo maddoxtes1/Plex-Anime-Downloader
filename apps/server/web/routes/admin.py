@@ -358,3 +358,53 @@ def history_undo():
     except admin_edit.EditError as exc:
         flash(exc.key)
     return redirect(url_for("admin.history", auto=request.form.get("auto") or None))
+
+
+# --- Liens de client et clients (phase 6, D9) ---------------------------------------------------
+
+def public_base() -> str:
+    env = current_app.config["ENV_CONFIG"]
+    return env.public_url or request.host_url.rstrip("/")
+
+
+@bp.get("/links")
+@admin_required
+def client_links():
+    from apps.server.core import clients
+    db = _db()
+    try:
+        clients.purge_unclaimed(db, int(get_setting(db, "unclaimed_client_ttl_days", "7")))
+    except ValueError:
+        pass
+    return render_template("admin/links.html", links=clients.active_links(db), all_clients=clients.all_clients(db),
+                           online=current_app.config["HUB"].online_ids(), base=public_base(),
+                           mode=get_setting(db, "registration_mode"), new_code=None)
+
+
+@bp.post("/links")
+@admin_required
+def client_links_create():
+    from flask import g
+
+    from apps.server.core import clients
+    db = _db()
+    if get_setting(db, "registration_mode") == "closed":
+        flash("links.closed")
+        return redirect(url_for("admin.client_links"))
+    code = clients.create_link(db, g.user["id"])
+    # Le code n'est montré qu'une fois (seul son hash est gardé).
+    return render_template("admin/links.html", links=clients.active_links(db), all_clients=clients.all_clients(db),
+                           online=current_app.config["HUB"].online_ids(), base=public_base(),
+                           mode=get_setting(db, "registration_mode"), new_code=code)
+
+
+@bp.post("/clients/<int:client_id>/revoke")
+@admin_required
+def client_revoke(client_id: int):
+    from apps.server.core import clients
+    clients.revoke(_db(), client_id)
+    hub = current_app.config["HUB"]
+    hub.send(client_id, "revoked")
+    hub.disconnect(client_id)
+    flash("links.revoked")
+    return redirect(url_for("admin.client_links"))

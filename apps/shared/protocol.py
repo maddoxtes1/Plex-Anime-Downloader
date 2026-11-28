@@ -24,9 +24,12 @@ _DICT = dict
 _BOOL = bool
 
 SERVER_TO_CLIENT = {
-    "hello": {"protocol": _INT, "server_name": _STR},
-    "claim_url": {"url": _STR},                     # client non réclamé : URL de base de réclamation
-    "claimed": {"owner_id": _INT},
+    "hello": {"protocol": _INT, "server_name": _STR, "client_id": _INT, "claimed": _BOOL,
+              "public_url": _STR},   # adresse à mettre dans le lien de réclamation ("" = inconnue)
+    # Réclamation (D9/D20) : le serveur relaie la demande du navigateur ; c'est le CLIENT qui la
+    # vérifie avec son secret (jamais envoyé au serveur) et qui décide.
+    "claim_offer": {"request_id": _STR, "owner": _DICT, "proof": _STR},
+    "local_claim": {"request_id": _STR, "owner": _DICT},   # mode both : premier admin, même conteneur
     "config": {"version": _INT, "config": _DICT},
     "job": {"episode": _DICT, "links": _LIST},      # D5 : liste de liens triés par note
     "action": {"envelope": _DICT},                  # action signée par un utilisateur (D19/D20)
@@ -37,8 +40,7 @@ SERVER_TO_CLIENT = {
 
 CLIENT_TO_SERVER = {
     "hello": {"protocol": _INT, "client_version": _STR, "platform": _STR, "active_jobs": _LIST},
-    "claim_request": {},                            # demande d'URL de réclamation
-    "claim_proof": {"owner": _DICT, "proof": _STR}, # réclamation réussie, clé du propriétaire
+    "claim_result": {"request_id": _STR, "ok": _BOOL, "error": _STR},
     "config_applied": {"version": _INT},
     "config_error": {"version": _INT, "error": _STR},
     "action_result": {"nonce": _STR, "ok": _BOOL, "error": _STR},
