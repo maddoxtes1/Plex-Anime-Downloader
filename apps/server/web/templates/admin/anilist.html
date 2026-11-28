@@ -1,4 +1,5 @@
 {% extends "admin/_layout.html" %}
+{% from "_media_links.html" import media_links %}
 {% block title %}{{ t("admin.tab.anilist") }}{% endblock %}
 {% block admin_content %}
 <p class="muted">{{ t("anilist.intro", auto=auto, review=review) }}</p>
@@ -58,6 +59,7 @@
         {% if c.media.cover_url %}<img src="{{ c.media.cover_url }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% endif %}
         <span class="small"><strong>{{ c.title }}</strong><br>{{ c.media.format or "?" }} · {{ c.media.year or "?" }} · {{ c.media.episodes or "?" }} ép.</span>
         <span class="badge">{{ t("anilist.score", n=c.score) }}</span>
+        {{ media_links(c.media) }}
         <input type="hidden" name="action" value="approve">
         <input type="hidden" name="anilist_id" value="{{ c.media.id }}">
         <button type="submit" class="small-button">{{ t("anilist.choose") }}</button>

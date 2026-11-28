@@ -28,6 +28,24 @@
     }
   }, true);
 
+  // Heures écrites en UTC par le serveur -> heure locale du navigateur.
+  function localTimes(root) {
+    root.querySelectorAll("time[data-local-time]").forEach((el) => {
+      const date = new Date(el.getAttribute("datetime"));
+      if (!isNaN(date)) el.textContent = date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    });
+  }
+  localTimes(document);
+  document.addEventListener("htmx:afterSwap", (event) => localTimes(event.target));
+
+  // Planning : amener la colonne du jour à l'écran.
+  // (défilement horizontal seulement : la page ne doit pas descendre)
+  const today = document.querySelector(".week .day.today");
+  if (today) {
+    const week = today.parentElement;
+    if (week.scrollWidth > week.clientWidth) week.scrollLeft = today.offsetLeft - week.offsetLeft;
+  }
+
   // Formulaire à confirmer (pas de JS inline à cause de la CSP).
   document.addEventListener("submit", (event) => {
     const form = event.target;

@@ -10,6 +10,38 @@ from apps.server.scrapers.base import PlanningItem, SeasonLangPage, SeasonRef, S
 from apps.shared.db import Database
 
 
+# --- Règle « affichable » (D38) ---------------------------------------------------------
+# Une saison est affichable si elle est associée à AniList, non masquée, et a au moins un
+# épisode avec un lien encore présent sur le site. Une série est affichable si elle est
+# indexée, encore présente sur un site, et a au moins une saison affichable.
+# C'est LA règle unique : catalogue, recherche, planning et fiche s'en servent tous.
+VISIBLE_SEASON_SQL = (
+    "{s}.anilist_status IN ('matched', 'manual') AND {s}.hidden = 0 AND {s}.kind = 'tv' "
+    "AND EXISTS (SELECT 1 FROM episodes ve JOIN episode_links vl ON vl.episode_id = ve.id "
+    "WHERE ve.season_id = {s}.id AND vl.status != 'stale')"
+)
+
+
+def visible_season(alias: str) -> str:
+    return VISIBLE_SEASON_SQL.format(s=alias)
+
+
+def visible_series(alias: str) -> str:
+    return (f"{alias}.anilist_id IS NOT NULL "
+            f"AND EXISTS (SELECT 1 FROM source_entries vse WHERE vse.series_id = {alias}.id AND vse.crawl_status != 'gone') "
+            f"AND EXISTS (SELECT 1 FROM seasons vs WHERE vs.series_id = {alias}.id AND {visible_season('vs')})")
+
+
+def hidden_by_rule(db: Database) -> dict:
+    """Pour l'admin : combien de séries / saisons sont cachées et pourquoi."""
+    return {
+        "not_indexed": db.one("SELECT COUNT(*) AS n FROM series WHERE anilist_id IS NULL")["n"],
+        "no_visible_season": db.one(
+            f"SELECT COUNT(*) AS n FROM series s WHERE s.anilist_id IS NOT NULL AND NOT ({visible_series('s')})")["n"],
+        "visible": db.one(f"SELECT COUNT(*) AS n FROM series s WHERE {visible_series('s')}")["n"],
+    }
+
+
 def normalize_title(text: str) -> str:
     text = unicodedata.normalize("NFKD", text or "")
     text = "".join(c for c in text if not unicodedata.combining(c)).lower()
@@ -149,6 +181,15 @@ def store_season_lang(db: Database, series_id: int, entry_id: int, season: Seaso
     return stats
 
 
+def drop_if_empty(db: Database, series_id: int) -> bool:
+    """Une série sans aucune saison (films / OAV seulement, ignorés en v1) n'a rien à télécharger :
+    on la retire du catalogue. Le crawler la recréera si une vraie saison apparaît sur le site."""
+    if db.one("SELECT 1 FROM seasons WHERE series_id = ?", (series_id,)) is not None:
+        return False
+    db.execute("DELETE FROM series WHERE id = ?", (series_id,))
+    return True
+
+
 def prune_seasons(db: Database, entry_id: int, kept_paths: set[str]) -> int:
     """Supprime les saisons × langues de cette fiche qui n'existent plus sur le site
     (saison retirée ou masquée), puis les saisons qui n'ont plus aucune source."""
@@ -167,7 +208,8 @@ def prune_seasons(db: Database, entry_id: int, kept_paths: set[str]) -> int:
 
 
 def store_planning(db: Database, source_id: int, items: list[PlanningItem]) -> list[str]:
-    """Remplace le planning de la source. Retourne les clés d'animes encore inconnus du catalogue."""
+    """Remplace le planning de la source (tous les animes, connus ou pas, D36).
+    Retourne les clés d'animes encore inconnus du catalogue (à crawler en priorité)."""
     now = int(time.time())
     missing = []
     with db.transaction():
@@ -175,17 +217,54 @@ def store_planning(db: Database, source_id: int, items: list[PlanningItem]) -> l
         for item in items:
             entry = db.one("SELECT id FROM source_entries WHERE source_id = ? AND source_key = ?",
                            (source_id, item.key))
-            if entry is None:
-                if item.key not in missing:
-                    missing.append(item.key)
-                continue
-            label = item.season_path.rstrip("/").split("/")[-2] if item.season_path.count("/") >= 3 else ""
+            if entry is None and item.key not in missing:
+                missing.append(item.key)
             db.execute(
-                "INSERT OR IGNORE INTO planning (source_id, source_entry_id, weekday, lang, label, fetched_at) "
-                "VALUES (?, ?, ?, ?, ?, ?)",
-                (source_id, entry["id"], item.weekday, item.lang, label, now),
+                "INSERT INTO planning (source_id, source_key, source_entry_id, weekday, lang, title, season_path, "
+                "release_ts, fetched_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (source_id, item.key, entry["id"] if entry else None, item.weekday, item.lang, item.title,
+                 item.season_path, item.release_ts, now),
             )
     return missing
+
+
+def link_planning_entries(db: Database, source_id: int, key: str, entry_id: int) -> None:
+    """Un anime du planning vient d'entrer au catalogue : on relie ses lignes de planning."""
+    db.execute("UPDATE planning SET source_entry_id = ? WHERE source_id = ? AND source_key = ? "
+               "AND source_entry_id IS NULL", (entry_id, source_id, key))
+
+
+WEEKDAYS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche", "sans_jour"]
+
+
+def planning_week(db: Database, indexed_only: bool = True) -> dict[int, list]:
+    """Planning groupé par jour (0 = lundi … 6 = dimanche, 7 = sans jour), trié par heure.
+    Un même anime (même série, même langue, même jour) n'apparaît qu'une fois, toutes sources confondues."""
+    rows = db.all(
+        "SELECT p.*, so.name AS source_name, so.base_url, "
+        f"CASE WHEN {visible_series('s')} THEN se.series_id END AS series_id, "   # seulement si affichable (D38)
+        f"CASE WHEN {visible_series('s')} THEN s.title END AS series_title, s.cover_url "
+        "FROM planning p JOIN sources so ON so.id = p.source_id "
+        "LEFT JOIN source_entries se ON se.id = p.source_entry_id LEFT JOIN series s ON s.id = se.series_id "
+        "ORDER BY p.weekday, p.release_ts IS NULL, p.release_ts, p.title")
+    days: dict[int, list] = {d: [] for d in range(8)}
+    cards: dict[tuple, dict] = {}
+    for r in rows:
+        if indexed_only and r["series_id"] is None:
+            continue          # pas encore indexé : gardé en base, affiché dès qu'il l'est (D37)
+        # Une carte par anime et par jour : VF et VOSTFR (et les sources) regroupées.
+        key = (r["weekday"], r["series_id"] or f"{r['source_name']}:{r['source_key']}")
+        card = cards.get(key)
+        if card is None:
+            card = {**dict(r), "langs": [], "sources": []}
+            cards[key] = card
+            days[r["weekday"]].append(card)
+        if r["lang"] not in card["langs"]:
+            card["langs"].append(r["lang"])
+        if r["source_name"] not in card["sources"]:
+            card["sources"].append(r["source_name"])
+    return days
+
 
 
 # --- Lecture (site) -------------------------------------------------------------------
@@ -193,7 +272,9 @@ def store_planning(db: Database, source_id: int, items: list[PlanningItem]) -> l
 def search_series(db: Database, query: str = "", limit: int = 48, offset: int = 0):
     norm = normalize_title(query)
     params: list = []
-    where = "EXISTS (SELECT 1 FROM source_entries se WHERE se.series_id = s.id AND se.crawl_status != 'gone')"
+    # Seulement les séries indexées : au moins une saison associée à AniList (D37).
+    # Le reste attend dans Admin -> Indexation AniList (« à vérifier »).
+    where = visible_series("s")
     if norm:
         where += " AND s.title_norm LIKE ?"
         params.append(f"%{norm}%")
@@ -206,7 +287,9 @@ def search_series(db: Database, query: str = "", limit: int = 48, offset: int = 
     return rows, total
 
 
-def series_detail(db: Database, series_id: int) -> dict | None:
+def series_detail(db: Database, series_id: int, indexed_only: bool = True) -> dict | None:
+    """`indexed_only` : seulement les saisons associées à AniList (page publique, D37).
+    Les autres attendent dans Admin -> Indexation AniList."""
     series = db.one("SELECT * FROM series WHERE id = ?", (series_id,))
     if series is None:
         return None
@@ -214,8 +297,8 @@ def series_detail(db: Database, series_id: int) -> dict | None:
         "SELECT se.*, so.name AS source_name, so.base_url FROM source_entries se "
         "JOIN sources so ON so.id = se.source_id WHERE se.series_id = ?", (series_id,))
     seasons = []
-    for season in db.all("SELECT * FROM seasons WHERE series_id = ? AND kind = 'tv' AND hidden = 0 ORDER BY number",
-                         (series_id,)):
+    rule = f" AND {visible_season('seasons')}" if indexed_only else " AND kind = 'tv' AND hidden = 0"
+    for season in db.all(f"SELECT * FROM seasons WHERE series_id = ?{rule} ORDER BY number", (series_id,)):
         langs = db.all(
             "SELECT el.lang, COUNT(DISTINCT e.id) AS episodes, "
             "COUNT(DISTINCT CASE WHEN el.status = 'ok' AND el.score > 0 THEN e.id END) AS ready, "

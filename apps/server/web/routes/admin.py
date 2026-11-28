@@ -49,7 +49,8 @@ def index():
         "series": db.one("SELECT COUNT(*) AS n FROM series")["n"],
         "links_pending": db.one("SELECT COUNT(*) AS n FROM episode_links WHERE status = 'pending'")["n"],
     }
-    return render_template("admin/index.html", stats=stats, **egress_context())
+    from apps.server.core.catalog import hidden_by_rule
+    return render_template("admin/index.html", stats=stats, visibility=hidden_by_rule(db), **egress_context())
 
 
 @bp.get("/egresses")

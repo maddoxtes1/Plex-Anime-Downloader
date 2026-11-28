@@ -1,6 +1,14 @@
 {% extends "base.html" %}
 {% block title %}{{ t("catalogue.title") }}{% endblock %}
 {% block content %}
+{% if today_items %}
+<section class="today-strip">
+  <h2>{{ t("planning.today") }} <a class="small" href="{{ url_for('pages.planning') }}#today">{{ t("planning.see_week") }} →</a></h2>
+  <div class="plan-row">
+    {% for p in today_items %}{% include "_planning_card.html" %}{% endfor %}
+  </div>
+</section>
+{% endif %}
 <h1>{{ t("catalogue.title") }}</h1>
 <form class="search-form" action="{{ url_for('pages.catalogue') }}" method="get" role="search">
   <input type="search" name="q" class="search" value="{{ query }}" placeholder="{{ t('catalogue.search') }}"

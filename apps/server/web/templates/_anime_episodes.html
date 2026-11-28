@@ -1,3 +1,4 @@
+{% from "_media_links.html" import media_links %}
 {# Fragment HTMX : choix saison / langue + rangée d'épisodes (remplacé en entier). #}
 <section id="episodes" class="episodes">
   {% if current %}
@@ -21,7 +22,7 @@
     <noscript><button type="submit">OK</button></noscript>
     <span class="muted small episode-bar-info">
       {% if current.media %}
-      <a href="{{ current.media.site_url }}" target="_blank" rel="noopener noreferrer">{{ current.media_title }}</a>
+      {{ current.media_title }} {{ media_links(current.media) }}
       {% else %}{{ t("anime.no_anilist") }}{% endif %}
       · {{ t("anime.episodes", n=episodes|length) }}
     </span>

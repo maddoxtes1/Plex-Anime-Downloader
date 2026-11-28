@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}{{ t("nav.planning") }}{% endblock %}
+{% block content %}
+<h1>{{ t("nav.planning") }}</h1>
+<p class="muted small">{{ t("planning.intro") }}</p>
+<div class="week">
+  {% for d in days %}{% set items = week[d] %}
+  {% if d < 7 or items %}
+  <section class="day {% if d == today %}today{% endif %}" {% if d == today %}id="today"{% endif %}>
+    <h2>{{ t("planning.day." ~ weekdays[d]) }} <span class="muted small">{{ items|length }}</span></h2>
+    {% for p in items %}{% include "_planning_card.html" %}{% else %}<p class="muted small">{{ t("planning.nothing") }}</p>{% endfor %}
+  </section>
+  {% endif %}
+  {% endfor %}
+</div>
+{% endblock %}

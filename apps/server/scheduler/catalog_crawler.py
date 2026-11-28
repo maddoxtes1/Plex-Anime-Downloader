@@ -157,6 +157,7 @@ class CatalogCrawler:
             catalog.mark_entry_gone(self.db, row["source_id"], item.key)
             return
         series_id, entry_id = catalog.upsert_series(self.db, row["source_id"], details)
+        catalog.link_planning_entries(self.db, row["source_id"], details.key, entry_id)
 
         offsets: dict[tuple[int, str], int] = {}   # (saison, langue) -> épisodes des parties précédentes
         total_links = 0
@@ -184,6 +185,10 @@ class CatalogCrawler:
                 offsets[key] = offset + page.episode_count
                 total_links += stats["new_links"]
         removed = catalog.prune_seasons(self.db, entry_id, kept_paths)
+        if catalog.drop_if_empty(self.db, series_id):
+            log.info("[%s] %s : aucune saison (films/OAV seulement), pas ajouté au catalogue",
+                     row["source_name"], details.title)
+            return
         if removed:
             log.info("[%s] %s : %d saison(s)/langue(s) retirée(s) du site, supprimée(s)",
                      row["source_name"], details.title, removed)

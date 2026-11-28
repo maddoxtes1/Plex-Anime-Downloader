@@ -19,7 +19,7 @@
     <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="main-nav" aria-label="{{ t('nav.menu') }}">☰</button>
       <nav class="nav" id="main-nav">
         <a href="{{ url_for('pages.catalogue') }}" {% if request.endpoint == 'pages.catalogue' %}aria-current="page"{% endif %}>{{ t("nav.catalogue") }}</a>
-        <span class="nav-disabled">{{ t("nav.planning") }}</span>
+        <a href="{{ url_for('pages.planning') }}" {% if request.endpoint == 'pages.planning' %}aria-current="page"{% endif %}>{{ t("nav.planning") }}</a>
         <span class="nav-disabled">{{ t("nav.clients") }}</span>
         {% if g.user.is_server_admin %}
         <a href="{{ url_for('admin.index') }}" {% if request.endpoint and request.endpoint.startswith('admin.') %}aria-current="page"{% endif %}>{{ t("nav.admin") }}</a>

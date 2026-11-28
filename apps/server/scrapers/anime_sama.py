@@ -200,8 +200,10 @@ def _planning_cards(container, weekday: int) -> list[PlanningItem]:
         lang = normalize_lang(card.get("data-carte-langue") or target.rstrip("/").split("/")[-1])
         if not key or not lang:
             continue
+        release = card.get("data-heure-ts") or card.get("data-release-ts") or ""
         found.append(PlanningItem(weekday=weekday, key=key, title=(card.get("data-nom") or key).strip(),
-                                  season_path=urlparse(target).path.rstrip("/"), lang=lang))
+                                  season_path=urlparse(target).path.rstrip("/"), lang=lang,
+                                  release_ts=int(release) if release.isdigit() else None))
     return found
 
 

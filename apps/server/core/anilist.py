@@ -38,6 +38,7 @@ MIN_MARGIN = 5              # écart minimum avec le 2e candidat pour associer a
 
 MEDIA_FIELDS = """
   id
+  idMal
   title { romaji english native }
   synonyms
   coverImage { extraLarge large }
@@ -54,7 +55,7 @@ MEDIA_FIELDS = """
   studios(isMain: true) { nodes { name } }
   streamingEpisodes { title thumbnail }
 """
-DETAILS_VERSION = 3          # à augmenter quand MEDIA_FIELDS change : les fiches seront rafraîchies
+DETAILS_VERSION = 4          # à augmenter quand MEDIA_FIELDS change : les fiches seront rafraîchies
 SEARCH_QUERY = f"""
 query ($search: String!) {{
   Page(perPage: 6) {{
@@ -230,22 +231,22 @@ def save_media(db: Database, media: dict) -> int:
     db.execute(
         "INSERT INTO anilist_media (id, title_romaji, title_english, title_native, synonyms, cover_url, banner_url, "
         "description, year, format, episodes, status, genres, site_url, average_score, studio, streaming_episodes, "
-        "details_version, updated_at) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET "
+        "details_version, mal_id, updated_at) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET "
         "title_romaji = excluded.title_romaji, title_english = excluded.title_english, "
         "title_native = excluded.title_native, synonyms = excluded.synonyms, cover_url = excluded.cover_url, "
         "banner_url = excluded.banner_url, description = excluded.description, year = excluded.year, "
         "format = excluded.format, episodes = excluded.episodes, status = excluded.status, "
         "genres = excluded.genres, site_url = excluded.site_url, average_score = excluded.average_score, "
         "studio = excluded.studio, streaming_episodes = excluded.streaming_episodes, "
-        "details_version = excluded.details_version, updated_at = excluded.updated_at",
+        "details_version = excluded.details_version, mal_id = excluded.mal_id, updated_at = excluded.updated_at",
         (media["id"], title.get("romaji"), title.get("english"), title.get("native"),
          json.dumps(media.get("synonyms") or [], ensure_ascii=False),
          cover.get("extraLarge") or cover.get("large"), media.get("bannerImage"), description, year,
          media.get("format"), media.get("episodes"), media.get("status"),
          json.dumps(media.get("genres") or [], ensure_ascii=False), media.get("siteUrl"),
          media.get("averageScore"), ", ".join(studios) or None, json.dumps(streaming, ensure_ascii=False),
-         DETAILS_VERSION, int(time.time())),
+         DETAILS_VERSION, media.get("idMal"), int(time.time())),
     )
     return media["id"]
 
@@ -283,6 +284,16 @@ def refresh_series_display(db: Database, series_id: int) -> None:
         "ORDER BY s.number LIMIT 1",
         (series_id,))
     if media is None:
+        # Plus aucune saison associée (annulation, recherche relancée, refus, masquage) :
+        # la série redevient « non indexée » et reprend son nom provisoire du site.
+        db.execute(
+            "UPDATE series SET anilist_id = NULL, cover_url = NULL, description = NULL, year = NULL, "
+            "title = CASE WHEN title_locked THEN title ELSE COALESCE((SELECT se.title FROM source_entries se "
+            "WHERE se.series_id = series.id ORDER BY se.id LIMIT 1), title) END, updated_at = ? WHERE id = ?",
+            (int(time.time()), series_id))
+        row = db.one("SELECT title FROM series WHERE id = ?", (series_id,))
+        if row is not None:
+            db.execute("UPDATE series SET title_norm = ? WHERE id = ?", (normalize_title(row["title"]), series_id))
         return
     searchable = " ".join(media_titles(media))
     # Titre verrouillé par l'admin (D35) : on garde son titre, on met à jour le reste.
@@ -455,8 +466,9 @@ def refresh_outdated_media(db: Database, client: AniListClient, limit: int = 50)
     """Re-télécharge par lots (une requête pour 50) les fiches associées à une saison
     qui datent d'une version plus ancienne des champs."""
     ids = [r["id"] for r in db.all(
-        "SELECT DISTINCT m.id FROM anilist_media m JOIN seasons s ON s.anilist_id = m.id "
-        "WHERE m.details_version < ? LIMIT ?", (DETAILS_VERSION, limit))]
+        "SELECT id FROM anilist_media WHERE details_version < ? "
+        "ORDER BY EXISTS (SELECT 1 FROM seasons s WHERE s.anilist_id = anilist_media.id) DESC, id LIMIT ?",
+        (DETAILS_VERSION, limit))]
     if not ids:
         return 0
     for media in client.media_batch(ids):

@@ -14,7 +14,7 @@ except ImportError:
 
 
 def media(id_, romaji, english=None, fmt="TV", episodes=12, year=2024, synonyms=()):
-    return {"id": id_, "title": {"romaji": romaji, "english": english, "native": None},
+    return {"id": id_, "idMal": id_ + 1000, "title": {"romaji": romaji, "english": english, "native": None},
             "synonyms": list(synonyms), "coverImage": {"large": f"https://img/{id_}.jpg"},
             "bannerImage": None, "description": "Une <i>histoire</i>.<br>Fin &amp; suite&rsquo;.", "seasonYear": year,
             "startDate": {"year": year}, "format": fmt, "episodes": episodes, "status": "FINISHED",
@@ -89,6 +89,7 @@ class MatchTest(unittest.TestCase):
         self.assertEqual(series["cover_url"], "https://img/10.jpg")
         self.assertEqual(series["description"], "Une histoire.\nFin & suite’.")  # balises et entités retirées
         self.assertEqual(self.db.one("SELECT action FROM anilist_history")["action"], "auto_match")
+        self.assertEqual(self.db.one("SELECT mal_id FROM anilist_media WHERE id = 10")["mal_id"], 1010)
 
     def test_uncertain_goes_to_review(self):
         s2 = self.add_season(2, episodes=12)

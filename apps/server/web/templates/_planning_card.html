@@ -1,0 +1,15 @@
+{# Carte d'un anime du planning. `p` = ligne de catalog.planning_week. #}
+{% set href = url_for('pages.anime', series_id=p.series_id) if p.series_id else p.base_url ~ p.season_path ~ '/' %}
+<a class="plan-card {% if not p.series_id %}unknown{% endif %}" href="{{ href }}"
+   {% if not p.series_id %}target="_blank" rel="noopener noreferrer" title="{{ t('planning.not_in_catalogue') }}"{% endif %}>
+  <span class="plan-cover">
+    {% if p.cover_url %}<img src="{{ p.cover_url }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% else %}<span class="poster-empty"></span>{% endif %}
+    <span class="plan-lang">{{ p.langs|join(" · ")|upper }}</span>
+  </span>
+  <span class="plan-info">
+    <span class="plan-title">{{ p.series_title or p.title }}</span>
+    <span class="muted small">
+      {% if p.release_ts %}{{ p.release_ts|hour }} · {% endif %}{{ p.sources|join(", ") }}{% if not p.series_id %} ↗{% endif %}
+    </span>
+  </span>
+</a>

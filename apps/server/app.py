@@ -69,6 +69,16 @@ def create_app(env: Env | None = None, start_local_client: bool = True,
 
     import time as _time
 
+    @app.template_filter("hour")
+    def _hour(ts):
+        """Heure de sortie : écrite en UTC, puis convertie à l'heure du navigateur par app.js."""
+        from markupsafe import Markup
+        if not ts:
+            return ""
+        utc = _time.gmtime(int(ts))
+        return Markup('<time datetime="{}" data-local-time>{} UTC</time>'.format(
+            _time.strftime("%Y-%m-%dT%H:%M:%SZ", utc), _time.strftime("%H:%M", utc)))
+
     @app.template_filter("datetime")
     def _datetime(ts):
         return _time.strftime("%Y-%m-%d %H:%M", _time.localtime(int(ts))) if ts else ""

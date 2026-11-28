@@ -1,8 +1,9 @@
 {% extends "admin/_layout.html" %}
+{% from "_media_links.html" import media_links %}
 {% block title %}{{ series.title }}{% endblock %}
 {% block admin_content %}
 <p><a href="{{ url_for('admin.series_list') }}">← {{ t("admin.tab.series") }}</a> ·
-   <a href="{{ url_for('pages.anime', series_id=series.id) }}">{{ t("edit.view_page") }}</a> ·
+   {% if series.anilist_id %}<a href="{{ url_for('pages.anime', series_id=series.id) }}">{{ t("edit.view_page") }}</a>{% else %}<span class="muted">{{ t("edit.not_indexed") }}</span>{% endif %} ·
    <a href="{{ url_for('admin.history') }}">{{ t("admin.tab.history") }}</a></p>
 
 <section class="card edit-block">
@@ -53,7 +54,7 @@
       <span class="muted small">{{ t("anime.episodes", n=s.episodes) }}</span>
     </div>
     <div class="row-meta small">
-      {% if s.media %}<a href="{{ s.media.site_url }}" target="_blank" rel="noopener noreferrer">AniList {{ s.media.id }} · {{ s.media_title }} ({{ s.media.format or "?" }}, {{ s.media.episodes or "?" }} ép.) ↗</a>{% else %}<span class="muted">{{ t("anime.no_anilist") }}</span>{% endif %}
+      {% if s.media %}<span>AniList {{ s.media.id }} · {{ s.media_title }} ({{ s.media.format or "?" }}, {{ s.media.episodes or "?" }} ép.)</span> {{ media_links(s.media) }}{% else %}<span class="muted">{{ t("anime.no_anilist") }}</span>{% endif %}
     </div>
     <div class="row-meta small">
       {% for p in s.pages %}<a href="{{ p.url }}/" target="_blank" rel="noopener noreferrer">{{ p.source_key }} · {{ p.lang|upper }}{% if p.part > 1 %} · partie {{ p.part }}{% endif %} · {{ p.episode_count }} ép. ↗</a>{% endfor %}

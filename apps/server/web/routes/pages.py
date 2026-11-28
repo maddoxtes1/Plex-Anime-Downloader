@@ -1,6 +1,7 @@
 """Pages du site (D27). Phase 2 : accueil, setup, connexion, catalogue et admin vides."""
 from __future__ import annotations
 
+import time
 from urllib.parse import urlparse
 
 from flask import Blueprint, abort, current_app, g, redirect, render_template, request, session, url_for
@@ -71,7 +72,20 @@ def catalogue():
     # HTMX (recherche ou pagination) : seulement la grille.
     if request.headers.get("HX-Request") and request.headers.get("HX-Target") == "catalogue-results":
         return render_template("_catalogue_results.html", **context)
-    return render_template("catalogue.html", **context)
+    from apps.server.core.catalog import planning_week
+    today = time.localtime().tm_wday
+    week = planning_week(current_app.config["DB"])
+    return render_template("catalogue.html", today=today, today_items=week[today], **context)
+
+
+@bp.get("/planning")
+@login_required
+def planning():
+    from apps.server.core.catalog import WEEKDAYS, planning_week
+    week = planning_week(current_app.config["DB"])
+    order = list(range(8))
+    return render_template("planning.html", week=week, days=order, weekdays=WEEKDAYS,
+                           today=time.localtime().tm_wday)
 
 
 def _episode_context(detail: dict, season_id: int | None, lang: str | None) -> dict:
@@ -91,8 +105,10 @@ def _episode_context(detail: dict, season_id: int | None, lang: str | None) -> d
 @login_required
 def anime(series_id: int):
     from apps.server.core.catalog import series_detail
+    # Seulement ce qui est associé à AniList (D37). Le reste se vérifie dans l'admin
+    # (Indexation AniList, édition de la série).
     detail = series_detail(current_app.config["DB"], series_id)
-    if detail is None:
+    if detail is None or detail["series"]["anilist_id"] is None or not detail["seasons"]:   # D38
         abort(404)
     context = _episode_context(detail, request.args.get("season", type=int), request.args.get("lang"))
     return render_template("anime.html", **detail, **context)
@@ -104,7 +120,7 @@ def anime_episodes(series_id: int):
     """Fragment HTMX : sélecteurs saison / langue + rangée d'épisodes."""
     from apps.server.core.catalog import series_detail
     detail = series_detail(current_app.config["DB"], series_id)
-    if detail is None:
+    if detail is None or detail["series"]["anilist_id"] is None or not detail["seasons"]:   # D38
         abort(404)
     context = _episode_context(detail, request.args.get("season", type=int), request.args.get("lang"))
     return render_template("_anime_episodes.html", **detail, **context)

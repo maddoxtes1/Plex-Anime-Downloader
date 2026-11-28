@@ -104,6 +104,7 @@ class PlanningItem:
     title: str
     season_path: str              # /catalogue/<slug>/saison1/vostfr
     lang: str
+    release_ts: int | None = None # heure de sortie annoncée (timestamp), si le site la donne
 
 
 # --- Accès HTTP ---------------------------------------------------------------
