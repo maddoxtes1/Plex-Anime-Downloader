@@ -112,7 +112,7 @@
   "anime.no_seasons": "Aucune saison trouvée pour l'instant.",
   "anime.lang_detail": "{ready} épisode(s) prêt(s) sur {total}, {links} lien(s) connu(s)",
   "anime.ready_help": "« prêts » = épisodes qui ont au moins un lien déjà résolu. Les liens sont résolus par les crawlers de liens (phase 5).",
-  "crawlers.intro": "Crawler de catalogue : lit les pages du site, en direct ou par une sortie Flaresolverr. Crawler de liens : appelle lien.php d'Anime-Sama en direct ou par un proxy HTTP Gluetun (lien.php refuse Flaresolverr).",
+  "crawlers.intro": "Crawler de catalogue : lit les pages du site, en direct ou par une sortie Flaresolverr. Crawler de liens Anime-Sama : lien.php en direct ou par un proxy HTTP Gluetun (lien.php refuse Flaresolverr). Crawler de liens FrAnime : l'API en direct ou par un proxy, puis la page du lecteur (derrière Cloudflare) obligatoirement par une sortie Flaresolverr.",
   "crawlers.kind.catalog": "catalogue",
   "crawlers.kind.links": "liens",
   "crawlers.disabled": "désactivé",
@@ -495,5 +495,8 @@
   "invite.bad_data": "Invitation invalide.",
   "invite.bad_key": "Invitation invalide.",
   "invite.duplicate": "Invitation déjà créée.",
-  "invite.no_answer": "Le client n'a pas répondu."
+  "invite.no_answer": "Le client n'a pas répondu.",
+  "crawlers.solver": "Flaresolverr (page du lecteur)",
+  "crawlers.solver_auto": "Automatique (première sortie OK)",
+  "crawlers.solver_missing": "Aucune sortie Flaresolverr : les liens FrAnime ne peuvent pas être résolus."
 }

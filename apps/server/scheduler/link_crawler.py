@@ -43,15 +43,21 @@ class LinkCrawler:
             "p.url AS proxy_url, p.name AS proxy_name FROM crawlers c JOIN sources s ON s.id = c.source_id "
             "LEFT JOIN proxies p ON p.id = c.proxy_id WHERE c.id = ?", (self.crawler_id,))
 
+    def _solver_egress(self, row):
+        """FrAnime : sortie Flaresolverr pour la page watch2. Celle choisie dans l'admin (on l'attend
+        si elle est en pause, pour garder son IP), sinon la première OK. None = aucune utilisable."""
+        usable = eg.usable_egresses(self.db)
+        if row["egress_id"] is not None:
+            return next((e for e in usable if e["id"] == row["egress_id"]), None)
+        return usable[0] if usable else None
+
     def _default_resolver(self, row):
         cls = links.RESOLVERS.get(row["source_name"])
         if cls is None:
             return None
         if not getattr(cls, "needs_flaresolverr", False):
             return cls(row["base_url"], proxy_url=row["proxy_url"])
-        # FrAnime : la page watch2 passe par une sortie Flaresolverr (celle du crawler, sinon une OK).
-        usable = eg.usable_egresses(self.db)
-        chosen = next((e for e in usable if e["id"] == row["egress_id"]), usable[0] if usable else None)
+        chosen = self._solver_egress(row)
         return cls(row["base_url"], proxy_url=row["proxy_url"], api_url=row["api_url"],
                    flaresolverr_url=chosen["flaresolverr_url"] if chosen else None)
 
@@ -78,6 +84,9 @@ class LinkCrawler:
             return "no_egress"                       # D11 : sans sortie OK, les scrapers sont en pause
         if row["proxy_id"] is not None and not proxies.is_usable(self.db, row["proxy_id"]):
             return "proxy_unavailable"               # son proxy est en pause / hors ligne
+        cls = links.RESOLVERS.get(row["source_name"])
+        if getattr(cls, "needs_flaresolverr", False) and self._solver_egress(row) is None:
+            return "egress_unavailable"              # FrAnime sans Flaresolverr : rien ne marche, on attend
         resolver = self.resolver_factory(row)
         if resolver is None:
             return "unsupported"
@@ -97,6 +106,15 @@ class LinkCrawler:
                 self._banned(row)
             self._sleep(min(exc.retry_after or RATE_LIMIT_WAIT, 300))
             return "rate_limited"
+        except links.SolverBlocked as exc:
+            # Cloudflare pas passé sur watch2 : c'est la sortie Flaresolverr qui est en cause.
+            links.release(self.db, link["id"])
+            chosen = self._solver_egress(row)
+            if chosen is not None:
+                eg.record_failure(self.db, chosen["id"], banned=True)
+            log.warning("[%s] sortie Flaresolverr bloquée (%s)", row["source_name"], exc)
+            self._sleep(RATE_LIMIT_WAIT)
+            return "egress_blocked"
         except links.Blocked as exc:
             links.release(self.db, link["id"])
             self.strikes += 1
@@ -131,5 +149,5 @@ class LinkCrawler:
                 self._sleep(IDLE_WAIT)
             if result == "deleted":
                 return
-            if result in ("disabled", "no_egress", "proxy_unavailable", "unsupported", "idle"):
+            if result in ("disabled", "no_egress", "proxy_unavailable", "egress_unavailable", "unsupported", "idle"):
                 self._sleep(IDLE_WAIT)

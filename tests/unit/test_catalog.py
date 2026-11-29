@@ -343,6 +343,15 @@ class CataloguePagesTest(unittest.TestCase):
         self.assertEqual(response.status_code, 302)
         row = db.one("SELECT egress_id, delay_ms, enabled FROM crawlers WHERE id = ?", (crawler_id,))
         self.assertEqual((row["egress_id"], row["delay_ms"], row["enabled"]), (egress_id, 2500, 1))
+        # Liens FrAnime : la page du lecteur passe obligatoirement par Flaresolverr -> choix de la sortie.
+        page = self.http.get("/admin/crawlers").get_data(as_text=True)
+        self.assertEqual(page.count("Flaresolverr (page du lecteur)"), 1)
+        self.assertEqual(page.count("<label"), page.count("</label>"))
+        franime = db.one("SELECT c.id FROM crawlers c JOIN sources s ON s.id = c.source_id "
+                         "WHERE c.kind = 'links' AND s.name = 'franime'")["id"]
+        self.http.post(f"/admin/crawlers/{franime}", data={"egress_id": str(egress_id), "delay_ms": "12000", "enabled": "1"},
+                       headers=HEADERS, base_url=f"http://{HOST}")
+        self.assertEqual(db.one("SELECT egress_id FROM crawlers WHERE id = ?", (franime,))["egress_id"], egress_id)
 
 
 if __name__ == "__main__":

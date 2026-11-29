@@ -39,6 +39,15 @@
           <option value="">{{ t("crawlers.direct") }}</option>
           {% for p in proxies %}<option value="{{ p.id }}" {% if c.proxy_id == p.id %}selected{% endif %}>{{ t("crawlers.proxy_option", name=p.name) }} ({{ t("egress.status." ~ p.status) }})</option>{% endfor %}
         </select>
+      {% if c.needs_solver %}
+      </label>
+      <label class="small">{{ t("crawlers.solver") }}
+        <select name="egress_id">
+          <option value="">{{ t("crawlers.solver_auto") }}</option>
+          {% for e in egresses %}<option value="{{ e.id }}" {% if c.egress_id == e.id %}selected{% endif %}>{{ t("crawlers.egress_option", name=e.name) }} ({{ t("egress.status." ~ e.status) }})</option>{% endfor %}
+        </select>
+        {% if not egresses %}<span class="error-text">{{ t("crawlers.solver_missing") }}</span>{% endif %}
+      {% endif %}
         {% else %}
         <select name="egress_id">
           <option value="">{{ t("crawlers.direct") }}</option>

@@ -233,6 +233,36 @@ class ResolverTest(unittest.TestCase):
         self.assertEqual(resolver.solver.base_url, "http://flaresolverr-2:8191")
         self.assertEqual(resolver.api_url, "https://api.franime.fr")
 
+        # Sortie choisie dans l'admin : c'est elle (et on l'attend si elle est en pause).
+        other = eg.add_egress(db, "vpn2", "http://flaresolverr-3:8191")
+        eg.record_ok(db, other, "2.2.2.2")
+        db.execute("UPDATE crawlers SET egress_id = ? WHERE id = ?", (other, crawler_id))
+        self.assertEqual(crawler.resolver_factory(crawler._row()).solver.base_url, "http://flaresolverr-3:8191")
+        eg.record_failure(db, other, banned=True)
+        self.assertEqual(crawler.step(), "egress_unavailable")
+
+    def test_blocked_watch2_pauses_the_egress(self):
+        tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(tmp.cleanup)
+        db = open_server_db(Path(tmp.name) / "server.db")
+        CatalogCrawlerManager(db).ensure_rows()
+        egress = eg.add_egress(db, "vpn", "http://flaresolverr:8191")
+        eg.record_ok(db, egress, "1.1.1.1")
+        fr.clear_cache()
+        crawler_db = CatalogCrawler(db, db.one("SELECT c.id FROM crawlers c JOIN sources s ON s.id = c.source_id "
+                                               "WHERE c.kind = 'catalog' AND s.name = 'franime'")["id"],
+                                    sleep=lambda s: None, fetcher_factory=lambda row: FakeFetcher())
+        crawler_db._crawl_item(crawler_db._source(crawler_db._row()), crawler_db._row(), fr.FranimeSource(
+            "https://franime.fr", FakeFetcher()).item("13209"))
+        crawler_id = db.one("SELECT c.id FROM crawlers c JOIN sources s ON s.id = c.source_id "
+                            "WHERE c.kind = 'links' AND s.name = 'franime'")["id"]
+        crawler = LinkCrawler(db, crawler_id, sleep=lambda s: None,
+                              resolver_factory=lambda row: self.resolver([FakeResponse(text=self.WATCH)],
+                                                                         FakeSolver(status=403)))
+        self.assertEqual(crawler.step(), "egress_blocked")
+        self.assertEqual(db.one("SELECT status FROM egresses WHERE id = ?", (egress,))["status"], "paused")
+        self.assertEqual(crawler.step(), "no_egress")          # plus aucune sortie : tout attend (D11)
+
 
 if __name__ == "__main__":
     unittest.main()

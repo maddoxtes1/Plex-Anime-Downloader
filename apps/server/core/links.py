@@ -43,6 +43,10 @@ class Blocked(Exception):
     """La sortie semble bannie (403 répétés, réponses de ban)."""
 
 
+class SolverBlocked(Blocked):
+    """La sortie Flaresolverr n'a pas passé Cloudflare (FrAnime, page watch2)."""
+
+
 class NetworkError(Exception):
     """Réseau en panne : le lien est rendu à la file sans compter d'échec."""
 
@@ -242,10 +246,10 @@ class FranimeResolver:
             page = self.solver.get(text)
         except EgressError as exc:
             if exc.key == "egress.solver_error":
-                raise LinkError(f"Flaresolverr : {exc.detail}") from exc
+                raise SolverBlocked(f"Flaresolverr : {exc.detail}") from exc
             raise NetworkError(exc.key) from exc
         if page.status == 403:
-            raise Blocked("watch2 : Cloudflare non résolu")
+            raise SolverBlocked("watch2 : Cloudflare non résolu")
         src = iframe_src(page.body)
         if not src:
             raise LinkError("watch2 : pas de lecteur dans la page")

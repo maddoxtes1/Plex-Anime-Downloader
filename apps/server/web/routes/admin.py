@@ -193,7 +193,9 @@ def crawlers():
     rows = db.all("SELECT c.*, s.name AS source_name FROM crawlers c JOIN sources s ON s.id = c.source_id "
                   "ORDER BY s.name, c.kind, c.id")
     from apps.server.core import links
-    items = [{**dict(r), "cursor": crawler_cursor(r)} for r in rows]
+    items = [{**dict(r), "cursor": crawler_cursor(r),
+              "needs_solver": r["kind"] == "links" and getattr(links.RESOLVERS.get(r["source_name"]),
+                                                               "needs_flaresolverr", False)} for r in rows]
     sources = db.all("SELECT id, name FROM sources WHERE name IN (%s)" % ",".join("?" * len(links.RESOLVERS)),
                      tuple(links.RESOLVERS))
     progress = {s["id"]: links.progress(db, s["id"]) for s in sources}
@@ -215,6 +217,10 @@ def crawlers_update(crawler_id: int):
         raw = request.form.get("proxy_id") or ""
         if raw.isdigit() and db.one("SELECT 1 FROM proxies WHERE id = ?", (int(raw),)):
             proxy_id = int(raw)
+        # FrAnime : + une sortie Flaresolverr pour la page watch2 (vide = la première OK).
+        raw = request.form.get("egress_id") or ""
+        if raw.isdigit() and db.one("SELECT 1 FROM egresses WHERE id = ?", (int(raw),)):
+            egress_id = int(raw)
     else:                                    # catalogue : direct ou une sortie Flaresolverr
         raw = request.form.get("egress_id") or ""
         if raw.isdigit() and db.one("SELECT 1 FROM egresses WHERE id = ?", (int(raw),)):
