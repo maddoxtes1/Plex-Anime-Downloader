@@ -53,8 +53,9 @@ MEDIA_FIELDS = """
   averageScore
   studios(isMain: true) { nodes { name } }
   streamingEpisodes { title thumbnail }
+  relations { edges { relationType(version: 2) node { id type format } } }
 """
-DETAILS_VERSION = 4          # à augmenter quand MEDIA_FIELDS change : les fiches seront rafraîchies
+DETAILS_VERSION = 5          # à augmenter quand MEDIA_FIELDS change : les fiches seront rafraîchies
 SEARCH_QUERY = f"""
 query ($search: String!) {{
   Page(perPage: 6) {{
@@ -186,7 +187,15 @@ def media_titles(media) -> list[str]:
     return [t for t in [media["title_romaji"], media["title_english"], *synonyms] if t]
 
 
-def score_candidate(name: str, season_number: int, episode_count: int, media, rank: int) -> int:
+KIND_FORMATS = {   # catégorie de la saison -> points de format AniList (D53)
+    "tv": {"TV": 15, "TV_SHORT": 15, "ONA": 12, "OVA": 4, "SPECIAL": 4},
+    "ova": {"OVA": 15, "SPECIAL": 10, "ONA": 8, "TV_SHORT": 4},
+    "special": {"SPECIAL": 15, "OVA": 10, "ONA": 6, "TV_SHORT": 4},
+    "film": {"MOVIE": 15, "SPECIAL": 4},
+}
+
+
+def score_candidate(name: str, season_number: int, episode_count: int, media, rank: int, kind: str = "tv") -> int:
     """Note sur 100 (poids adaptés du document d'indexation) :
     titre 45 · cohérence du numéro de saison 20 · format 15 · nombre d'épisodes 15 · rang AniList 5."""
     titles = media_titles(media)
@@ -194,14 +203,16 @@ def score_candidate(name: str, season_number: int, episode_count: int, media, ra
     points = title_score * 45
 
     numbers = {sequel_number(t) for t in titles[:2]} - {None}
-    if season_number <= 1:
+    if kind != "tv":
+        points += 10                   # « OAV 1 », « Film 2 » : numéro propre au site, pas une suite
+    elif season_number <= 1:
         points += 20 if not numbers or 1 in numbers else 0
     elif season_number in numbers:
         points += 20
     elif not numbers:
         points += 5
 
-    points += {"TV": 15, "TV_SHORT": 15, "ONA": 12, "OVA": 4, "SPECIAL": 4}.get(media["format"] or "", 0)
+    points += KIND_FORMATS.get(kind, KIND_FORMATS["tv"]).get(media["format"] or "", 0)
 
     total = media["episodes"]
     if not episode_count or not total:
@@ -227,25 +238,31 @@ def save_media(db: Database, media: dict) -> int:
     studios = [n.get("name") for n in ((media.get("studios") or {}).get("nodes") or []) if n.get("name")]
     streaming = [{"title": e.get("title"), "thumbnail": e.get("thumbnail")}
                  for e in (media.get("streamingEpisodes") or []) if e.get("title")]
+    relations = [{"type": e.get("relationType"), "id": (e.get("node") or {}).get("id"),
+                  "format": (e.get("node") or {}).get("format")}
+                 for e in ((media.get("relations") or {}).get("edges") or [])
+                 if (e.get("node") or {}).get("type") == "ANIME" and (e.get("node") or {}).get("id")]
     db.execute(
         "INSERT INTO anilist_media (id, title_romaji, title_english, title_native, synonyms, cover_url, banner_url, "
         "description, year, format, episodes, status, genres, site_url, average_score, studio, streaming_episodes, "
-        "details_version, mal_id, updated_at) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET "
+        "details_version, mal_id, updated_at, relations) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET "
         "title_romaji = excluded.title_romaji, title_english = excluded.title_english, "
         "title_native = excluded.title_native, synonyms = excluded.synonyms, cover_url = excluded.cover_url, "
         "banner_url = excluded.banner_url, description = excluded.description, year = excluded.year, "
         "format = excluded.format, episodes = excluded.episodes, status = excluded.status, "
         "genres = excluded.genres, site_url = excluded.site_url, average_score = excluded.average_score, "
         "studio = excluded.studio, streaming_episodes = excluded.streaming_episodes, "
-        "details_version = excluded.details_version, mal_id = excluded.mal_id, updated_at = excluded.updated_at",
+        "details_version = excluded.details_version, mal_id = excluded.mal_id, updated_at = excluded.updated_at, "
+        "relations = excluded.relations",
         (media["id"], title.get("romaji"), title.get("english"), title.get("native"),
          json.dumps(media.get("synonyms") or [], ensure_ascii=False),
          cover.get("extraLarge") or cover.get("large"), media.get("bannerImage"), description, year,
          media.get("format"), media.get("episodes"), media.get("status"),
          json.dumps(media.get("genres") or [], ensure_ascii=False), media.get("siteUrl"),
          media.get("averageScore"), ", ".join(studios) or None, json.dumps(streaming, ensure_ascii=False),
-         DETAILS_VERSION, None, int(time.time())),   # mal_id : plus utilisé (AniList seulement)
+         DETAILS_VERSION, None, int(time.time()),   # mal_id : plus utilisé (AniList seulement)
+         json.dumps(relations) if "relations" in media else None),
     )
     return media["id"]
 
@@ -280,7 +297,7 @@ def refresh_series_display(db: Database, series_id: int) -> None:
     media = db.one(
         "SELECT m.* FROM seasons s JOIN anilist_media m ON m.id = s.anilist_id "
         "WHERE s.series_id = ? AND s.anilist_status IN ('matched', 'manual') AND s.hidden = 0 "
-        "ORDER BY s.number LIMIT 1",
+        "ORDER BY s.kind != 'tv', s.number LIMIT 1",                 # la série TV avant ses OAV / films
         (series_id,))
     if media is None:
         # Plus aucune saison associée (annulation, recherche relancée, refus, masquage) :
@@ -317,11 +334,11 @@ def _thresholds(db: Database) -> tuple[int, int]:
 def next_seasons_to_match(db: Database, limit: int = 20, now: int | None = None):
     now = int(time.time()) if now is None else now
     return db.all(
-        "SELECT s.id, s.series_id, s.number, "
+        "SELECT s.id, s.series_id, s.number, s.kind, "
         "(SELECT COUNT(*) FROM episodes e WHERE e.season_id = s.id) AS episode_count, "
         "(SELECT se.source_key FROM source_entries se WHERE se.series_id = s.series_id ORDER BY se.id LIMIT 1) AS source_key, "
         "(SELECT se.title FROM source_entries se WHERE se.series_id = s.series_id ORDER BY se.id LIMIT 1) AS source_title "
-        "FROM seasons s WHERE s.kind = 'tv' AND (s.anilist_status = 'pending' "
+        "FROM seasons s WHERE (s.anilist_status = 'pending' "
         "OR (s.anilist_status = 'not_found' AND IFNULL(s.anilist_checked_at, 0) < ?)) "
         "ORDER BY s.anilist_status = 'not_found', s.id LIMIT ?",
         (now - NOT_FOUND_RETRY, limit),
@@ -337,9 +354,16 @@ def match_season(db: Database, client: AniListClient, season) -> str:
     if key.isdigit() and "source_title" in season.keys() and season["source_title"]:
         key = season["source_title"]
     name = base_name(key)
-    queries = [query_for(key, season["number"])]
-    if season["number"] > 1:
-        queries.append(name)           # la suite est parfois sous le titre de base
+    kind = season["kind"] if "kind" in season.keys() else "tv"
+    # Fiche à part (FrAnime « Shakugan no Shana S ») : son titre suffit. Dans une série : « nom OVA ».
+    alone = key != season["source_key"]
+    if kind == "tv":
+        queries = [query_for(key, season["number"])]
+        if season["number"] > 1:
+            queries.append(name)           # la suite est parfois sous le titre de base
+    else:
+        word = {"ova": "OVA", "film": "movie", "special": "special"}[kind]
+        queries = [name] if alone else [f"{name} {word}", name]
     ids: list[int] = []
     for text in queries:
         for anilist_id in cached_search(db, client, text):
@@ -367,7 +391,8 @@ def match_season(db: Database, client: AniListClient, season) -> str:
     for rank, anilist_id in enumerate(ids):
         media = db.one("SELECT * FROM anilist_media WHERE id = ?", (anilist_id,))
         if media is not None:
-            candidates.append((anilist_id, score_candidate(name, season["number"], season["episode_count"], media, rank)))
+            candidates.append((anilist_id, score_candidate(name, season["number"], season["episode_count"], media, rank,
+                                                            kind)))
     candidates.sort(key=lambda c: c[1], reverse=True)
     auto, review = _thresholds(db)
     now = int(time.time())
@@ -483,7 +508,7 @@ def refresh_outdated_media(db: Database, client: AniListClient, limit: int = 50)
 
 
 def stats(db: Database) -> dict:
-    rows = db.all("SELECT anilist_status, COUNT(*) AS n FROM seasons WHERE kind = 'tv' GROUP BY anilist_status")
+    rows = db.all("SELECT anilist_status, COUNT(*) AS n FROM seasons GROUP BY anilist_status")
     return {r["anilist_status"]: r["n"] for r in rows}
 
 

@@ -84,7 +84,9 @@ class ParserTest(unittest.TestCase):
         details = asm.parse_series_page(fixture("anime.html"), item)
         self.assertEqual(details.title, "Alpha Show")
         self.assertFalse(hasattr(details, "genres"))  # les infos viennent d'AniList (D32)
-        self.assertEqual([(s.number, s.part, s.lang) for s in details.seasons], [(1, 1, "vostfr"), (2, 1, "vostfr"), (2, 2, "vostfr"), (9, 1, "vostfr")])
+        self.assertEqual([(s.kind, s.number, s.part, s.lang) for s in details.seasons],
+                         [("tv", 1, 1, "vostfr"), ("tv", 2, 1, "vostfr"), ("tv", 2, 2, "vostfr"), ("tv", 9, 1, "vostfr"),
+                          ("film", 1, 1, "vostfr")])        # le film est gardé dans sa catégorie (D53)
         self.assertEqual(details.seasons[2].path, "/catalogue/alpha-show/saison2-2")
 
     def test_series_without_rendering(self):
@@ -111,8 +113,10 @@ class ParserTest(unittest.TestCase):
         self.assertIsNone(items[1].release_ts)
 
     def test_season_target(self):
-        self.assertEqual(asm.parse_season_target("saison3-2/vostfr", "x"), ("/catalogue/x/saison3-2", "vostfr", 3, 2))
-        self.assertIsNone(asm.parse_season_target("film/vostfr", "x"))
+        self.assertEqual(asm.parse_season_target("saison3-2/vostfr", "x"), ("/catalogue/x/saison3-2", "vostfr", 3, 2, "tv"))
+        self.assertEqual(asm.parse_season_target("film/vostfr", "x"), ("/catalogue/x/film", "vostfr", 1, 1, "film"))
+        self.assertEqual(asm.parse_season_target("oav/vf", "x"), ("/catalogue/x/oav", "vf", 1, 1, "ova"))
+        self.assertIsNone(asm.parse_season_target("saison/vf", "x"))
         self.assertIsNone(asm.parse_season_target("scan/vf", "x"))
 
 

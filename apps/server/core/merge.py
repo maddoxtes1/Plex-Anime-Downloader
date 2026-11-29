@@ -7,6 +7,10 @@ on les fusionne **automatiquement**, sans rien demander (sauf si l'admin a déj�
 On demande une vérification à l'admin seulement quand les ID AniList sont **différents** mais que
 les noms se ressemblent : l'une des deux associations est sans doute fausse.
 
+OAV / film / spécial seul (FrAnime en fait des fiches à part, D53) : s'il n'a aucune saison TV et
+que son œuvre AniList est reliée (parent, suite, histoire annexe…) à une œuvre d'UNE autre série,
+il y est rattaché automatiquement, dans sa catégorie (« OAV 1 », « Film 2 »…).
+
 La série gardée est la plus ancienne (plus petit id). Rien n'est perdu : les fiches de site,
 les saisons, les épisodes et leurs liens (avec leur note) passent sur la série gardée.
 """
@@ -22,6 +26,8 @@ from apps.shared.log import get_logger
 log = get_logger("merge")
 INDEXED = ("matched", "manual")
 SIMILAR = 0.9                      # noms « qui se ressemblent » (0..1)
+# Relations AniList qui rattachent un OAV / film à sa série, de la plus forte à la plus faible.
+RELATIONS = ("PARENT", "PREQUEL", "SEQUEL", "SIDE_STORY", "SUMMARY", "ALTERNATIVE")
 
 
 def _indexed(season) -> bool:
@@ -47,7 +53,38 @@ def check_after_match(db: Database, season_id: int) -> str | None:
             return None  # l'admin a déjà dit non
         merge_series(db, keep_id, drop_id, season["anilist_id"], user_id=None)
         return "merged"
+    if season["kind"] != "tv" and attach_by_relation(db, season):
+        return "merged"
     return "proposed" if propose_similar(db, season) else None
+
+
+def attach_by_relation(db: Database, season) -> bool:
+    """OAV / film / spécial d'une série sans saison TV -> rattaché à la série de son œuvre parente."""
+    if db.one("SELECT 1 FROM seasons WHERE series_id = ? AND kind = 'tv' AND anilist_status IN ('matched', 'manual')",
+              (season["series_id"],)):
+        return False                       # déjà dans une vraie série (Anime-Sama « OAVs »)
+    media = db.one("SELECT relations FROM anilist_media WHERE id = ?", (season["anilist_id"],))
+    try:
+        relations = json.loads(media["relations"] or "[]") if media else []
+    except ValueError:
+        relations = []
+    for kind in RELATIONS:
+        ids = [r["id"] for r in relations if r.get("type") == kind]
+        if not ids:
+            continue
+        rows = db.all(
+            f"SELECT DISTINCT series_id FROM seasons WHERE anilist_id IN ({','.join('?' * len(ids))}) "
+            "AND anilist_status IN ('matched', 'manual') AND series_id != ?", (*ids, season["series_id"]))
+        targets = [r["series_id"] for r in rows]
+        if len(targets) != 1:
+            continue                       # aucune, ou ambigu (plusieurs séries) : relation suivante
+        keep_id, drop_id = sorted((targets[0], season["series_id"]))
+        if _rejected(db, keep_id, drop_id):
+            return False
+        merge_series(db, keep_id, drop_id, season["anilist_id"], user_id=None)
+        log.info("%s rattaché à la série %s (relation AniList %s)", season["label"], targets[0], kind)
+        return True
+    return False
 
 
 def propose_similar(db: Database, season) -> bool:
@@ -80,6 +117,12 @@ def propose_similar(db: Database, season) -> bool:
 def sweep(db: Database) -> int:
     """Fusionne tout ce qui porte déjà le même ID AniList (anciennes propositions comprises)."""
     done = 0
+    # OAV / films seuls dont la série parente est maintenant connue.
+    for row in db.all("SELECT s.id FROM seasons s WHERE s.kind != 'tv' AND s.anilist_status IN ('matched', 'manual') "
+                      "AND NOT EXISTS (SELECT 1 FROM seasons t WHERE t.series_id = s.series_id AND t.kind = 'tv' "
+                      "AND t.anilist_status IN ('matched', 'manual'))"):
+        if db.one("SELECT 1 FROM seasons WHERE id = ?", (row["id"],)) and check_after_match(db, row["id"]) == "merged":
+            done += 1
     for row in db.all("SELECT anilist_id FROM seasons WHERE anilist_id IS NOT NULL AND anilist_status IN "
                       "('matched', 'manual') GROUP BY anilist_id HAVING COUNT(DISTINCT series_id) > 1"):
         season = db.one("SELECT id FROM seasons WHERE anilist_id = ? AND anilist_status IN ('matched', 'manual') "
@@ -110,6 +153,7 @@ def merge_series(db: Database, keep_id: int, drop_id: int, anilist_id: int, user
     elles prennent le prochain numéro libre.
     """
     from apps.server.core.anilist import refresh_series_display
+    from apps.server.core.catalog import season_label
     now = int(time.time())
     drop_title = db.one("SELECT title FROM series WHERE id = ?", (drop_id,))["title"]
     with db.transaction():
@@ -132,9 +176,10 @@ def merge_series(db: Database, keep_id: int, drop_id: int, anilist_id: int, user
                 number = season["number"]
                 if db.one("SELECT 1 FROM seasons WHERE series_id = ? AND number = ? AND kind = ?",
                           (keep_id, number, season["kind"])):
-                    number = db.one("SELECT MAX(number) + 1 AS n FROM seasons WHERE series_id = ?", (keep_id,))["n"]
+                    number = db.one("SELECT MAX(number) + 1 AS n FROM seasons WHERE series_id = ? AND kind = ?",
+                                    (keep_id, season["kind"]))["n"]
                 db.execute("UPDATE seasons SET series_id = ?, number = ?, label = ? WHERE id = ?",
-                           (keep_id, number, f"Saison {number}", season["id"]))
+                           (keep_id, number, season_label(season["kind"], number), season["id"]))
                 continue
             target_id = target["id"]
             db.execute("UPDATE source_seasons SET season_id = ? WHERE season_id = ?", (target_id, season["id"]))

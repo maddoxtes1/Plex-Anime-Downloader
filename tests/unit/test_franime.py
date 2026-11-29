@@ -39,8 +39,8 @@ ANIMES = [
          {"title": "Film 1", "episodes": [episode(["sibnet"])]},
          {"title": "Saison 2", "episodes": [episode(["sibnet", "INDISPONIBLE"])]},
      ]},
-    {"id": 99, "title": "Devil's Crest", "titleO": "Devil's Crest", "titles": {},
-     "saisons": [{"title": "OAV 1", "episodes": [episode(["sibnet"])]}]},       # rien de téléchargeable
+    {"id": 99, "title": "Devil's Crest", "titleO": "Devil's Crest", "titles": {}, "format": "OVA",
+     "saisons": [{"title": "Saison 1", "episodes": [episode(["sibnet"])]}]},    # fiche OVA à part (D53)
 ]
 PLANNING = {"success": True, "data": [
     {"id_anime": 13209, "title_anime": "Black Clover", "saison": "2", "jour": "samedi", "heures": 16, "minutes": 25,
@@ -98,7 +98,11 @@ class ParseTest(unittest.TestCase):
     def test_series_keeps_tv_seasons_and_readable_players(self):
         details = fr.parse_series(ANIMES[0])
         self.assertEqual(details.key, "13209")
-        self.assertEqual([(s.number, s.index, s.lang) for s in details.seasons], [(1, 0, "vostfr"), (2, 2, "vostfr")])
+        self.assertEqual([(s.kind, s.number, s.index, s.lang) for s in details.seasons],
+                         [("tv", 1, 0, "vostfr"), ("tv", 2, 2, "vostfr"), ("film", 1, 1, "vostfr")])
+        film = fr.parse_season_lang(ANIMES[0], details.seasons[2], "vostfr")
+        self.assertEqual(film.path, "/anime/black-clover?s=1&lang=vo&anime_id=13209&k=film")   # ≠ « Saison 1 »
+        self.assertEqual(details.seasons[2].label, "Film 1")
         page = fr.parse_season_lang(ANIMES[0], details.seasons[0], "vostfr")
         self.assertEqual(page.available_langs, ["vostfr", "vf"])
         self.assertEqual(page.path, "/anime/black-clover?s=1&lang=vo&anime_id=13209")
@@ -108,7 +112,8 @@ class ParseTest(unittest.TestCase):
         self.assertEqual(page.episodes[0][0].host, "video.sibnet.ru")
         vf = fr.parse_season_lang(ANIMES[0], details.seasons[0], "vf")
         self.assertEqual(vf.episode_count, 1)                  # l'épisode 2 n'existe pas en VF
-        self.assertEqual(fr.parse_series(ANIMES[1]).seasons, [])
+        [ova] = fr.parse_series(ANIMES[1]).seasons
+        self.assertEqual((ova.kind, ova.number, ova.label), ("ova", 1, "OAV 1"))
 
     def test_planning_paths_match_catalog(self):
         items = fr.parse_planning(PLANNING, {a["id"]: a for a in ANIMES})
@@ -165,12 +170,17 @@ class CrawlTest(unittest.TestCase):
         self.assertEqual(sum(c.endswith("/api/animes") for c in self.fetcher.calls), 1)
 
         series = self.db.all("SELECT * FROM source_entries WHERE source_id = ?", (self.source_id,))
-        self.assertEqual([r["source_key"] for r in series], ["13209"])    # 99 : OAV seulement, retiré
-        pages = self.db.all("SELECT ss.path, ss.lang, s.number FROM source_seasons ss JOIN seasons s ON s.id = ss.season_id "
-                            "ORDER BY ss.path")
-        self.assertEqual([(p["number"], p["lang"]) for p in pages], [(1, "vf"), (1, "vostfr"), (2, "vostfr")])
-        self.assertEqual(len({p["number"] for p in pages}), 2)            # VF et VOSTFR : même saison 1
-        self.assertEqual(self.db.one("SELECT COUNT(*) AS n FROM episode_links")["n"], 5)
+        self.assertEqual([r["source_key"] for r in series], ["13209", "99"])    # 99 : fiche OVA, gardée (D53)
+        series = series[:1]
+        pages = self.db.all("SELECT ss.path, ss.lang, s.number, s.kind, s.label FROM source_seasons ss "
+                            "JOIN seasons s ON s.id = ss.season_id WHERE ss.path LIKE '/anime/black-clover%' ORDER BY ss.path")
+        self.assertEqual([(p["kind"], p["number"], p["lang"]) for p in pages],
+                         [("tv", 1, "vf"), ("tv", 1, "vostfr"), ("film", 1, "vostfr"), ("tv", 2, "vostfr")])
+        self.assertEqual(len({(p["kind"], p["number"]) for p in pages}), 3)   # VF et VOSTFR : même saison 1
+        self.assertEqual({p["label"] for p in pages}, {"Saison 1", "Saison 2", "Film 1"})
+        self.assertEqual(self.db.one("SELECT label FROM seasons s JOIN source_seasons ss ON ss.season_id = s.id "
+                                     "WHERE ss.path LIKE '/anime/devils-crest%'")["label"], "OAV 1")
+        self.assertEqual(self.db.one("SELECT COUNT(*) AS n FROM episode_links")["n"], 7)
         series_id = series[0]["series_id"]
         # Le planning (saison 2 en VF) est relié… mais la saison 2 n'existe qu'en VOSTFR ici.
         self.assertEqual(catalog.airing_season_ids(self.db, series_id), set())

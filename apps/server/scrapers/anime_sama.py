@@ -27,7 +27,8 @@ from apps.server.scrapers.base import (
 from apps.shared.hosts import MP4MDL_HOSTS
 
 _SLUG = re.compile(r"/catalogue/([a-z0-9][a-z0-9\-]*)/?", re.I)
-_SEASON = re.compile(r"^saison(\d+)(?:-(\d+))?$", re.I)
+_SEASON = re.compile(r"^(saison|oav|ova|film|special|speciaux)s?(\d*)(?:-(\d+))?$", re.I)
+_KINDS = {"saison": "tv", "oav": "ova", "ova": "ova", "film": "film", "special": "special", "speciaux": "special"}
 _LANG = re.compile(r"^[a-z0-9]{2,8}$")
 _BDD = re.compile(r'<script[^>]*data-source=["\']bdd["\'][^>]*>(.*?)</script>', re.S | re.I)
 _JETON = re.compile(r'var\s+epsJeton\s*=\s*["\']([^"\']+)["\']')
@@ -93,8 +94,9 @@ def parse_catalog_page(html: str, page: int) -> CatalogPage:
 
 # --- Fiche d'un anime ------------------------------------------------------------
 
-def parse_season_target(target: str, slug: str) -> tuple[str, str, int, int] | None:
-    """'saison3-2/vostfr' ou '/catalogue/x/saison3-2/vostfr' -> (chemin sans langue, langue, n, partie)."""
+def parse_season_target(target: str, slug: str) -> tuple[str, str, int, int, str] | None:
+    """'saison3-2/vostfr' ou '/catalogue/x/saison3-2/vostfr' -> (chemin sans langue, langue, n, partie, catégorie).
+    `oav/vostfr` -> catégorie ova, `film/vostfr` -> film (D53)."""
     target = urlparse(target).path.strip("/")
     prefix = f"catalogue/{slug}/"
     if target.lower().startswith(prefix):
@@ -105,23 +107,27 @@ def parse_season_target(target: str, slug: str) -> tuple[str, str, int, int] | N
     match = _SEASON.match(parts[0])
     lang = normalize_lang(parts[1])
     if not match or not lang:
-        return None  # film, oav, scan… ignorés en v1 (Q45)
-    number, part = int(match.group(1)), int(match.group(2) or 1)
-    return f"/catalogue/{slug}/{parts[0].lower()}", lang, number, part
+        return None  # scan, hors-série inconnu…
+    kind = _KINDS[match.group(1).lower()]
+    if kind == "tv" and not match.group(2):
+        return None
+    number, part = int(match.group(2) or 1), int(match.group(3) or 1)
+    return f"/catalogue/{slug}/{parts[0].lower()}", lang, number, part, kind
 
 
 def parse_series_page(html: str, item: CatalogItem) -> SeriesDetails:
     html = strip_comments(html)
     soup = _soup(html)
-    seasons: dict[tuple[int, int], SeasonRef] = {}
+    seasons: dict[tuple[int, int, int], SeasonRef] = {}
+    order = {"tv": 0, "ova": 1, "special": 2, "film": 3}
 
     def add(label: str, target: str) -> None:
         parsed = parse_season_target(target, item.key)
         if parsed is None:
             return
-        path, lang, number, part = parsed
-        seasons.setdefault((number, part), SeasonRef(label=label.strip() or f"Saison {number}",
-                                                     path=path, lang=lang, number=number, part=part))
+        path, lang, number, part, kind = parsed
+        seasons.setdefault((order[kind], number, part), SeasonRef(
+            label=label.strip() or f"Saison {number}", path=path, lang=lang, number=number, part=part, kind=kind))
 
     for link in soup.select("a.oe-panneau[href]"):
         if "oe-panneau-scan" in (link.get("class") or []):

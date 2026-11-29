@@ -16,7 +16,7 @@ from apps.shared.db import Database
 # indexée, encore présente sur un site, et a au moins une saison affichable.
 # C'est LA règle unique : catalogue, recherche, planning et fiche s'en servent tous.
 VISIBLE_SEASON_SQL = (
-    "{s}.anilist_status IN ('matched', 'manual') AND {s}.hidden = 0 AND {s}.kind = 'tv' "
+    "{s}.anilist_status IN ('matched', 'manual') AND {s}.hidden = 0 "
     "AND EXISTS (SELECT 1 FROM episodes ve JOIN episode_links vl ON vl.episode_id = ve.id "
     "WHERE ve.season_id = {s}.id AND vl.status != 'stale')"
 )
@@ -89,6 +89,14 @@ def mark_entry_gone(db: Database, source_id: int, key: str) -> None:
                "WHERE source_id = ? AND source_key = ?", (int(time.time()), source_id, key))
 
 
+KIND_ORDER = "CASE {s}.kind WHEN 'tv' THEN 0 WHEN 'ova' THEN 1 WHEN 'special' THEN 2 ELSE 3 END"
+LABELS = {"tv": "Saison", "ova": "OAV", "film": "Film", "special": "Spécial"}
+
+
+def season_label(kind: str, number: int) -> str:
+    return f"{LABELS.get(kind, 'Saison')} {number}"
+
+
 _LANG_PARAM = re.compile(r"([?&])lang=[^&]*")
 
 
@@ -109,26 +117,36 @@ def _season_for(db: Database, series_id: int, entry_id: int, season: SeasonRef, 
     - Sinon, par numéro. Si ce numéro est déjà pris par une saison venue d'une AUTRE fiche
       (série fusionnée), on prend le prochain numéro libre au lieu de mélanger deux œuvres.
     """
+    kind = getattr(season, "kind", "tv")
+    label = season_label(kind, season.number)
     known = db.one("SELECT season_id FROM source_seasons WHERE source_entry_id = ? AND path = ?", (entry_id, path))
     if known is not None:
+        # Page déjà connue mais rangée dans une autre catégorie (avant D53) : on la reclasse.
+        current = db.one("SELECT id, kind, number FROM seasons WHERE id = ?", (known["season_id"],))
+        if current is not None and current["kind"] != kind and db.one(
+                "SELECT 1 FROM seasons WHERE series_id = ? AND number = ? AND kind = ?",
+                (series_id, current["number"], kind)) is None:
+            db.execute("UPDATE seasons SET kind = ?, label = ? WHERE id = ?",
+                       (kind, season_label(kind, current["number"]), current["id"]))
         return known["season_id"]
     base = without_lang(path)
     for sibling in db.all("SELECT season_id, path FROM source_seasons WHERE source_entry_id = ?", (entry_id,)):
         if without_lang(sibling["path"]) == base:
             return sibling["season_id"]
-    existing = db.one("SELECT id FROM seasons WHERE series_id = ? AND number = ? AND kind = 'tv'",
-                      (series_id, season.number))
+    existing = db.one("SELECT id FROM seasons WHERE series_id = ? AND number = ? AND kind = ?",
+                      (series_id, season.number, kind))
     if existing is None:
-        return db.execute("INSERT INTO seasons (series_id, number, kind, label) VALUES (?, ?, 'tv', ?)",
-                          (series_id, season.number, f"Saison {season.number}")).lastrowid
+        return db.execute("INSERT INTO seasons (series_id, number, kind, label) VALUES (?, ?, ?, ?)",
+                          (series_id, season.number, kind, label)).lastrowid
     from_other_entry = db.one(
         "SELECT 1 FROM source_seasons WHERE season_id = ? AND source_entry_id != ?", (existing["id"], entry_id))
     from_this_entry = db.one(
         "SELECT 1 FROM source_seasons WHERE season_id = ? AND source_entry_id = ?", (existing["id"], entry_id))
     if from_other_entry and not from_this_entry:
-        number = db.one("SELECT MAX(number) + 1 AS n FROM seasons WHERE series_id = ?", (series_id,))["n"]
-        return db.execute("INSERT INTO seasons (series_id, number, kind, label) VALUES (?, ?, 'tv', ?)",
-                          (series_id, number, f"Saison {number}")).lastrowid
+        number = db.one("SELECT MAX(number) + 1 AS n FROM seasons WHERE series_id = ? AND kind = ?",
+                        (series_id, kind))["n"]
+        return db.execute("INSERT INTO seasons (series_id, number, kind, label) VALUES (?, ?, ?, ?)",
+                          (series_id, number, kind, season_label(kind, number))).lastrowid
     return existing["id"]
 
 
@@ -316,8 +334,9 @@ def series_detail(db: Database, series_id: int, indexed_only: bool = True) -> di
         "SELECT se.*, so.name AS source_name, so.base_url FROM source_entries se "
         "JOIN sources so ON so.id = se.source_id WHERE se.series_id = ?", (series_id,))
     seasons = []
-    rule = f" AND {visible_season('seasons')}" if indexed_only else " AND kind = 'tv' AND hidden = 0"
-    for season in db.all(f"SELECT * FROM seasons WHERE series_id = ?{rule} ORDER BY number", (series_id,)):
+    rule = f" AND {visible_season('seasons')}" if indexed_only else " AND hidden = 0"
+    order = KIND_ORDER.format(s="seasons")
+    for season in db.all(f"SELECT * FROM seasons WHERE series_id = ?{rule} ORDER BY {order}, number", (series_id,)):
         langs = db.all(
             "SELECT el.lang, COUNT(DISTINCT e.id) AS episodes, "
             "COUNT(DISTINCT CASE WHEN el.status = 'ok' AND el.score > 0 THEN e.id END) AS ready, "

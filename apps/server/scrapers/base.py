@@ -65,6 +65,7 @@ class SeasonRef:
     lang: str                     # langue du lien trouvé sur la fiche (point de départ)
     number: int
     part: int = 1                 # saison3-2 -> number 3, part 2
+    kind: str = "tv"              # tv | ova | film | special (D53)
 
 
 @dataclass

@@ -113,6 +113,34 @@ class MergeTest(unittest.TestCase):
         self.assertEqual(self.db.one("SELECT COUNT(*) AS n FROM series")["n"], 1)
         self.assertEqual(merge.pending(self.db), [])
 
+    def test_lone_ova_joins_its_parent_series(self):
+        # FrAnime : « Shakugan no Shana S » est une fiche OVA à part ; AniList la relie à la série TV.
+        self.db.execute("INSERT INTO anilist_media (id, title_romaji, updated_at, format, relations) VALUES "
+                        "(400, 'Shakugan no Shana S', 0, 'OVA', ?)", ('[{"type": "PARENT", "id": 100, "format": "TV"}]',))
+        a, _, _ = self.add_series("shana", [(1, 100, "matched", 95), (2, 200, "matched", 95)])
+        b, b_entry, (ova,) = self.add_series("shana-s", [(1, 400, "matched", 90)])
+        self.db.execute("UPDATE seasons SET kind = 'ova', label = 'OAV 1' WHERE id = ?", (ova,))
+        # Une 2e fiche OVA déjà rattachée occupe « OAV 1 » : la nouvelle devient « OAV 2 ».
+        self.db.execute("INSERT INTO anilist_media (id, title_romaji, updated_at, format) VALUES (500, 'Shana OVA', 0, 'OVA')")
+        self.db.execute("INSERT INTO seasons (series_id, number, kind, label, anilist_id, anilist_status) "
+                        "VALUES (?, 1, 'ova', 'OAV 1', 500, 'matched')", (a,))
+        self.assertEqual(merge.check_after_match(self.db, ova), "merged")
+        self.assertIsNone(self.db.one("SELECT id FROM series WHERE id = ?", (b,)))
+        row = self.db.one("SELECT series_id, kind, number, label FROM seasons WHERE id = ?", (ova,))
+        self.assertEqual(tuple(row), (a, "ova", 2, "OAV 2"))
+        # La série garde son titre et son affiche de série TV.
+        self.assertEqual(self.db.one("SELECT anilist_id FROM series WHERE id = ?", (a,))["anilist_id"], 100)
+
+    def test_lone_ova_waits_when_parent_is_ambiguous_or_unknown(self):
+        self.db.execute("INSERT INTO anilist_media (id, title_romaji, updated_at, format, relations) VALUES "
+                        "(400, 'X OVA', 0, 'OVA', ?)", ('[{"type": "SIDE_STORY", "id": 100}, {"type": "SIDE_STORY", "id": 200}]',))
+        self.add_series("x", [(1, 100, "matched", 95)])
+        self.add_series("y", [(1, 200, "matched", 95)])
+        b, _, (ova,) = self.add_series("x-ova", [(1, 400, "matched", 90)])
+        self.db.execute("UPDATE seasons SET kind = 'ova' WHERE id = ?", (ova,))
+        self.assertIsNone(merge.check_after_match(self.db, ova))      # deux séries possibles : on ne choisit pas
+        self.assertIsNotNone(self.db.one("SELECT id FROM series WHERE id = ?", (b,)))
+
     def test_recrawl_after_merge_keeps_season_mapping(self):
         a, _, _ = self.add_series("kaguya-sama", [(1, 100, "matched", 95)])
         b, b_entry, (b_s1,) = self.add_series("kaguya-ultra", [(1, 300, "pending", None)])
