@@ -499,6 +499,11 @@ class AniListMatcher:
     def run_once(self) -> int:
         done = 0
         try:
+            from apps.server.core.merge import sweep
+            sweep(self.db)            # même ID AniList dans deux séries -> fusion (D52)
+        except Exception:
+            log.exception("Fusion automatique")
+        try:
             done += refresh_outdated_media(self.db, self.client)
         except RateLimited as exc:
             self.stop.wait(exc.retry_after)

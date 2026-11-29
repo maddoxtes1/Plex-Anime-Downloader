@@ -62,29 +62,56 @@ class MergeTest(unittest.TestCase):
         self.assertEqual({(l["score"], l["number"]) for l in links}, {(7, 3)})
         self.assertEqual(self.db.one("SELECT status FROM series_merges")["status"], "done")
 
-    def test_unsure_match_is_only_proposed(self):
-        a, _, _ = self.add_series("kaguya-sama", [(1, 100, "matched", 95)])
-        b, _, (b_s1,) = self.add_series("kaguya-love", [(1, 100, "matched", 86)])
-        self.db.execute("UPDATE seasons SET anilist_score = 70 WHERE id = ?", (b_s1,))
-        self.assertEqual(merge.check_after_match(self.db, b_s1), "proposed")
-        self.assertIsNotNone(self.db.one("SELECT id FROM series WHERE id = ?", (b,)))
-        [item] = merge.pending(self.db)
-        self.assertEqual(item["sides"][0]["series"]["id"], a)
-        merge.approve(self.db, item["merge"]["id"], user_id=None)
+    def test_same_id_always_merges(self):
+        # Note basse et saison 2 pas encore indexée d'un côté : même ID AniList -> fusion sans rien demander.
+        a, _, _ = self.add_series("kaguya-sama", [(1, 100, "matched", 95), (2, 200, "matched", 95)])
+        b, _, (b_s1, b_s2) = self.add_series("kaguya-love", [(1, 100, "matched", 70), (2, None, "pending", None)])
+        self.assertEqual(merge.check_after_match(self.db, b_s1), "merged")
         self.assertIsNone(self.db.one("SELECT id FROM series WHERE id = ?", (b,)))
-        # Même œuvre des deux côtés : une seule saison 1, avec les liens des deux fiches.
-        self.assertEqual(self.db.one("SELECT COUNT(*) AS n FROM seasons WHERE series_id = ?", (a,))["n"], 1)
-        self.assertEqual(self.db.one("SELECT COUNT(*) AS n FROM episodes")["n"], 2)
-        self.assertEqual(self.db.one("SELECT COUNT(*) AS n FROM episode_links")["n"], 4)
+        self.assertEqual(merge.pending(self.db), [])
+        # Saison 1 (même œuvre) et saison 2 (pas indexée en face) : rejointes, pas de « saison 3 ».
+        self.assertEqual([r["number"] for r in self.db.all("SELECT number FROM seasons WHERE series_id = ? ORDER BY number", (a,))],
+                         [1, 2])
+        self.assertEqual(self.db.one("SELECT COUNT(*) AS n FROM episodes")["n"], 4)
+        self.assertEqual(self.db.one("SELECT COUNT(*) AS n FROM episode_links")["n"], 8)
 
-    def test_collision_is_proposed_and_rejection_is_remembered(self):
-        self.add_series("show", [(1, 100, "manual", None), (2, 200, "manual", None)])
+    def test_unindexed_keep_season_takes_the_id(self):
+        a, _, (a_s1, a_s2) = self.add_series("show", [(1, 100, "manual", None), (2, None, "pending", None)])
+        _, _, (b_s1, _) = self.add_series("show-bis", [(1, 100, "manual", None), (2, 200, "matched", 95)])
+        self.assertEqual(merge.check_after_match(self.db, b_s1), "merged")
+        self.assertEqual(self.db.one("SELECT anilist_id, anilist_status FROM seasons WHERE id = ?", (a_s2,))["anilist_id"], 200)
+
+    def test_different_ids_same_number_stay_apart(self):
+        a, _, _ = self.add_series("show", [(1, 100, "manual", None), (2, 200, "manual", None)])
         _, _, (b_s1, _) = self.add_series("show-bis", [(1, 100, "manual", None), (2, 300, "manual", None)])
+        self.assertEqual(merge.check_after_match(self.db, b_s1), "merged")
+        rows = self.db.all("SELECT number, anilist_id FROM seasons WHERE series_id = ? ORDER BY number", (a,))
+        self.assertEqual([(r["number"], r["anilist_id"]) for r in rows], [(1, 100), (2, 200), (3, 300)])
+
+    def test_similar_names_with_different_ids_ask_for_a_check(self):
+        a, _, _ = self.add_series("Kaguya-sama Love is War", [(1, 100, "matched", 95)])
+        b, _, (b_s1,) = self.add_series("Kaguya sama: Love is War", [(1, 200, "matched", 92)])
+        self.add_series("Something Else", [(1, 300, "matched", 92)])
         self.assertEqual(merge.check_after_match(self.db, b_s1), "proposed")
         [item] = merge.pending(self.db)
-        self.assertIn("collision", item["merge"]["reason"])
+        self.assertIn("ID AniList différents", item["merge"]["reason"])
+        self.assertEqual({s["series"]["id"] for s in item["sides"]}, {a, b})
         merge.reject(self.db, item["merge"]["id"], user_id=None)
-        self.assertIsNone(merge.check_after_match(self.db, b_s1))  # ne repropose pas
+        self.assertIsNone(merge.check_after_match(self.db, b_s1))   # ne repropose pas
+        # Approuvée : fusion, la saison venue de l'autre fiche prend le numéro suivant.
+        self.db.execute("DELETE FROM series_merges")
+        merge.check_after_match(self.db, b_s1)
+        merge.approve(self.db, merge.pending(self.db)[0]["merge"]["id"], user_id=None)
+        self.assertIsNone(self.db.one("SELECT id FROM series WHERE id = ?", (b,)))
+
+    def test_sweep_merges_old_proposals(self):
+        a, _, _ = self.add_series("show", [(1, 100, "manual", None)])
+        b, _, _ = self.add_series("show-2", [(1, 100, "matched", 60)])
+        c, _, _ = self.add_series("show-3", [(1, 100, "matched", 99)])
+        merge.propose(self.db, a, b, 100, "association pas assez sûre")      # ancienne règle
+        self.assertEqual(merge.sweep(self.db), 2)
+        self.assertEqual(self.db.one("SELECT COUNT(*) AS n FROM series")["n"], 1)
+        self.assertEqual(merge.pending(self.db), [])
 
     def test_recrawl_after_merge_keeps_season_mapping(self):
         a, _, _ = self.add_series("kaguya-sama", [(1, 100, "matched", 95)])

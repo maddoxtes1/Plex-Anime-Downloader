@@ -1,11 +1,11 @@
-"""Fusion de séries par ID AniList (D34).
+"""Fusion de séries par ID AniList (D34, revu en D52).
 
-Quand une saison est associée à une œuvre AniList déjà portée par une saison d'une AUTRE
-série, ces deux séries sont le même anime vu par deux fiches de site (deux URL Anime-Sama,
-ou Anime-Sama + FrAnime). On les fusionne :
-- automatiquement si les deux associations sont sûres (choix manuel, ou note >= seuil auto)
-  et si aucune autre saison n'entre en collision de numéro ;
-- sinon, la fusion est proposée à l'admin (Admin -> Indexation AniList).
+Deux séries sont le même anime vu par deux fiches de site (deux URL Anime-Sama, ou Anime-Sama +
+FrAnime) dès qu'une saison indexée (`matched` ou `manual`) de chacune porte **le même ID AniList** :
+on les fusionne **automatiquement**, sans rien demander (sauf si l'admin a déjà refusé cette paire).
+
+On demande une vérification à l'admin seulement quand les ID AniList sont **différents** mais que
+les noms se ressemblent : l'une des deux associations est sans doute fausse.
 
 La série gardée est la plus ancienne (plus petit id). Rien n'est perdu : les fiches de site,
 les saisons, les épisodes et leurs liens (avec leur note) passent sur la série gardée.
@@ -14,68 +14,83 @@ from __future__ import annotations
 
 import json
 import time
+from difflib import SequenceMatcher
 
 from apps.shared.db import Database
 from apps.shared.log import get_logger
 
 log = get_logger("merge")
-SURE = ("manual",)
+INDEXED = ("matched", "manual")
+SIMILAR = 0.9                      # noms « qui se ressemblent » (0..1)
 
 
-def _auto_threshold(db: Database) -> int:
-    from apps.server.core.db import get_setting
-    try:
-        return int(get_setting(db, "anilist_auto_threshold", "85"))
-    except ValueError:
-        return 85
+def _indexed(season) -> bool:
+    return season["anilist_id"] is not None and season["anilist_status"] in INDEXED
 
 
-def _is_sure(db: Database, season) -> bool:
-    return season["anilist_status"] == "manual" or (
-        season["anilist_status"] == "matched" and (season["anilist_score"] or 0) >= _auto_threshold(db))
-
-
-def _collisions(db: Database, keep_id: int, drop_id: int) -> list[int]:
-    """Saisons de `drop_id` qu'on ne sait pas où ranger : leur œuvre AniList n'existe pas
-    dans `keep_id` (pas de saison à rejoindre) ET leur numéro y est déjà pris."""
-    keep_rows = db.all("SELECT number, anilist_id FROM seasons WHERE series_id = ?", (keep_id,))
-    keep_numbers = {r["number"] for r in keep_rows}
-    keep_works = {r["anilist_id"] for r in keep_rows if r["anilist_id"] is not None}
-    clashes = []
-    for row in db.all("SELECT number, anilist_id FROM seasons WHERE series_id = ?", (drop_id,)):
-        if row["anilist_id"] in keep_works:
-            continue                      # rejoint la saison de la même œuvre
-        if row["number"] in keep_numbers:
-            clashes.append(row["number"])
-    return clashes
+def _rejected(db: Database, keep_id: int, drop_id: int) -> bool:
+    return db.one("SELECT 1 FROM series_merges WHERE keep_series_id = ? AND drop_series_id = ? AND status = 'rejected'",
+                  (keep_id, drop_id)) is not None
 
 
 def check_after_match(db: Database, season_id: int) -> str | None:
     """À appeler après une association (auto ou admin). Retourne 'merged', 'proposed' ou None."""
     season = db.one("SELECT * FROM seasons WHERE id = ?", (season_id,))
-    if season is None or season["anilist_id"] is None or season["anilist_status"] not in ("matched", "manual"):
+    if season is None or not _indexed(season):
         return None
     other = db.one(
         "SELECT * FROM seasons WHERE anilist_id = ? AND series_id != ? AND anilist_status IN ('matched', 'manual') "
         "ORDER BY series_id LIMIT 1", (season["anilist_id"], season["series_id"]))
-    if other is None:
-        return None
-    keep_id, drop_id = sorted((season["series_id"], other["series_id"]))
-    if db.one("SELECT 1 FROM series_merges WHERE keep_series_id = ? AND drop_series_id = ? AND status = 'rejected'",
-              (keep_id, drop_id)):
-        return None  # l'admin a déjà dit non
-
-    reasons = []
-    if not (_is_sure(db, season) and _is_sure(db, other)):
-        reasons.append("association pas assez sûre")
-    clashes = _collisions(db, keep_id, drop_id)
-    if clashes:
-        reasons.append("saisons en collision : " + ", ".join(map(str, clashes)))
-    if not reasons:
+    if other is not None:
+        keep_id, drop_id = sorted((season["series_id"], other["series_id"]))
+        if _rejected(db, keep_id, drop_id):
+            return None  # l'admin a déjà dit non
         merge_series(db, keep_id, drop_id, season["anilist_id"], user_id=None)
         return "merged"
-    propose(db, keep_id, drop_id, season["anilist_id"], "; ".join(reasons))
-    return "proposed"
+    return "proposed" if propose_similar(db, season) else None
+
+
+def propose_similar(db: Database, season) -> bool:
+    """Même nom (ou presque), même numéro de saison, mais ID AniList différents -> à vérifier."""
+    from apps.server.core.anilist import normalize
+    series = db.one("SELECT id, title FROM series WHERE id = ?", (season["series_id"],))
+    name = normalize(series["title"]) if series else ""
+    if not name:
+        return False
+    proposed = False
+    rows = db.all(
+        "SELECT sr.id, sr.title, s.anilist_id FROM seasons s JOIN series sr ON sr.id = s.series_id "
+        "WHERE s.number = ? AND s.kind = ? AND sr.id != ? AND s.anilist_id IS NOT NULL AND s.anilist_id != ? "
+        "AND s.anilist_status IN ('matched', 'manual')",
+        (season["number"], season["kind"], season["series_id"], season["anilist_id"]))
+    for row in rows:
+        matcher = SequenceMatcher(None, name, normalize(row["title"]))
+        if matcher.quick_ratio() < SIMILAR or matcher.ratio() < SIMILAR:
+            continue
+        keep_id, drop_id = sorted((season["series_id"], row["id"]))
+        if _rejected(db, keep_id, drop_id):
+            continue
+        propose(db, keep_id, drop_id, season["anilist_id"],
+                f"noms proches, ID AniList différents ({season['anilist_id']} / {row['anilist_id']}) "
+                f"pour la saison {season['number']}")
+        proposed = True
+    return proposed
+
+
+def sweep(db: Database) -> int:
+    """Fusionne tout ce qui porte déjà le même ID AniList (anciennes propositions comprises)."""
+    done = 0
+    for row in db.all("SELECT anilist_id FROM seasons WHERE anilist_id IS NOT NULL AND anilist_status IN "
+                      "('matched', 'manual') GROUP BY anilist_id HAVING COUNT(DISTINCT series_id) > 1"):
+        season = db.one("SELECT id FROM seasons WHERE anilist_id = ? AND anilist_status IN ('matched', 'manual') "
+                        "ORDER BY series_id DESC LIMIT 1", (row["anilist_id"],))
+        while season is not None and check_after_match(db, season["id"]) == "merged":
+            done += 1
+            season = db.one("SELECT s.id FROM seasons s WHERE s.anilist_id = ? AND s.anilist_status IN "
+                            "('matched', 'manual') AND (SELECT COUNT(DISTINCT series_id) FROM seasons WHERE anilist_id = ? "
+                            "AND anilist_status IN ('matched', 'manual')) > 1 ORDER BY s.series_id DESC LIMIT 1",
+                            (row["anilist_id"], row["anilist_id"]))
+    return done
 
 
 def propose(db: Database, keep_id: int, drop_id: int, anilist_id: int, reason: str) -> None:
@@ -104,6 +119,15 @@ def merge_series(db: Database, keep_id: int, drop_id: int, anilist_id: int, user
             target = None
             if season["anilist_id"] is not None:
                 target = db.one("SELECT id FROM seasons WHERE series_id = ? AND anilist_id = ?", (keep_id, season["anilist_id"]))
+            if target is None:
+                # Même numéro, et l'une des deux pas (encore) indexée : c'est la même saison.
+                same = db.one("SELECT * FROM seasons WHERE series_id = ? AND number = ? AND kind = ?",
+                              (keep_id, season["number"], season["kind"]))
+                if same is not None and not (_indexed(same) and _indexed(season)):
+                    target = same
+                    if _indexed(season) and not _indexed(same):
+                        db.execute("UPDATE seasons SET anilist_id = ?, anilist_status = ?, anilist_score = ? WHERE id = ?",
+                                   (season["anilist_id"], season["anilist_status"], season["anilist_score"], same["id"]))
             if target is None:
                 number = season["number"]
                 if db.one("SELECT 1 FROM seasons WHERE series_id = ? AND number = ? AND kind = ?",
