@@ -21,6 +21,10 @@
   const libsEl = document.getElementById("cs-libs");
   const tpl = document.getElementById("cs-lib-tpl");
   const passwordBox = root.querySelector("[data-password]");
+  const OVA_SEASON = JSON.parse(root.dataset.ovaSeason);   // formats par défaut (D53, naming.py)
+  const OVA_SERIES = JSON.parse(root.dataset.ovaSeries);
+  const FILM = JSON.parse(root.dataset.film);
+  const CATEGORIES = ["tv", "ova", "film"];
   let baseVersion = null;
 
   function status(key, kind) {
@@ -86,19 +90,23 @@
 
   /* --- Aperçu du nommage (même règles que apps/shared/naming.py) ----------------------------------- */
 
-  const VARIABLES = ["series", "season", "episode", "lang", "episode_title", "year", "source"];
+  const VARIABLES = ["series", "season", "episode", "lang", "episode_title", "year", "source", "part", "title"];
   const NUMERIC = ["season", "episode", "year"];
   const TOKEN = /\{([a-z_]+)(?::0?([1-4]))?\}/g;
   const FORBIDDEN = /[<>:"/\\|?*\x00-\x1f\x7f]/g;
   const SEPARATORS = " _-.";
   const EMPTY = "\u0000";
   const EXAMPLE = { series: "Fool Night", season: 1, episode: 5, lang: "vf",
-                    episode_title: "Le marché des fleurs", year: 2024, source: "anime-sama" };
+                    episode_title: "Le marché des fleurs", year: 2024, source: "anime-sama", part: "", title: "Fool Night" };
+  const EXAMPLE_OVA = Object.assign({}, EXAMPLE, { episode: 2, part: "OAV 1", title: "Fool Night: Recollection",
+                                                   episode_title: "Souvenirs" });
+  const EXAMPLE_FILM = Object.assign({}, EXAMPLE, { episode: 1, part: "Film 1", title: "Fool Night: The Movie",
+                                                    episode_title: "", year: 2025 });
 
   function checkFormat(fmt, kind) {
     if (!fmt || !fmt.trim()) return "naming.empty";
     if (fmt.includes("\\")) return "naming.backslash";
-    if (kind === "file" && fmt.includes("/")) return "naming.slash_in_file";
+    if ((kind === "file" || kind === "film_file") && fmt.includes("/")) return "naming.slash_in_file";
     if (fmt.startsWith("/")) return "naming.absolute";
     let hasEpisode = false;
     for (const m of fmt.matchAll(TOKEN)) {
@@ -114,9 +122,9 @@
     return null;
   }
 
-  function render(fmt) {
+  function render(fmt, example) {
     const out = fmt.replace(TOKEN, (_, name, pad) => {
-      const value = EXAMPLE[name];
+      const value = (example || EXAMPLE)[name];
       if (value === undefined || value === null || value === "") return EMPTY;
       if (NUMERIC.includes(name)) return pad ? String(value).padStart(parseInt(pad, 10), "0") : String(value);
       return String(value).replace(FORBIDDEN, " ").replace(/\s+/g, " ").trim() || EMPTY;
@@ -132,11 +140,20 @@
     return s.slice(0, 150);
   }
 
-  function preview(library, folderFmt, fileFmt) {
-    const error = checkFormat(folderFmt, "folder") || checkFormat(fileFmt, "file");
+  function preview(library, folderFmt, fileFmt, fileKind, example) {
+    const error = checkFormat(folderFmt, "folder") || checkFormat(fileFmt, fileKind || "file");
     if (error) return { error };
-    const parts = render(folderFmt).split("/").map(cleanSegment);
-    return { path: [library || "…", ...parts, cleanSegment(render(fileFmt)) + ".mp4"].join("/") };
+    const parts = render(folderFmt, example).split("/").map(cleanSegment);
+    return { path: [library || "…", ...parts, cleanSegment(render(fileFmt, example)) + ".mp4"].join("/") };
+  }
+
+  /* Ce que la bibliothèque reçoit : cases cochées, et réglages / aperçus qui vont avec. */
+  function syncCategories(lib) {
+    const on = (c) => lib.querySelector(`[data-category="${c}"]`).checked;
+    lib.querySelectorAll("[data-for-category]").forEach((el) => { el.hidden = !on(el.dataset.forCategory); });
+    const ova = lib.querySelector('[data-lib="ova_mode"]').value === "series" ? OVA_SERIES : OVA_SEASON;
+    lib.querySelector('[data-lib="ova_folder_format"]').placeholder = ova[0];
+    lib.querySelector('[data-lib="ova_file_format"]').placeholder = ova[1];
   }
 
   function showPreview(el, result) {
@@ -151,9 +168,17 @@
     showPreview(form.querySelector('[data-preview="default"]'),
                 preview(firstLib ? firstLib.value : "anime_vf", folderFmt, fileFmt));
     libsEl.querySelectorAll(".cs-lib").forEach((lib) => {
+      syncCategories(lib);
       const own = (k) => lib.querySelector(`[data-lib="${k}"]`).value.trim();
+      const ova = own("ova_mode") === "series" ? OVA_SERIES : OVA_SEASON;
       showPreview(lib.querySelector('[data-preview="lib"]'),
                   preview(own("folder"), own("folder_format") || folderFmt, own("file_format") || fileFmt));
+      showPreview(lib.querySelector('[data-preview="ova"]'),
+                  preview(own("folder"), own("ova_folder_format") || ova[0], own("ova_file_format") || ova[1],
+                          "file", EXAMPLE_OVA));
+      showPreview(lib.querySelector('[data-preview="film"]'),
+                  preview(own("folder"), own("film_folder_format") || FILM[0], own("film_file_format") || FILM[1],
+                          "film_file", EXAMPLE_FILM));
     });
   }
 
@@ -164,8 +189,13 @@
     const set = (k, v) => { node.querySelector(`[data-lib="${k}"]`).value = v || ""; };
     set("name", lib.name); set("folder", lib.folder);
     set("folder_format", lib.folder_format); set("file_format", lib.file_format);
+    ["ova_folder_format", "ova_file_format", "film_folder_format", "film_file_format"].forEach((k) => set(k, lib[k]));
+    set("ova_mode", lib.ova_mode || "season");
     node.querySelectorAll("[data-lang]").forEach((box) => { box.checked = (lib.langs || []).includes(box.dataset.lang); });
-    if (lib.folder_format || lib.file_format) node.querySelector("details").open = true;
+    const categories = lib.categories || CATEGORIES;            // vieille config : tout
+    node.querySelectorAll("[data-category]").forEach((box) => { box.checked = categories.includes(box.dataset.category); });
+    if (lib.folder_format || lib.file_format || lib.ova_folder_format || lib.ova_file_format ||
+        lib.film_folder_format || lib.film_file_format) node.querySelector("details").open = true;
     node.querySelector("[data-remove]").addEventListener("click", () => { node.remove(); refreshPreviews(); });
     libsEl.appendChild(node);
     refreshPreviews();
@@ -200,7 +230,11 @@
       return {
         name: own("name"), folder: own("folder"),
         langs: [...lib.querySelectorAll("[data-lang]:checked")].map((b) => b.dataset.lang),
+        categories: [...lib.querySelectorAll("[data-category]:checked")].map((b) => b.dataset.category),
+        ova_mode: own("ova_mode") || "season",
         folder_format: own("folder_format") || null, file_format: own("file_format") || null,
+        ova_folder_format: own("ova_folder_format") || null, ova_file_format: own("ova_file_format") || null,
+        film_folder_format: own("film_folder_format") || null, film_file_format: own("film_file_format") || null,
       };
     });
     return {
@@ -226,11 +260,12 @@
   }
 
   form.addEventListener("input", refreshPreviews);
+  form.addEventListener("change", refreshPreviews);
   form.addEventListener("change", (event) => {
     if (event.target.matches("select[data-preset]")) applyPreset(event.target);
   });
   document.getElementById("cs-add-lib").addEventListener("click", () => {
-    addLibrary({ name: "", folder: "", langs: [] }).querySelector('[data-lib="name"]').focus();
+    addLibrary({ name: "", folder: "", langs: [], categories: CATEGORIES }).querySelector('[data-lib="name"]').focus();
   });
 
   form.addEventListener("submit", async (event) => {
@@ -238,11 +273,11 @@
     const button = form.querySelector("button[type=submit]");
     saveStatus.hidden = true;
     const config = collect();
-    const bad = config.libraries.find((l) => !l.langs.length);
+    const bad = config.libraries.find((l) => !l.langs.length || !l.categories.length);
     if (bad) {
       saveStatus.hidden = false;
       saveStatus.className = "alert error";
-      saveStatus.textContent = t("config.library.langs");
+      saveStatus.textContent = t(bad.langs.length ? "config.library.categories" : "config.library.langs");
       return;
     }
     button.disabled = true;

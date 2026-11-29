@@ -5,7 +5,8 @@
 {% set tab = "settings" %}{% include "_client_tabs.html" %}
 <p class="muted small">{{ t("cs.intro") }}</p>
 
-<div id="cs" data-client-id="{{ client.id }}">
+<div id="cs" data-client-id="{{ client.id }}" data-ova-season="{{ ova_formats[0]|tojson|forceescape }}"
+     data-ova-series="{{ ova_formats[1]|tojson|forceescape }}" data-film="{{ film_formats|tojson|forceescape }}">
   <p id="cs-status" class="alert" role="status">{{ t("cs.loading") }}</p>
 
   <div data-password hidden class="form card">
@@ -71,6 +72,16 @@
         <span class="small">{{ t("cs.lib_langs") }}</span>
         {% for l in langs %}<label class="checkbox small"><input type="checkbox" data-lang="{{ l }}"> {{ l|upper }}</label>{% endfor %}
       </div>
+      <div class="cs-langs">
+        <span class="small">{{ t("cs.lib_categories") }}</span>
+        {% for c in ("tv", "ova", "film") %}<label class="checkbox small"><input type="checkbox" data-category="{{ c }}"> {{ t("cs.cat." ~ c) }}</label>{% endfor %}
+      </div>
+      <label class="small" data-for-category="ova">{{ t("cs.ova_mode") }}
+        <select data-lib="ova_mode">
+          <option value="season">{{ t("cs.ova_mode.season") }}</option>
+          <option value="series">{{ t("cs.ova_mode.series") }}</option>
+        </select>
+      </label>
       <details class="small">
         <summary>{{ t("cs.lib_formats") }}</summary>
         <label>{{ t("cs.preset") }}
@@ -81,8 +92,20 @@
         </label>
         <label>{{ t("cs.folder_format") }} <input data-lib="folder_format" data-format="folder" maxlength="200" placeholder="{{ t('cs.use_default') }}"></label>
         <label>{{ t("cs.file_format") }} <input data-lib="file_format" data-format="file" maxlength="200" placeholder="{{ t('cs.use_default') }}"></label>
+        <div data-for-category="ova">
+          <p class="muted">{{ t("cs.ova_formats") }}</p>
+          <label>{{ t("cs.folder_format") }} <input data-lib="ova_folder_format" data-format="folder" maxlength="200"></label>
+          <label>{{ t("cs.file_format") }} <input data-lib="ova_file_format" data-format="file" maxlength="200"></label>
+        </div>
+        <div data-for-category="film">
+          <p class="muted">{{ t("cs.film_formats") }}</p>
+          <label>{{ t("cs.folder_format") }} <input data-lib="film_folder_format" data-format="folder" maxlength="200" placeholder="{{ film_formats[0] }}"></label>
+          <label>{{ t("cs.file_format") }} <input data-lib="film_file_format" data-format="film_file" maxlength="200" placeholder="{{ film_formats[1] }}"></label>
+        </div>
       </details>
-      <p class="small">{{ t("cs.preview") }} <code data-preview="lib"></code></p>
+      <p class="small" data-for-category="tv">{{ t("cs.preview") }} <code data-preview="lib"></code></p>
+      <p class="small" data-for-category="ova">{{ t("cs.preview_ova") }} <code data-preview="ova"></code></p>
+      <p class="small" data-for-category="film">{{ t("cs.preview_film") }} <code data-preview="film"></code></p>
       <button type="button" class="small-button danger" data-remove>{{ t("cs.remove_library") }}</button>
     </fieldset>
   </template>

@@ -498,5 +498,21 @@
   "invite.no_answer": "Le client n'a pas répondu.",
   "crawlers.solver": "Flaresolverr (page du lecteur)",
   "crawlers.solver_auto": "Automatique (première sortie OK)",
-  "crawlers.solver_missing": "Aucune sortie Flaresolverr : les liens FrAnime ne peuvent pas être résolus."
+  "crawlers.solver_missing": "Aucune sortie Flaresolverr : les liens FrAnime ne peuvent pas être résolus.",
+  "cs.var.part": "catégorie et numéro : « OAV 1 », « Film 2 » (vide pour une saison)",
+  "cs.var.title": "titre propre de l'OAV / du film (sinon celui de la série)",
+  "cs.lib_categories": "Contenu :",
+  "cs.cat.tv": "Séries",
+  "cs.cat.ova": "OAV et spéciaux",
+  "cs.cat.film": "Films",
+  "cs.ova_mode": "Ranger les OAV",
+  "cs.ova_mode.season": "dans le dossier de la série (« OAV 1 », « OAV 2 »…)",
+  "cs.ova_mode.series": "comme une série à part (son propre dossier)",
+  "cs.ova_formats": "OAV et spéciaux (vide = selon le rangement choisi) :",
+  "cs.film_formats": "Films (un fichier par film) :",
+  "cs.preview_ova": "Aperçu OAV :",
+  "cs.preview_film": "Aperçu film :",
+  "config.library.categories": "Coche au moins un contenu (séries, OAV ou films) par bibliothèque.",
+  "config.library.ova_mode": "Rangement des OAV inconnu.",
+  "action.no_library": "Aucune bibliothèque de ce client n'accepte ce contenu dans cette langue (vois Paramètres)."
 }

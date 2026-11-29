@@ -56,7 +56,7 @@
     </fieldset>
 
     {% for s in add_seasons %}
-    <section class="add-season" data-season="{{ s.id }}" hidden>
+    <section class="add-season" data-season="{{ s.id }}" data-kind="{{ s.kind }}" hidden>
       <h3>{{ s.label }}</h3>
       <div class="add-langs">
         {% for l in s.langs %}<label class="checkbox"><input type="checkbox" data-lang="{{ l }}"> {{ l|upper }}</label>{% endfor %}

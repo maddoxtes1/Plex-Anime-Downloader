@@ -23,6 +23,7 @@ from typing import Callable
 from apps.client.core.db import load_config
 from apps.shared.db import Database
 from apps.shared.log import get_logger
+from apps.shared.config_schema import accepts, library_formats
 from apps.shared.naming import EpisodeInfo, NamingError, build_path
 
 log = get_logger("client.jobs")
@@ -68,6 +69,18 @@ class JobQueue:
         if entry is None or not links:
             return None
         library = entry["library_folder"]
+        _, config = load_config(self.db)
+        kind = episode.get("season_kind") or "tv"
+        libraries = config.get("libraries") or []
+        if libraries:
+            # D53 : la bibliothèque doit accepter la catégorie (une série suivie en entier reçoit aussi
+            # ses OAV / films) ; sinon une autre bibliothèque qui l'accepte, sinon rien.
+            own = next((lib for lib in libraries if lib["folder"] == library), None)
+            if own is None or not accepts(own, episode["lang"], kind):
+                other = next((lib for lib in libraries if accepts(lib, episode["lang"], kind)), None)
+                if other is None:
+                    return None
+                library = other["folder"]
         if self.db.one("SELECT 1 FROM downloads WHERE episode_id = ? AND library_folder = ?", (episode["id"], library)):
             return None                                     # déjà dans cette bibliothèque
         now = int(time.time())
@@ -107,18 +120,26 @@ class JobQueue:
 
     def _final_path(self, job, episode: dict, config: dict) -> Path:
         library = next((lib for lib in config["libraries"] if lib["folder"] == job["library_folder"]), None)
-        folder_fmt = (library or {}).get("folder_format") or config["default_folder_format"]
-        file_fmt = (library or {}).get("file_format") or config["default_file_format"]
+        kind = episode.get("season_kind") or "tv"
+        folder_fmt, file_fmt, file_kind = library_formats(config, library, kind)
         info = EpisodeInfo(series=episode["series_title"], season=episode["season_number"],
                            episode=episode["episode_number"], lang=episode["lang"],
-                           episode_title=episode.get("episode_title") or "", year=episode.get("year") or None)
-        return build_path(self.plex_dir, job["library_folder"], folder_fmt, file_fmt, info)
+                           episode_title=episode.get("episode_title") or "",
+                           year=episode.get("season_year") or episode.get("year") or None,
+                           part=episode.get("season_label") or "" if kind != "tv" else "",
+                           title=episode.get("season_title") or "")
+        return build_path(self.plex_dir, job["library_folder"], folder_fmt, file_fmt, info, file_kind)
 
     def run_job(self, job) -> str:
         links = self.links.get(job["id"], [])
         _, config = load_config(self.db)
         episode = links[0]["episode"] if links else None
-        title = f"{episode['series_title']} S{episode['season_number']}E{episode['episode_number']:02}" if episode else ""
+        title = ""
+        if episode and (episode.get("season_kind") or "tv") != "tv":
+            title = f"{episode.get('season_title') or episode['series_title']} · {episode.get('season_label')} " \
+                    f"· {episode['episode_number']:02}"
+        elif episode:
+            title = f"{episode['series_title']} S{episode['season_number']}E{episode['episode_number']:02}"
         try:
             final = self._final_path(job, episode, config)
             final.parent.mkdir(parents=True, exist_ok=True)

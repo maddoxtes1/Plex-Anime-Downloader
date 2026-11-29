@@ -82,6 +82,7 @@ def _episode_payload(db: Database, episode) -> dict:
         # D53 : catégorie (tv / ova / film / special), « OAV 1 », et le titre propre de l'OAV / du film.
         "season_kind": episode["season_kind"], "season_label": episode["season_label"],
         "season_title": episode["season_title"] or episode["series_title"],
+        "season_year": episode["season_year"] or episode["year"] or 0,
     }
 
 
@@ -93,7 +94,7 @@ def jobs_for_client(db: Database, client_id: int, since: int = 0) -> list[dict]:
     episodes = db.all(
         "SELECT DISTINCT e.id, e.number, e.title, s.id AS season_id, s.number AS season_number, "
         "s.kind AS season_kind, s.label AS season_label, "
-        "COALESCE(m.title_english, m.title_romaji) AS season_title, "
+        "COALESCE(m.title_english, m.title_romaji) AS season_title, m.year AS season_year, "
         "sr.id AS series_id, sr.title AS series_title, sr.year, cs.lang "
         "FROM client_subscriptions cs JOIN series sr ON sr.id = cs.series_id "
         "JOIN seasons s ON s.series_id = sr.id AND (cs.season_id IS NULL OR cs.season_id = s.id) "

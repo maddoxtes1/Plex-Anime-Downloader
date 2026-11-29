@@ -121,7 +121,8 @@ def anime(series_id: int):
     from apps.shared.config_schema import LANGS
     airing = airing_season_ids(current_app.config["DB"], series_id)
     # Popup « Ajouter » : saisons, leurs langues, et « suivre » seulement pour une saison au planning.
-    add_seasons = [{"id": s["season"]["id"], "label": s["season"]["label"], "airing": s["season"]["id"] in airing,
+    add_seasons = [{"id": s["season"]["id"], "label": s["season"]["label"], "kind": s["season"]["kind"],
+                    "airing": s["season"]["id"] in airing,
                     "langs": [l["lang"] for l in s["langs"] if l["lang"] in LANGS]} for s in detail["seasons"]]
     return render_template("anime.html", **detail, **context, add_seasons=[s for s in add_seasons if s["langs"]],
                            js_messages=("action.", "error."))
@@ -224,7 +225,7 @@ def client_settings(client_id: int):
     affiche le formulaire, puis signe la nouvelle config (le serveur ne lit ni n'écrit la config)."""
     from apps.server.core.jobs import is_member
     from apps.shared.config_schema import LANGS
-    from apps.shared.naming import PRESETS, VARIABLES
+    from apps.shared.naming import FILM_FORMATS, OVA_SEASON_FORMATS, OVA_SERIES_FORMATS, PRESETS, VARIABLES
     db, hub = current_app.config["DB"], current_app.config["HUB"]
     client = db.one("SELECT * FROM clients WHERE id = ? AND revoked = 0", (client_id,))
     if client is None or not is_member(db, client_id, g.user["id"]):
@@ -232,7 +233,8 @@ def client_settings(client_id: int):
     selected_client()
     g.current_client = client
     return render_template("client_settings.html", client=client, online=hub.is_online(client_id), langs=LANGS,
-                           presets=PRESETS, variables=VARIABLES,
+                           presets=PRESETS, variables=VARIABLES, film_formats=FILM_FORMATS,
+                           ova_formats=(OVA_SEASON_FORMATS, OVA_SERIES_FORMATS),
                            js_messages=("action.", "error.", "config.", "cs.", "naming.", "langs."))
 
 

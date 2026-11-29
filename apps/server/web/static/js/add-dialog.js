@@ -30,7 +30,7 @@
       const auto = section.querySelector("[data-auto]");
       section.querySelectorAll("[data-lang]:checked").forEach((box) => {
         out.push({ season_id: parseInt(pick.dataset.seasonPick, 10), lang: box.dataset.lang,
-                   mode: auto && auto.checked ? "auto" : "once" });
+                   mode: auto && auto.checked ? "auto" : "once", kind: section.dataset.kind || "tv" });
       });
     });
     return out;
@@ -86,7 +86,7 @@
       for (const choice of list) {
         const result = await A.send(dialog, clientId, "watchlist.add", {
           series_id: seriesId, season_id: choice.season_id, lang: choice.lang, mode: choice.mode,
-          title, library_folder: "",
+          kind: choice.kind, title, library_folder: "",
         });
         pending = pending || Boolean(result.pending);
         asked = asked || result.info === "request.pending";

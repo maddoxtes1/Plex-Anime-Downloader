@@ -268,6 +268,9 @@ class JobsEndToEndTest(ClientServerTest):
         # Pages du site.
         for path in ("members", "requests"):
             self.assertEqual(self.session.get(f"{self.base}/clients/{cid}/{path}").status_code, 200)
+        page = self.session.get(f"{self.base}/clients/{cid}/settings").text      # D53 : catégories et formats
+        for needle in ('data-category="film"', 'data-lib="ova_mode"', 'data-preview="film"', "{title} ({year})"):
+            self.assertIn(needle, page)
         self.assertEqual(friend.get(f"{self.base}/clients/{cid}/members").status_code, 404)
         self.assertEqual(requests.get(f"{self.base}/invite/{cid}").status_code, 200)
 

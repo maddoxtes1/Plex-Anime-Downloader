@@ -12,7 +12,7 @@ import time
 
 from apps.client.core import members as members_mod
 from apps.shared import crypto
-from apps.shared.config_schema import LANGS, ConfigError
+from apps.shared.config_schema import LANGS, ConfigError, accepts
 from apps.shared.db import Database
 from apps.shared.log import get_logger
 
@@ -120,17 +120,20 @@ def default_library(lang: str) -> str:
     return f"anime_{lang}"
 
 
-def library_for(config: dict, lang: str, wanted: str | None) -> str:
-    """Bibliothèque de destination : celle demandée si elle existe dans la config, sinon la première
-    bibliothèque qui accepte la langue, sinon `anime_<langue>` (avant la phase 8)."""
+def library_for(config: dict, lang: str, wanted: str | None, kind: str = "tv") -> str:
+    """Bibliothèque de destination : celle demandée si elle accepte la langue et la catégorie, sinon
+    la première qui les accepte, sinon `anime_<langue>` (aucune bibliothèque réglée, avant la phase 8).
+    Des bibliothèques réglées mais aucune pour cette catégorie (ex. pas de case « Films ») : refusé."""
     libraries = config.get("libraries") or []
-    folders = {lib["folder"] for lib in libraries}
-    if wanted and wanted in folders:
-        return wanted
+    if not libraries:
+        return default_library(lang)
     for lib in libraries:
-        if lang in lib["langs"]:
+        if lib["folder"] == wanted and accepts(lib, lang, kind):
+            return wanted
+    for lib in libraries:
+        if accepts(lib, lang, kind):
             return lib["folder"]
-    return default_library(lang)
+    raise ActionError("action.no_library")
 
 
 def _watchlist_item(data: dict, config: dict) -> dict:
@@ -140,8 +143,11 @@ def _watchlist_item(data: dict, config: dict) -> dict:
         raise ActionError("action.bad_data")
     if lang not in LANGS or mode not in ("auto", "once"):
         raise ActionError("action.bad_data")
+    kind = data.get("kind") or "tv"
+    if kind not in ("tv", "ova", "film", "special"):
+        raise ActionError("action.bad_data")
     return {"series_id": series_id, "season_id": season_id, "lang": lang, "mode": mode, "title": title,
-            "library_folder": library_for(config, lang, data.get("library_folder"))}
+            "library_folder": library_for(config, lang, data.get("library_folder"), kind)}
 
 
 def _watchlist_add(db: Database, data: dict, member: dict, config: dict) -> str:

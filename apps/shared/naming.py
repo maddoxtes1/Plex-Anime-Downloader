@@ -10,12 +10,17 @@ import unicodedata
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
-VARIABLES = ("series", "season", "episode", "lang", "episode_title", "year", "source")
+VARIABLES = ("series", "season", "episode", "lang", "episode_title", "year", "source", "part", "title")
 NUMERIC_VARIABLES = ("season", "episode", "year")
 
 DEFAULT_FOLDER_FORMAT = "{series}/Season {season}"
 DEFAULT_FILE_FORMAT = "{series}_s{season}_{episode:02}"
 EXTENSION = ".mp4"
+
+# OAV / films (D53). {part} = « OAV 1 », « Film 2 » ; {title} = titre propre de l'OAV / du film.
+OVA_SEASON_FORMATS = ("{series}/{part}", "{series} - {part} - {episode:02}")   # dans le dossier de la série
+OVA_SERIES_FORMATS = ("{title}/Season 01", "{title} - S01E{episode:02}")       # comme une série à part
+FILM_FORMATS = ("{title} ({year})", "{title} ({year})")                        # un dossier par film
 
 PRESETS = {
     "defaut": (DEFAULT_FOLDER_FORMAT, DEFAULT_FILE_FORMAT),
@@ -53,6 +58,8 @@ class EpisodeInfo:
     episode_title: str = ""
     year: int | None = None
     source: str = ""
+    part: str = ""
+    title: str = ""
 
     def values(self) -> dict[str, object]:
         return {
@@ -63,12 +70,15 @@ class EpisodeInfo:
             "episode_title": self.episode_title,
             "year": self.year,
             "source": self.source,
+            "part": self.part,
+            "title": self.title or self.series,
         }
 
 
 def validate_format(fmt: str, kind: str) -> None:
-    """kind = 'folder' (peut contenir /) ou 'file'. Lève NamingError si refusé."""
-    if kind not in ("folder", "file"):
+    """kind = 'folder' (peut contenir /), 'file', ou 'film_file' (fichier sans {episode} permis :
+    un film = un fichier). Lève NamingError si refusé."""
+    if kind not in ("folder", "file", "film_file"):
         raise ValueError(kind)
     if not isinstance(fmt, str) or not fmt.strip():
         raise NamingError("naming.empty")
@@ -76,7 +86,7 @@ def validate_format(fmt: str, kind: str) -> None:
         raise NamingError("naming.too_long", str(MAX_FORMAT_LENGTH))
     if "\\" in fmt:
         raise NamingError("naming.backslash")
-    if kind == "file" and "/" in fmt:
+    if kind in ("file", "film_file") and "/" in fmt:
         raise NamingError("naming.slash_in_file")
     if fmt.startswith("/"):
         raise NamingError("naming.absolute")
@@ -139,12 +149,14 @@ def _render(fmt: str, values: dict[str, object]) -> str:
     return re.sub(f"[{re.escape(_SEPARATORS)}]*{_EMPTY}", "", rendered)
 
 
-def render_relative(folder_fmt: str, file_fmt: str, info: EpisodeInfo) -> PurePosixPath:
+def render_relative(folder_fmt: str, file_fmt: str, info: EpisodeInfo, file_kind: str = "file") -> PurePosixPath:
     validate_format(folder_fmt, "folder")
-    validate_format(file_fmt, "file")
+    validate_format(file_fmt, file_kind)
     values = info.values()
 
     parts = [clean_segment(s) for s in _render(folder_fmt, values).split("/")]
+    if file_kind == "film_file" and "{episode" not in file_fmt and info.episode > 1:
+        file_fmt += " - {episode:02}"           # plusieurs films dans une même « saison » : pas d'écrasement
     file_name = clean_segment(_render(file_fmt, values))
     if not file_name or any(not p or p in (".", "..") for p in parts):
         raise NamingError("naming.empty_result")
@@ -161,10 +173,11 @@ def validate_library_folder(name: str) -> str:
     return cleaned
 
 
-def build_path(root: Path, library_folder: str, folder_fmt: str, file_fmt: str, info: EpisodeInfo) -> Path:
+def build_path(root: Path, library_folder: str, folder_fmt: str, file_fmt: str, info: EpisodeInfo,
+               file_kind: str = "file") -> Path:
     """Chemin final absolu, garanti sous `root`."""
     library = validate_library_folder(library_folder)
-    relative = render_relative(folder_fmt, file_fmt, info)
+    relative = render_relative(folder_fmt, file_fmt, info, file_kind)
     root_resolved = root.resolve()
     final = (root_resolved / library / Path(*relative.parts)).resolve()
     if root_resolved not in final.parents:
