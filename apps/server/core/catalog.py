@@ -156,8 +156,8 @@ def store_season_lang(db: Database, series_id: int, entry_id: int, season: Seaso
             for ref in refs:
                 seen.append(ref.link_key)
                 db.execute(
-                    "INSERT INTO episode_links (episode_id, source_season_id, lang, host, link_key) "
-                    "VALUES (?, ?, ?, ?, ?) ON CONFLICT(source_season_id, link_key) DO UPDATE SET "
+                    "INSERT INTO episode_links (episode_id, source_season_id, lang, host, link_key, created_at) "
+                    "VALUES (?, ?, ?, ?, ?, CAST(strftime('%s', 'now') AS INTEGER)) ON CONFLICT(source_season_id, link_key) DO UPDATE SET "
                     "episode_id = excluded.episode_id, host = excluded.host, "
                     "status = CASE WHEN status = 'stale' THEN (CASE WHEN url IS NULL THEN 'pending' ELSE 'ok' END) "
                     "ELSE status END",
@@ -285,6 +285,14 @@ def search_series(db: Database, query: str = "", limit: int = 48, offset: int = 
     )
     total = db.one(f"SELECT COUNT(*) AS n FROM series s WHERE {where}", params)["n"]
     return rows, total
+
+
+def airing_season_ids(db: Database, series_id: int) -> set[int]:
+    """Saisons de la série qui sont au planning (de nouveaux épisodes sortent)."""
+    return {r["season_id"] for r in db.all(
+        "SELECT DISTINCT ss.season_id FROM planning p JOIN source_seasons ss "
+        "ON ss.source_entry_id = p.source_entry_id AND ss.path = p.season_path "
+        "JOIN seasons s ON s.id = ss.season_id WHERE s.series_id = ?", (series_id,))}
 
 
 def series_detail(db: Database, series_id: int, indexed_only: bool = True) -> dict | None:

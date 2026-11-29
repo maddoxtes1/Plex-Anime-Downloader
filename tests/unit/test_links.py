@@ -10,6 +10,7 @@ try:
     import requests  # noqa: F401
     from apps.server.core import egress as eg
     from apps.server.core import links
+    from apps.server.core import proxies as px
     from apps.server.scheduler.catalog_crawler import CatalogCrawlerManager
     from apps.server.scheduler.link_crawler import LinkCrawler
     READY = True
@@ -67,8 +68,9 @@ class LinksTest(unittest.TestCase):
             self.links.append(self.db.execute(
                 "INSERT INTO episode_links (episode_id, source_season_id, lang, host, link_key) VALUES (?, ?, 'vostfr', "
                 "'video.sibnet.ru', ?)", (episode, self.ss, str(100 + n))).lastrowid)
-        egress_id = eg.add_egress(self.db, "direct", "http://flaresolverr:8191")
-        eg.record_ok(self.db, egress_id, "1.1.1.1")
+        eg.record_ok(self.db, eg.add_egress(self.db, "vpn", "http://flaresolverr:8191"), "1.1.1.1")
+        self.proxy_id = px.add_proxy(self.db, "gluetun", "http://gluetun:8888")
+        px.record_ok(self.db, self.proxy_id, "5.5.5.5")
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -116,14 +118,26 @@ class LinksTest(unittest.TestCase):
         self.assertEqual(sleeps[-1], 12)
         self.assertEqual(crawler.slowdown, 2)
 
-    def test_repeated_blocks_pause_the_egress(self):
-        egress_id = self.db.one("SELECT id FROM egresses")["id"]
-        self.db.execute("UPDATE crawlers SET egress_id = ? WHERE id = ?", (egress_id, self.crawler_id))
-        crawler, _ = self.crawler([links.Blocked("403")] * 3)
+    def test_repeated_blocks_take_a_long_pause(self):
+        crawler, sleeps = self.crawler([links.Blocked("403")] * 3)
         for _ in range(3):
             crawler.step()
-        self.assertEqual(self.db.one("SELECT status FROM egresses")["status"], "paused")
-        self.assertEqual(crawler.step(), "no_egress")
+        self.assertIn(30 * 60, sleeps)                  # IP du serveur bloquée : longue pause
+
+    def test_blocks_through_proxy_pause_it(self):
+        self.db.execute("UPDATE crawlers SET proxy_id = ? WHERE id = ?", (self.proxy_id, self.crawler_id))
+        crawler, sleeps = self.crawler([links.Blocked("403")] * 3)
+        for _ in range(3):
+            crawler.step()
+        self.assertNotIn(30 * 60, sleeps)
+        self.assertEqual(self.db.one("SELECT status FROM proxies")["status"], "paused")
+        self.assertEqual(crawler.step(), "proxy_unavailable")
+
+    def test_default_resolver_uses_proxy(self):
+        self.db.execute("UPDATE crawlers SET proxy_id = ? WHERE id = ?", (self.proxy_id, self.crawler_id))
+        crawler = LinkCrawler(self.db, self.crawler_id)
+        resolver = crawler.resolver_factory(crawler._row())
+        self.assertEqual(resolver.session.proxies["https"], "http://gluetun:8888")
 
     def test_network_error_releases(self):
         crawler, _ = self.crawler([links.NetworkError("proxy down")])
@@ -142,6 +156,7 @@ class LinksTest(unittest.TestCase):
         url, params, headers = ok.session.calls[0]
         self.assertEqual((url, params["j"], params["l"]), ("https://anime-sama.to/api/lien.php", "JET", "101"))
         self.assertEqual(headers["Referer"], "https://anime-sama.to/catalogue/a/saison1/vostfr/")
+        self.assertEqual((headers["Sec-Fetch-Mode"], headers["Sec-Fetch-Site"]), ("cors", "same-origin"))
         cases = [
             (FakeResponse(200, '{"erreur":"trop"}'), links.RateLimited),
             (FakeResponse(429, "", {"Retry-After": "30"}), links.RateLimited),
@@ -157,16 +172,7 @@ class LinksTest(unittest.TestCase):
                 with self.assertRaises(error):
                     resolver.resolve(link)
 
-    def test_proxy_is_used(self):
-        resolver = links.AnimeSamaResolver("https://anime-sama.to", proxy_url="http://gluetun-1:8888",
-                                           session=FakeSession([]))
-        self.assertEqual(resolver.session.proxies["https"], "http://gluetun-1:8888")
 
-    def test_egress_with_proxy(self):
-        with self.assertRaises(eg.EgressError):
-            eg.add_egress(self.db, "vpn", "http://g:8191", "pas un proxy")
-        egress_id = eg.add_egress(self.db, "vpn", "http://g:8191", "http://g:8888/")
-        self.assertEqual(self.db.one("SELECT proxy_url FROM egresses WHERE id = ?", (egress_id,))["proxy_url"], "http://g:8888")
 
 
 if __name__ == "__main__":

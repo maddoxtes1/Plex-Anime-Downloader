@@ -4,6 +4,7 @@ from __future__ import annotations
 from flask import Blueprint, current_app, flash, redirect, render_template, request, url_for
 
 from apps.server.core import egress as eg
+from apps.server.core import proxies as px
 from apps.server.core.db import get_setting, set_setting
 from apps.server.web.security import admin_required
 
@@ -31,6 +32,7 @@ def egress_context() -> dict:
         "ram_mb": eg.ram_estimate_mb(len(egresses)),
         "ram_threshold": _ram_threshold(),
         "usable_count": len(eg.usable_egresses(db)),
+        "proxies": px.list_proxies(db),
     }
 
 
@@ -70,7 +72,7 @@ def egresses_list():
 def egresses_add():
     error = None
     try:
-        new_id = eg.add_egress(_db(), request.form.get("name"), request.form.get("url"), request.form.get("proxy_url"))
+        new_id = eg.add_egress(_db(), request.form.get("name"), request.form.get("url"))
     except eg.EgressError as exc:
         error = exc.key
     else:
@@ -107,6 +109,48 @@ def egresses_test(egress_id: int):
 def egresses_delete(egress_id: int):
     eg.delete_egress(_db(), egress_id)
     return render_template("admin/_egress_list.html", **egress_context())
+
+
+@bp.get("/proxies/list")
+@admin_required
+def proxies_list():
+    return render_template("admin/_proxy_list.html", **egress_context())
+
+
+@bp.post("/proxies")
+@admin_required
+def proxies_add():
+    error = None
+    try:
+        px.add_proxy(_db(), request.form.get("name"), request.form.get("url"))
+    except eg.EgressError as exc:
+        error = exc.key
+    else:
+        monitor = current_app.config.get("EGRESS_MONITOR")
+        if monitor is not None:
+            monitor.check_now()
+    form = render_template("admin/_proxy_form.html", form_error=error, form_values=request.form if error else None)
+    return form + render_template("admin/_proxy_list.html", oob=True, **egress_context())
+
+
+@bp.post("/proxies/<int:proxy_id>/test")
+@admin_required
+def proxies_test(proxy_id: int):
+    db = _db()
+    result = None
+    if db.one("SELECT 1 FROM proxies WHERE id = ?", (proxy_id,)):
+        db.execute("UPDATE proxies SET paused_until = NULL WHERE id = ?", (proxy_id,))   # test manuel : lève la pause
+        row = db.one("SELECT * FROM proxies WHERE id = ?", (proxy_id,))
+        result = px.check_proxy(db, row, get_setting(db, "ip_check_url", eg.DEFAULT_IP_CHECK_URL),
+                                ip_lookup=current_app.config.get("PROXY_IP_LOOKUP", px.public_ip))
+    return render_template("admin/_proxy_list.html", tested_id=proxy_id, test_result=result, **egress_context())
+
+
+@bp.post("/proxies/<int:proxy_id>/delete")
+@admin_required
+def proxies_delete(proxy_id: int):
+    px.delete_proxy(_db(), proxy_id)
+    return render_template("admin/_proxy_list.html", **egress_context())
 
 
 @bp.route("/settings", methods=["GET", "POST"])
@@ -157,36 +201,6 @@ def crawlers():
                            **egress_context())
 
 
-@bp.post("/crawlers/add")
-@admin_required
-def crawlers_add():
-    """Un crawler de liens de plus (typiquement : une sortie / une IP de plus)."""
-    from apps.server.core import links
-    db = _db()
-    source = db.one("SELECT id, name FROM sources WHERE id = ?", (request.form.get("source_id", type=int),))
-    if source is None or source["name"] not in links.RESOLVERS:
-        return redirect(url_for("admin.crawlers"))
-    egress_id = request.form.get("egress_id", type=int)
-    if egress_id is not None and db.one("SELECT 1 FROM egresses WHERE id = ?", (egress_id,)) is None:
-        egress_id = None
-    db.execute("INSERT INTO crawlers (source_id, kind, egress_id, delay_ms, enabled) VALUES (?, 'links', ?, 1500, 1)",
-               (source["id"], egress_id))
-    flash("crawlers.added")
-    return redirect(url_for("admin.crawlers"))
-
-
-@bp.post("/crawlers/<int:crawler_id>/delete")
-@admin_required
-def crawlers_delete(crawler_id: int):
-    db = _db()
-    row = db.one("SELECT kind, source_id FROM crawlers WHERE id = ?", (crawler_id,))
-    # On garde au moins un crawler de chaque type par source (le gestionnaire le recréerait de toute façon).
-    if row is not None and db.one("SELECT COUNT(*) AS n FROM crawlers WHERE kind = ? AND source_id = ?",
-                                  (row["kind"], row["source_id"]))["n"] > 1:
-        db.execute("UPDATE episode_links SET locked_by = NULL WHERE locked_by = ?", (crawler_id,))
-        db.execute("DELETE FROM crawlers WHERE id = ?", (crawler_id,))
-        flash("crawlers.deleted")
-    return redirect(url_for("admin.crawlers"))
 
 
 @bp.post("/crawlers/<int:crawler_id>")
@@ -196,14 +210,19 @@ def crawlers_update(crawler_id: int):
     row = db.one("SELECT * FROM crawlers WHERE id = ?", (crawler_id,))
     if row is None:
         return redirect(url_for("admin.crawlers"))
-    egress_raw = request.form.get("egress_id") or ""
-    egress_id = int(egress_raw) if egress_raw.isdigit() else None
-    if egress_id is not None and db.one("SELECT 1 FROM egresses WHERE id = ?", (egress_id,)) is None:
-        egress_id = None
+    egress_id = proxy_id = None
+    if row["kind"] == "links":               # liens : direct ou un proxy HTTP
+        raw = request.form.get("proxy_id") or ""
+        if raw.isdigit() and db.one("SELECT 1 FROM proxies WHERE id = ?", (int(raw),)):
+            proxy_id = int(raw)
+    else:                                    # catalogue : direct ou une sortie Flaresolverr
+        raw = request.form.get("egress_id") or ""
+        if raw.isdigit() and db.one("SELECT 1 FROM egresses WHERE id = ?", (int(raw),)):
+            egress_id = int(raw)
     delay = request.form.get("delay_ms", "")
     delay_ms = min(max(int(delay), 200), 60000) if delay.isdigit() else row["delay_ms"]
-    db.execute("UPDATE crawlers SET egress_id = ?, delay_ms = ?, enabled = ? WHERE id = ?",
-               (egress_id, delay_ms, 1 if request.form.get("enabled") else 0, crawler_id))
+    db.execute("UPDATE crawlers SET egress_id = ?, proxy_id = ?, delay_ms = ?, enabled = ? WHERE id = ?",
+               (egress_id, proxy_id, delay_ms, 1 if request.form.get("enabled") else 0, crawler_id))
     flash("settings.saved")
     return redirect(url_for("admin.crawlers"))
 

@@ -13,6 +13,7 @@ import time
 from apps.client.core import connection as conn_mod
 from apps.client.core.db import load_config, open_client_db
 from apps.client.core.transport import ClientLink
+from apps.client.jobs.worker import JobQueue
 from apps.shared.env import Env, load_env
 from apps.shared.log import get_logger, setup_logging
 
@@ -80,7 +81,11 @@ def run_client(env: Env | None = None, stop: threading.Event | None = None) -> N
         log.info("Déjà jumelé : LINK est ignoré.")
 
     local_trusted = env.mode == "both" and connections[0]["server_url"].startswith("http://127.0.0.1:")
-    link = ClientLink(db, connections[0], stop, local_trusted=local_trusted)
+    link = ClientLink(db, connections[0], stop, local_trusted=local_trusted, plex_dir=env.plex_dir)
+    queue = JobQueue(db, env.plex_dir, env.temp_dir, emit=link.emit)
+    queue.stop = stop
+    link.jobs = queue
+    queue.start()
     link.run()
     while not stop.wait(3600):     # révoqué / protocole incompatible : on reste en vie sans insister
         pass

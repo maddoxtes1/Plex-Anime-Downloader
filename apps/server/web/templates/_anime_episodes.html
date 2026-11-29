@@ -1,6 +1,8 @@
 {% from "_media_links.html" import media_links %}
+{% from "_hero_images.html" import hero_bg, hero_cover %}
+{% if oob_hero %}{{ hero_bg(series, main_media, current, oob=True) }}{{ hero_cover(series, current, oob=True) }}{% endif %}
 {# Fragment HTMX : choix saison / langue + rangée d'épisodes (remplacé en entier). #}
-<section id="episodes" class="episodes">
+<section id="episodes" class="episodes" data-lang="{{ lang or '' }}">
   {% if current %}
   <form class="episode-bar" hx-get="{{ url_for('pages.anime_episodes', series_id=series.id) }}"
         hx-trigger="change" hx-target="#episodes" hx-swap="outerHTML" method="get"
@@ -31,16 +33,16 @@
   {% if episodes %}
   <div class="episode-row">
     {% for e in episodes %}
-    <article class="episode-card">
+    <article class="episode-card" data-episode-id="{{ e.id }}">
       <div class="episode-thumb">
         {% if e.thumbnail %}<img src="{{ e.thumbnail }}" alt="" loading="lazy" referrerpolicy="no-referrer"
              {% if current.media and current.media.cover_url %}data-fallback="{{ current.media.cover_url }}"{% endif %}>
         {% elif current.media and current.media.cover_url %}<img class="thumb-fallback" src="{{ current.media.cover_url }}" alt="" loading="lazy" referrerpolicy="no-referrer">
         {% else %}<span class="thumb-empty"></span>{% endif %}
-        {% if e.ready %}<span class="episode-ok" title="{{ t('anime.ready_title') }}">✓</span>{% endif %}
+        <span class="episode-state" data-episode-state hidden></span>
       </div>
       <p class="episode-title"><strong>{{ e.number }}.</strong> {{ e.title or t("anime.episode", n=e.number) }}</p>
-      <p class="muted small">{{ t("anime.links_state", ready=e.ready, total=e.links) }}</p>
+      <p class="muted small">{{ t("anime.links_state", ready=e.ready, total=e.links) }}<span data-episode-note></span></p>
     </article>
     {% endfor %}
   </div>

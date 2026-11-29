@@ -44,7 +44,7 @@ class Blocked(Exception):
 
 
 class NetworkError(Exception):
-    """Réseau / proxy en panne : le lien est rendu à la file sans compter d'échec."""
+    """Réseau en panne : le lien est rendu à la file sans compter d'échec."""
 
 
 # --- File ------------------------------------------------------------------------------
@@ -60,7 +60,10 @@ def claim(db: Database, source_id: int, crawler_id: int, now: int | None = None)
             "JOIN seasons s ON s.id = ss.season_id JOIN series sr ON sr.id = s.series_id "
             "WHERE se.source_id = ? AND el.status = 'pending' AND el.next_try_at <= ? "
             "AND (el.locked_by IS NULL OR el.locked_at < ?) "
-            f"ORDER BY ({visible_series('sr')}) DESC, "
+            # Suivi par un client (D49) : un épisode demandé passe devant les 50 000 autres.
+            "ORDER BY EXISTS (SELECT 1 FROM client_subscriptions cs WHERE cs.series_id = sr.id "
+            "AND (cs.season_id IS NULL OR cs.season_id = s.id) AND cs.lang = el.lang) DESC, "
+            f"({visible_series('sr')}) DESC, "
             "EXISTS (SELECT 1 FROM planning p WHERE p.source_entry_id = se.id AND p.weekday = ?) DESC, "
             "el.priority DESC, el.id LIMIT 1",
             (source_id, now, now - LOCK_TTL, time.localtime(now).tm_wday))
@@ -113,10 +116,28 @@ def progress(db: Database, source_id: int | None = None) -> dict:
     resolved_last_hour = db.one(
         f"SELECT COUNT(*) AS n FROM episode_links el {where} {'AND' if where else 'WHERE'} el.resolved_at > ?",
         (*params, int(time.time()) - 3600))["n"]
-    return {**counts, "last_hour": resolved_last_hour}
+    and_ = "AND" if where else "WHERE"
+    last_5min = db.one(f"SELECT COUNT(*) AS n FROM episode_links el {where} {and_} el.resolved_at > ?",
+                       (*params, int(time.time()) - 300))["n"]
+    last = db.one(f"SELECT el.host, el.resolved_at FROM episode_links el {where} {and_} el.resolved_at IS NOT NULL "
+                  "ORDER BY el.resolved_at DESC LIMIT 1", params)
+    per_min = round(last_5min / 5, 1)
+    pending = counts.get("pending", 0)
+    return {**counts, "last_hour": resolved_last_hour, "per_min": per_min,
+            "eta_hours": round(pending / per_min / 60, 1) if per_min else None,
+            "last_host": last["host"] if last else None, "last_at": last["resolved_at"] if last else None}
 
 
 # --- Résolveur Anime-Sama ------------------------------------------------------------------
+
+def fetch_headers(base_url: str, referer: str) -> dict:
+    """Les en-têtes d'un appel JavaScript (fetch) fait par la page de la saison, comme le fait le site.
+    lien.php répond « origine » aux requêtes marquées `Sec-Fetch-Site: none` (URL ouverte
+    directement) — c'est ce qu'envoie le Chrome de Flaresolverr, d'où le passage en direct ou par
+    un proxy HTTP Gluetun (D45 / D46)."""
+    return {"Referer": referer, "Origin": base_url, "Accept": "*/*", "Sec-Fetch-Dest": "empty",
+            "Sec-Fetch-Mode": "cors", "Sec-Fetch-Site": "same-origin"}
+
 
 class AnimeSamaResolver:
     """`GET /api/lien.php?j=<epsJeton>&l=<ID>` -> {"u": "https://…"} (D22)."""
@@ -124,9 +145,9 @@ class AnimeSamaResolver:
     def __init__(self, base_url: str, proxy_url: str | None = None, session: requests.Session | None = None):
         self.base_url = base_url.rstrip("/")
         self.session = session or requests.Session()
-        self.session.headers.update({"User-Agent": BROWSER_UA, "Accept": "*/*"})
         if proxy_url:
             self.session.proxies.update({"http": proxy_url, "https": proxy_url})
+        self.session.headers.update({"User-Agent": BROWSER_UA, "Accept": "*/*"})
 
     def resolve(self, link) -> str:
         if not link["jeton"]:
@@ -135,7 +156,7 @@ class AnimeSamaResolver:
         referer = f"{self.base_url}{link['season_path']}/"
         try:
             response = self.session.get(url, params={"j": link["jeton"], "l": link["link_key"]},
-                                        headers={"Referer": referer}, timeout=(10, 30))
+                                        headers=fetch_headers(self.base_url, referer), timeout=(10, 30))
         except (requests.exceptions.ProxyError, requests.exceptions.ConnectionError, requests.exceptions.Timeout) as exc:
             raise NetworkError(str(exc)[:200]) from exc
         except requests.RequestException as exc:

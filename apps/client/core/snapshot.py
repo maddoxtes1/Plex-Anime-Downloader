@@ -1,0 +1,59 @@
+"""Copie chiffrée de l'état du client (D19 / D20), envoyée au serveur qui ne peut pas la lire.
+
+Le navigateur d'un membre la déchiffre avec sa clé X25519 pour afficher la page Réglages (et le
+reste de l'état) même quand le client est hors ligne. Contenu : config, dossiers présents dans
+PLEX, animes suivis.
+"""
+from __future__ import annotations
+
+import json
+import time
+from pathlib import Path
+
+from apps.client.core import members as members_mod
+from apps.client.core.db import load_config
+from apps.shared import crypto
+from apps.shared.db import Database
+
+MAX_FOLDERS = 200
+
+
+def plex_folders(plex_dir: Path | None) -> list[str]:
+    """Sous-dossiers de PLEX (les bibliothèques possibles), triés."""
+    if plex_dir is None:
+        return []
+    try:
+        names = sorted(p.name for p in plex_dir.iterdir() if p.is_dir() and not p.name.startswith("."))
+    except OSError:
+        return []
+    return names[:MAX_FOLDERS]
+
+
+def state(db: Database, plex_dir: Path | None) -> tuple[int, dict]:
+    version, config = load_config(db)
+    watchlist = [dict(r) for r in db.all(
+        "SELECT id, series_id, season_id, lang, library_folder, mode, title_cache AS title, added_at "
+        "FROM watchlist ORDER BY added_at DESC")]
+    # Téléchargé : [épisode, langue] ; séries qui ont au moins un épisode sur ce client.
+    downloads = [[r["episode_id"], r["lang"]] for r in db.all(
+        "SELECT DISTINCT episode_id, lang FROM downloads ORDER BY episode_id")]
+    series = sorted({r["series_id"] for r in db.all(
+        "SELECT DISTINCT j.series_id FROM downloads d JOIN jobs j ON j.episode_id = d.episode_id "
+        "AND j.library_folder = d.library_folder")})
+    # Jobs pas finis (dernier état par épisode).
+    active = [[r["episode_id"], r["status"]] for r in db.all(
+        "SELECT episode_id, status FROM jobs WHERE status IN ('queued', 'running', 'waiting_links', 'failed') "
+        "AND id IN (SELECT MAX(id) FROM jobs GROUP BY episode_id, library_folder) ORDER BY episode_id")]
+    return version, {"config_version": version, "config": config, "folders": plex_folders(plex_dir),
+                     "watchlist": watchlist, "downloads": downloads, "series": series, "active": active,
+                     **members_mod.state(db),
+                     "ts": int(time.time())}
+
+
+def sealed(db: Database, plex_dir: Path | None) -> tuple[int, dict] | None:
+    """(version, paquet chiffré pour chaque membre), ou None si le client n'a encore aucun membre."""
+    recipients = {r["user_id"]: bytes(r["box_pk"]) for r in db.all("SELECT user_id, box_pk FROM members")}
+    if not recipients:
+        return None
+    version, data = state(db, plex_dir)
+    return version, crypto.seal_for_recipients(json.dumps(data, ensure_ascii=False).encode("utf-8"), recipients)

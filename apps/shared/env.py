@@ -35,7 +35,7 @@ def _int(name: str, value: str | None, default: int, lo: int, hi: int) -> int:
 class Env:
     mode: str
     data_dir: Path
-    downloads_dir: Path
+    plex_dir: Path               # dossier qui contient toutes les bibliothèques (un sous-dossier chacune)
     port: int
     public_url: str | None
     link: str | None
@@ -59,6 +59,11 @@ class Env:
     @property
     def client_db_path(self) -> Path:
         return self.data_dir / "client.db"
+
+    @property
+    def temp_dir(self) -> Path:
+        """Téléchargements en cours : dans DATA, jamais dans la bibliothèque Plex."""
+        return self.data_dir / "tmp"
 
     @property
     def logs_dir(self) -> Path:
@@ -96,8 +101,10 @@ def load_env(environ: dict[str, str] | None = None) -> Env:
 
     return Env(
         mode=mode,
-        data_dir=Path(e.get("DATA_DIR") or "/data"),
-        downloads_dir=Path(e.get("DOWNLOADS_DIR") or "/downloads"),
+        data_dir=Path(e.get("DATA") or e.get("DATA_DIR") or "/data"),
+        # Deux chemins seulement, comme la v1 : DATA (tout ce qui est à l'app) et PLEX (les bibliothèques).
+        # Les anciens noms restent acceptés.
+        plex_dir=Path(e.get("PLEX") or e.get("PLEX_DIR") or e.get("DOWNLOADS_DIR") or "/plex"),
         port=_int("PORT", e.get("PORT"), 8080, 1, 65535),
         public_url=public_url,
         link=(e.get("LINK") or "").strip() or None,

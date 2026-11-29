@@ -26,7 +26,9 @@ h2 { font-size: 1.2rem; margin: 1.5rem 0 .5rem; }
   background: var(--surface);
   border-bottom: 1px solid var(--border);
 }
-.brand { font-weight: 700; text-decoration: none; margin-right: auto; }
+.brand { font-weight: 700; text-decoration: none; }
+.client-picker { margin-right: auto; }
+.client-picker select { font-size: .9rem; padding: .25rem .5rem; font-weight: 600; max-width: 14rem; }
 .nav-toggle { display: none; padding: .2rem .6rem; font-size: 1.2rem; }
 .nav { order: 3; width: 100%; display: flex; flex-direction: column; gap: .25rem; padding: .5rem 0; }
 /* Avec JS sur petit écran : menu replié derrière le bouton ☰. Sans JS : toujours visible. */
@@ -139,7 +141,7 @@ code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; word-bre
 }
 
 /* --- Catalogue et fiche --------------------------------------------------- */
-.poster { display: flex; flex-direction: column; gap: .35rem; text-decoration: none; }
+.poster { position: relative; display: flex; flex-direction: column; gap: .35rem; text-decoration: none; }
 .poster img, .poster-empty {
   width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 10px;
   background: var(--surface-2); border: 1px solid var(--border);
@@ -296,3 +298,60 @@ a.stat { text-decoration: none; } a.stat:hover { border-color: var(--accent); }
 .code-block { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: .8rem 1rem;
   font: .85rem/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; overflow-x: auto; }
 .actions-left { display: flex; gap: 1rem; align-items: center; margin: 1rem 0; }
+
+.add-card { margin-top: 2rem; }
+.add-form-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); align-items: end; }
+.add-form-grid [data-status] { grid-column: 1 / -1; }
+
+/* Réglages d'un client (phase 8) */
+.cs-form .card { display: flex; flex-direction: column; gap: .8rem; }
+.cs-row { display: flex; flex-wrap: wrap; gap: 1rem; }
+.cs-row > label { flex: 1 1 14rem; }
+.cs-lib { border: 1px solid var(--border); border-radius: .6rem; padding: .8rem; margin: 0 0 .8rem; display: flex; flex-direction: column; gap: .6rem; }
+.cs-langs { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1rem; }
+.cs-lib details label, .cs-form details label { margin-top: .5rem; }
+
+/* --- Client choisi : ce qu'il a déjà (copie chiffrée ouverte dans le navigateur) ------------------ */
+.episode-state { position: absolute; top: .4rem; right: .4rem; min-width: 1.5rem; height: 1.5rem; padding: 0 .35rem;
+  border-radius: 999px; display: grid; place-items: center; font-size: .8rem; font-weight: 700; color: #fff;
+  background: rgb(0 0 0 / .65); }
+.episode-state.done { background: var(--ok); }
+.episode-state.failed { background: var(--danger); }
+.episode-card.is-done .episode-thumb { outline: 2px solid var(--ok); outline-offset: -2px; }
+.poster-badge { position: absolute; top: .4rem; right: .4rem; z-index: 1; font-size: .7rem; font-weight: 700;
+  padding: .1rem .45rem; border-radius: 999px; background: var(--ok); color: #fff; }
+.poster-badge.followed { background: var(--accent); color: var(--accent-text); }
+.plan-cover .poster-badge { top: .1rem; right: .1rem; font-size: .55rem; padding: 0 .25rem; }
+.cstate-lock { position: fixed; bottom: 1rem; left: 50%; transform: translateX(-50%); z-index: 20;
+  display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .6rem .9rem; max-width: calc(100% - 2rem);
+  background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 6px 24px rgb(0 0 0 / .35);
+  font-size: .85rem; }
+.cstate-lock input { width: 12rem; padding: .25rem .5rem; }
+
+/* --- Popup « Ajouter à un client » ---------------------------------------------------------- */
+.add-dialog { width: min(34rem, calc(100% - 2rem)); max-height: calc(100vh - 2rem); padding: 0; color: inherit;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 14px; }
+.add-dialog::backdrop { background: rgb(0 0 0 / .6); }
+.add-form { display: flex; flex-direction: column; gap: .8rem; padding: 1.1rem 1.2rem; }
+.add-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.add-head h2 { margin: 0; font-size: 1.15rem; }
+.add-form > p.muted { margin: -.5rem 0 0; }
+.add-seasons { display: flex; flex-wrap: wrap; gap: .4rem; border: 1px solid var(--border); border-radius: 10px; padding: .6rem; margin: 0; }
+.add-seasons legend { padding: 0 .3rem; }
+.chip { display: inline-flex; align-items: center; gap: .35rem; padding: .25rem .6rem; border: 1px solid var(--border);
+  border-radius: 999px; cursor: pointer; font-size: .85rem; }
+.chip:has(input:checked) { border-color: var(--accent); }
+.add-season { border: 1px solid var(--border); border-radius: 10px; padding: .6rem .8rem; display: flex; flex-direction: column; gap: .4rem; }
+.add-season h3 { margin: 0; font-size: 1rem; }
+.add-langs { display: flex; flex-wrap: wrap; gap: .4rem 1rem; }
+.add-existing { margin: 0; color: var(--ok); }
+.add-actions { display: flex; justify-content: flex-end; gap: .5rem; }
+
+/* --- Membres, demandes (phase 10) ------------------------------------------------------------ */
+.client-tabs { margin-top: .5rem; }
+.count-badge { display: inline-block; min-width: 1.3rem; padding: 0 .35rem; border-radius: 999px; font-size: .75rem;
+  font-weight: 700; text-align: center; background: var(--accent); color: var(--accent-text); }
+.perm-boxes { display: flex; flex-wrap: wrap; gap: .3rem 1rem; border: 0; padding: 0; margin: 0; }
+fieldset.perm-boxes { flex-direction: column; }
+.row-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+code.break { word-break: break-all; }

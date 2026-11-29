@@ -1,0 +1,35 @@
+{# Fragment HTMX : liste des proxys HTTP (rafraîchie toutes les 15 s). #}
+<div id="proxy-list" hx-get="{{ url_for('admin.proxies_list') }}" hx-trigger="every 15s" hx-swap="outerHTML"{% if oob %} hx-swap-oob="true"{% endif %}>
+  {% if proxies %}
+  <div class="table">
+    {% for p in proxies %}
+    <article class="row">
+      <div class="row-main">
+        <strong>{{ p.name }}</strong>
+        <span class="badge status-{{ p.status }}">{{ t("egress.status." ~ p.status) }}</span>
+        <code class="small">{{ p.url }}</code>
+      </div>
+      <div class="row-meta small muted">
+        <span>{{ t("egress.ip") }} : {{ p.last_ip or "—" }}</span>
+        <span>{{ t("egress.crawlers", n=p.crawler_count) }}</span>
+        {% if p.status == "paused" and p.paused_until %}<span>{{ t("egress.paused_until") }} {{ p.paused_until|datetime }}</span>{% endif %}
+        {% if p.last_check %}<span>{{ t("egress.last_check") }} {{ p.last_check|datetime }}</span>{% endif %}
+      </div>
+      {% if tested_id == p.id and test_result %}
+      <p class="small {% if test_result.ok %}ok-text{% else %}error-text{% endif %}" role="status">
+        {{ t("egress.test_ok", ip=test_result.ip or "?") if test_result.ok else t("proxy.test_fail") }}
+      </p>
+      {% endif %}
+      <div class="row-actions">
+        <button class="small-button" hx-post="{{ url_for('admin.proxies_test', proxy_id=p.id) }}"
+                hx-target="#proxy-list" hx-swap="outerHTML" hx-disabled-elt="this">{{ t("egress.test") }}</button>
+        <button class="small-button danger" hx-post="{{ url_for('admin.proxies_delete', proxy_id=p.id) }}"
+                hx-target="#proxy-list" hx-swap="outerHTML" hx-confirm="{{ t('proxy.confirm_delete', name=p.name) }}">{{ t("egress.delete") }}</button>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="muted">{{ t("proxy.none") }}</p>
+  {% endif %}
+</div>

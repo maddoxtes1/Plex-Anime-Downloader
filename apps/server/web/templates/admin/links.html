@@ -16,8 +16,8 @@
       MODE: client
       LINK: {{ base }}/link/{{ new_code }}
     volumes:
-      - ./data:/data
-      - /chemin/vers/plex/anime:/downloads
+      - /chemin/vers/donnees:/data
+      - /chemin/vers/plex:/plex
     restart: unless-stopped</pre>
 </section>
 {% endif %}

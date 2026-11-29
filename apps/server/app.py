@@ -84,6 +84,11 @@ def create_app(env: Env | None = None, start_local_client: bool = True,
         return Markup('<time datetime="{}" data-local-time>{} UTC</time>'.format(
             _time.strftime("%Y-%m-%dT%H:%M:%SZ", utc), _time.strftime("%H:%M", utc)))
 
+    @app.template_filter("b64")
+    def _b64(data):
+        import base64
+        return base64.b64encode(bytes(data)).decode("ascii") if data else ""
+
     @app.template_filter("datetime")
     def _datetime(ts):
         return _time.strftime("%Y-%m-%d %H:%M", _time.localtime(int(ts))) if ts else ""
@@ -101,6 +106,10 @@ def create_app(env: Env | None = None, start_local_client: bool = True,
         matcher = AniListMatcher(app.config["DB"])
         matcher.start()
         app.config["ANILIST_MATCHER"] = matcher
+        from apps.server.core.jobs import JobDispatcher
+        dispatcher = JobDispatcher(app.config["DB"], app.config["HUB"])
+        dispatcher.start()
+        app.config["JOB_DISPATCHER"] = dispatcher
     else:
         from apps.server.scheduler.catalog_crawler import CatalogCrawlerManager
         CatalogCrawlerManager(app.config["DB"]).ensure_rows()
@@ -109,7 +118,11 @@ def create_app(env: Env | None = None, start_local_client: bool = True,
     def _template_globals():
         from flask import request
         theme = request.cookies.get("theme", "auto")
+        from apps.server.web.routes.pages import selected_client
+        nav_clients, current_client = selected_client()
         return {
+            "nav_clients": nav_clients,
+            "current_client": current_client,
             "t": i18n.t,
             "client_messages": i18n.client_messages,
             "theme": theme if theme in THEMES else "auto",

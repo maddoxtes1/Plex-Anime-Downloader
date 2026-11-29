@@ -110,6 +110,29 @@
     }));
   }
 
+  /* Les clés de l'onglet correspondent-elles au compte connecté ? (clés publiques posées sur <body>) */
+  function matchesAccount(keys) {
+    const ds = document.body.dataset;
+    if (!ds.signPk || !ds.boxPk) return true;
+    return b64e(keys.sign.publicKey) === ds.signPk && b64e(keys.box.publicKey) === ds.boxPk;
+  }
+
+  /* Clés gardées dans l'onglet, ou null si absentes / d'un autre compte (alors oubliées). */
+  function stored() {
+    const raw = sessionStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    try {
+      const p = JSON.parse(raw);
+      const keys = {
+        sign: window.nacl.sign.keyPair.fromSecretKey(b64d(p.sign_sk)),
+        box: window.nacl.box.keyPair.fromSecretKey(b64d(p.box_sk)),
+      };
+      if (matchesAccount(keys)) return keys;
+    } catch (e) { /* abîmées */ }
+    forget();
+    return null;
+  }
+
   function forget() {
     sessionStorage.removeItem(STORAGE_KEY);
   }
@@ -127,6 +150,6 @@
 
   window.PadKeys = {
     b64e, b64d, canonical, canonicalBytes, deriveKeys, newRecoveryCode, recoveryKeyPair,
-    newSalt, sign, remember, forget, strength,
+    newSalt, sign, remember, forget, strength, matchesAccount, stored,
   };
 })();

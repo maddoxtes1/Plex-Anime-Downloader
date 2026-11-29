@@ -1,8 +1,8 @@
 """Crawler de liens (étage 2, D13 / D39) : un thread par ligne `crawlers` de type `links`.
 
-Chaque crawler a sa sortie : il passe par le proxy HTTP du Gluetun de la sortie (même IP VPN
-que son Flaresolverr) ou en direct (IP du serveur) s'il n'a pas de sortie / pas de proxy.
-Plusieurs crawlers de liens = plusieurs IP qui se partagent la même file.
+lien.php d'Anime-Sama refuse Flaresolverr (erreur « origine ») : les crawlers de liens font des
+requêtes HTTP normales, en direct (IP du serveur) ou à travers un proxy HTTP Gluetun
+(HTTPPROXY=on), choisi par crawler parmi les proxys de l'admin (séparés des sorties) — D45 / D46.
 """
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from typing import Callable
 
 from apps.server.core import egress as eg
 from apps.server.core import links
+from apps.server.core import proxies
 from apps.shared.db import Database
 from apps.shared.log import get_logger
 
@@ -21,7 +22,8 @@ log = get_logger("crawler.links")
 IDLE_WAIT = 30
 RATE_LIMIT_WAIT = 30            # si le site ne donne pas de Retry-After
 MAX_SLOWDOWN = 8                # délai normal x8 au plus après des limites
-BANNED_AFTER = 3                # 403 ou limites d'affilée avant de mettre la sortie en pause
+BANNED_AFTER = 3                # 403 ou limites d'affilée avant une longue pause
+BANNED_PAUSE = 30 * 60
 
 
 class LinkCrawler:
@@ -38,8 +40,8 @@ class LinkCrawler:
     def _row(self):
         return self.db.one(
             "SELECT c.*, s.name AS source_name, s.base_url, s.enabled AS source_enabled, "
-            "e.proxy_url, e.name AS egress_name FROM crawlers c JOIN sources s ON s.id = c.source_id "
-            "LEFT JOIN egresses e ON e.id = c.egress_id WHERE c.id = ?", (self.crawler_id,))
+            "p.url AS proxy_url, p.name AS proxy_name FROM crawlers c JOIN sources s ON s.id = c.source_id "
+            "LEFT JOIN proxies p ON p.id = c.proxy_id WHERE c.id = ?", (self.crawler_id,))
 
     @staticmethod
     def _default_resolver(row):
@@ -51,6 +53,14 @@ class LinkCrawler:
         delay = (row["delay_ms"] if row else 1500) / 1000 * self.slowdown
         self._sleep(delay * random.uniform(0.8, 1.3))
 
+    def _banned(self, row) -> None:
+        """IP bannie : le proxy passe en pause, ou longue pause en direct."""
+        self.strikes = 0
+        if row["proxy_id"] is not None:
+            proxies.record_failure(self.db, row["proxy_id"], banned=True)
+        else:
+            self._sleep(BANNED_PAUSE)
+
     def step(self) -> str:
         row = self._row()
         if row is None:
@@ -59,8 +69,8 @@ class LinkCrawler:
             return "disabled"
         if not eg.usable_egresses(self.db):
             return "no_egress"                       # D11 : sans sortie OK, les scrapers sont en pause
-        if row["egress_id"] is not None and row["egress_id"] not in {e["id"] for e in eg.usable_egresses(self.db)}:
-            return "egress_unavailable"              # sa sortie est en pause / hors ligne
+        if row["proxy_id"] is not None and not proxies.is_usable(self.db, row["proxy_id"]):
+            return "proxy_unavailable"               # son proxy est en pause / hors ligne
         resolver = self.resolver_factory(row)
         if resolver is None:
             return "unsupported"
@@ -76,23 +86,21 @@ class LinkCrawler:
             self.strikes += 1
             log.warning("[%s] limité par le site, pause %s s (ralenti x%g)", row["source_name"],
                         exc.retry_after or RATE_LIMIT_WAIT, self.slowdown)
-            if self.strikes >= BANNED_AFTER and row["egress_id"] is not None:
-                eg.record_failure(self.db, row["egress_id"], banned=True)
-                self.strikes = 0
+            if self.strikes >= BANNED_AFTER:
+                self._banned(row)
             self._sleep(min(exc.retry_after or RATE_LIMIT_WAIT, 300))
             return "rate_limited"
         except links.Blocked as exc:
             links.release(self.db, link["id"])
             self.strikes += 1
             log.warning("[%s] bloqué (%s)", row["source_name"], exc)
-            if row["egress_id"] is not None and self.strikes >= BANNED_AFTER:
-                eg.record_failure(self.db, row["egress_id"], banned=True)
-                self.strikes = 0
+            if self.strikes >= BANNED_AFTER:
+                self._banned(row)
             self._sleep(RATE_LIMIT_WAIT)
             return "blocked"
         except links.NetworkError as exc:
             links.release(self.db, link["id"], delay=60)
-            log.warning("[%s] réseau / proxy : %s", row["source_name"], exc)
+            log.warning("[%s] réseau : %s", row["source_name"], exc)
             self._sleep(RATE_LIMIT_WAIT)
             return "network"
         except links.LinkError as exc:
@@ -116,5 +124,5 @@ class LinkCrawler:
                 self._sleep(IDLE_WAIT)
             if result == "deleted":
                 return
-            if result in ("disabled", "no_egress", "egress_unavailable", "unsupported", "idle"):
+            if result in ("disabled", "no_egress", "proxy_unavailable", "unsupported", "idle"):
                 self._sleep(IDLE_WAIT)

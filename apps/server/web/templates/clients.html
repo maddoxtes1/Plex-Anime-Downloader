@@ -7,7 +7,7 @@
   {% for c in clients %}
   <div class="row">
     <div class="row-main">
-      <strong>{{ c.name }}</strong>
+      <a href="{{ url_for('pages.client_page', client_id=c.id) }}"><strong>{{ c.name }}</strong></a>
       {% if c.id in online %}<span class="badge status-ok">{{ t("clients.online") }}</span>{% else %}<span class="badge status-offline">{{ t("clients.offline") }}</span>{% endif %}
       <span class="muted small">#{{ c.id }} · {{ c.platform or "?" }} · v{{ c.client_version or "?" }}</span>
     </div>

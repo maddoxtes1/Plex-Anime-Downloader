@@ -26,3 +26,13 @@ def load_config(db: Database) -> tuple[int, dict]:
     # Revalidée à chaque lecture : une base modifiée à la main ne peut pas injecter de format dangereux.
     config, _ = validate_config(json.loads(row["value_json"]))
     return row["version"], config
+
+
+def save_config(db: Database, config: dict, user_id: int | None = None) -> int:
+    """Valide puis enregistre la config ; retourne la nouvelle version."""
+    config, _ = validate_config(config)
+    with db.transaction():
+        version = db.one("SELECT version FROM config WHERE id = 1")["version"] + 1
+        db.execute("UPDATE config SET version = ?, value_json = ?, updated_by = ?, updated_at = ? WHERE id = 1",
+                   (version, json.dumps(config), user_id, int(time.time())))
+    return version

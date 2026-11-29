@@ -2,6 +2,8 @@
 
 Boucle :
 - toutes les heures, le planning passe en premier (animes du jour et sans jour) ;
+- un anime du jour est revérifié peu après son heure de sortie, puis toutes les 15 min pendant
+  3 h (D49) : le nouvel épisode est vu vite, ses liens passent en tête, le client le reçoit ;
 - sinon, le catalogue complet, page par page, anime par anime, puis on recommence.
 La position (page, index) est sauvée en base après chaque anime : un redémarrage reprend
 là où on s'était arrêté.
@@ -29,6 +31,29 @@ PLANNING_INTERVAL = 3600
 IDLE_WAIT = 30
 ERROR_WAIT = 60
 DIRECT_BLOCK_WAIT = 30 * 60
+RELEASE_DELAY = 5 * 60          # première vérification 5 min après l'heure annoncée
+RELEASE_WINDOW = 3 * 3600       # puis pendant 3 h
+RELEASE_EVERY = 15 * 60
+
+
+def release_today(release_ts: int, now: float) -> int:
+    """Heure de sortie d'aujourd'hui : même heure que `release_ts` (le planning garde la date de la
+    semaine où il a été lu)."""
+    release, today = time.localtime(release_ts), time.localtime(now)
+    return int(time.mktime((today.tm_year, today.tm_mon, today.tm_mday, release.tm_hour, release.tm_min, 0, 0, 0, -1)))
+
+
+def due_rechecks(db: Database, source_id: int, now: float, last: dict) -> list:
+    """Animes du jour dont l'heure de sortie vient de passer et pas revérifiés depuis 15 min."""
+    weekday = time.localtime(now).tm_wday
+    due = []
+    for row in db.all("SELECT DISTINCT source_key, release_ts FROM planning WHERE source_id = ? AND weekday = ? "
+                      "AND release_ts IS NOT NULL", (source_id, weekday)):
+        start = release_today(row["release_ts"], now) + RELEASE_DELAY
+        if start <= now <= start + RELEASE_WINDOW and now - last.get(row["source_key"], 0) >= RELEASE_EVERY \
+                and row["source_key"] not in due:
+            due.append(row["source_key"])
+    return due
 
 
 class CatalogCrawler:
@@ -43,6 +68,7 @@ class CatalogCrawler:
         self.fetcher_factory = fetcher_factory or self._default_fetcher
         self.now = now
         self._queue: list[str] = []        # clés prioritaires (planning)
+        self._rechecked: dict[str, float] = {}   # clé -> dernière vérification après sa sortie
 
     # --- état en base ------------------------------------------------------
     def _row(self):
@@ -89,6 +115,12 @@ class CatalogCrawler:
 
         cursor = catalog.crawler_cursor(row)
         try:
+            for key in due_rechecks(self.db, row["source_id"], self.now(), self._rechecked):
+                self._rechecked[key] = self.now()
+                if key in self._queue:
+                    self._queue.remove(key)
+                self._queue.insert(0, key)           # sortie du jour : avant tout le reste
+                log.info("[%s] %s : heure de sortie passée, revérification", row["source_name"], key)
             if self._queue:
                 key = self._queue.pop(0)
                 # Nom provisoire tiré du slug, remplacé par AniList (D32).

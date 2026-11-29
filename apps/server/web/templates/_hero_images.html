@@ -1,0 +1,18 @@
+{# Images du haut de la fiche : celles de la saison choisie (AniList), sinon celles de la série.
+   `oob` : renvoyées avec le fragment des épisodes pour remplacer celles de la page (HTMX). #}
+{% macro _cover(series, current) %}{{ current.media.cover_url if current and current.media and current.media.cover_url else series.cover_url }}{% endmacro %}
+
+{% macro hero_bg(series, main_media, current, oob=False) %}
+{% set media = current.media if current and current.media else None %}
+{% set backdrop = (media.banner_url if media and media.banner_url
+                   else (main_media.banner_url if main_media and main_media.banner_url else _cover(series, current))) %}
+{% if backdrop %}<img id="hero-bg" class="hero-bg" src="{{ backdrop }}" alt="" referrerpolicy="no-referrer"{% if oob %} hx-swap-oob="true"{% endif %}>
+{% else %}<span id="hero-bg" hidden{% if oob %} hx-swap-oob="true"{% endif %}></span>{% endif %}
+{% endmacro %}
+
+{% macro hero_cover(series, current, oob=False) %}
+{% set cover = _cover(series, current) %}
+<div id="hero-cover" class="hero-cover"{% if oob %} hx-swap-oob="true"{% endif %}>
+  {% if cover %}<img src="{{ cover }}" alt="" referrerpolicy="no-referrer">{% else %}<span class="poster-empty"></span>{% endif %}
+</div>
+{% endmacro %}

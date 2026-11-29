@@ -12,15 +12,33 @@
   <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
   {% block head %}{% endblock %}
 </head>
-<body>
+<body{% if g.user %} data-user-id="{{ g.user.id }}" data-username="{{ g.user.username }}" data-sign-pk="{{ g.user.sign_pk|b64 }}" data-box-pk="{{ g.user.box_pk|b64 }}" data-recovery-pk="{{ g.user.recovery_pk|b64 }}"{% if current_client %} data-client-id="{{ current_client.id }}" data-client-name="{{ current_client.name }}"{% endif %}{% endif %}>
   <header class="topbar">
     <a class="brand" href="{{ url_for('pages.home') }}">{{ server_name }}</a>
     {% if g.user %}
+    <form method="post" action="{{ url_for('pages.set_client') }}" class="client-picker">
+      <input type="hidden" name="next" value="{{ request.full_path if request.query_string else request.path }}">
+      <label class="sr-only" for="client-select">{{ t("nav.client") }}</label>
+      <select id="client-select" name="client" data-autosubmit>
+        {% for c in nav_clients %}
+        <option value="{{ c.id }}" {% if current_client and c.id == current_client.id %}selected{% endif %}>{{ c.name }}</option>
+        {% else %}
+        <option value="" selected>{{ t("nav.no_client") }}</option>
+        {% endfor %}
+        <option value="manage">{{ t("nav.manage_clients") }}</option>
+      </select>
+      <noscript><button type="submit">OK</button></noscript>
+    </form>
     <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="main-nav" aria-label="{{ t('nav.menu') }}">☰</button>
       <nav class="nav" id="main-nav">
         <a href="{{ url_for('pages.catalogue') }}" {% if request.endpoint == 'pages.catalogue' %}aria-current="page"{% endif %}>{{ t("nav.catalogue") }}</a>
         <a href="{{ url_for('pages.planning') }}" {% if request.endpoint == 'pages.planning' %}aria-current="page"{% endif %}>{{ t("nav.planning") }}</a>
+        {% if current_client %}
+        <a href="{{ url_for('pages.client_page', client_id=current_client.id) }}" {% if request.endpoint == 'pages.client_page' %}aria-current="page"{% endif %}>{{ t("nav.downloads") }}</a>
+        <a href="{{ url_for('pages.client_settings', client_id=current_client.id) }}" {% if request.endpoint == 'pages.client_settings' %}aria-current="page"{% endif %}>{{ t("nav.settings") }}</a>
+        {% else %}
         <a href="{{ url_for('pages.my_clients') }}" {% if request.endpoint == 'pages.my_clients' %}aria-current="page"{% endif %}>{{ t("nav.clients") }}</a>
+        {% endif %}
         {% if g.user.is_server_admin %}
         <a href="{{ url_for('admin.index') }}" {% if request.endpoint and request.endpoint.startswith('admin.') %}aria-current="page"{% endif %}>{{ t("nav.admin") }}</a>
         {% endif %}
@@ -46,8 +64,21 @@
     {% block content %}{% endblock %}
   </main>
 
-  {% if js_messages %}
-  <script type="application/json" id="i18n">{{ client_messages(js_messages) | tojson }}</script>
+  {% if js_messages or g.user %}
+  <script type="application/json" id="i18n">{{ client_messages((js_messages or ())|list + ["cstate.", "action.", "error.", "add."]) | tojson }}</script>
+  {% endif %}
+  {% if g.user and current_client and request.endpoint not in ('pages.claim', 'pages.invite') %}
+  <div id="cstate-lock" class="cstate-lock" hidden>
+    <span>{{ t("cstate.locked", name=current_client.name) }}</span>
+    <span data-password class="cstate-password" hidden><input type="password" autocomplete="current-password" aria-label="{{ t('login.password') }}"></span>
+    <button type="button" class="small-button" data-cstate-unlock>{{ t("cstate.unlock") }}</button>
+    <span data-cstate-error class="error-text small" hidden></span>
+  </div>
+  <script src="{{ url_for('static', filename='vendor/tweetnacl-1.0.3.min.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='vendor/hash-wasm-argon2-4.12.0.min.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/keys.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/client-actions.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/client-state.js') }}" defer></script>
   {% endif %}
   {% block scripts %}{% endblock %}
 </body>

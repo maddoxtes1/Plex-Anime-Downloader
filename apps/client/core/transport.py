@@ -14,7 +14,11 @@ from typing import Callable
 
 import requests
 
+from apps.client.core import actions as actions_mod
 from apps.client.core import claim as claim_mod
+from apps.client.core import members as members_mod
+from apps.client.core import snapshot as snapshot_mod
+from apps.client.core.db import load_config
 from apps.client.core.connection import websocket_url
 from apps.shared import protocol
 from apps.shared.db import Database
@@ -42,21 +46,67 @@ def _check_token(server_url: str, token: str) -> None:
 
 class ClientLink:
     def __init__(self, db: Database, connection: dict, stop: threading.Event, local_trusted: bool = False,
-                 ws_factory: Callable | None = None):
+                 ws_factory: Callable | None = None, plex_dir=None):
         self.db = db
+        self.plex_dir = plex_dir
         self.connection = connection
         self.stop = stop
         self.local_trusted = local_trusted
         self.ws_factory = ws_factory or self._default_ws
         self.secret: claim_mod.ClaimSecret | None = None
         self.connected = threading.Event()
+        self.jobs = None                    # JobQueue, branchée par apps.client.app
+        self._ws = None
+        self._send_lock = threading.Lock()
+
+    def emit(self, kind: str, **fields) -> bool:
+        """Envoi depuis n'importe quel thread (téléchargements). Ignoré si hors ligne."""
+        ws = self._ws
+        if ws is None or not self.connected.is_set():
+            return False
+        try:
+            self.send(ws, kind, **fields)
+            if kind == "job_status" and fields.get("status") in ("done", "failed"):
+                self.send_snapshot(ws)          # la page du site voit tout de suite l'épisode téléchargé
+            return True
+        except Exception:
+            return False
 
     def _default_ws(self, url: str, token: str):
         import simple_websocket
         return simple_websocket.Client.connect(url, headers={"Authorization": f"Bearer {token}"})
 
     def send(self, ws, kind: str, **fields) -> None:
-        ws.send(protocol.encode(kind, "to_server", **fields))
+        raw = protocol.encode(kind, "to_server", **fields)
+        with self._send_lock:              # la connexion ne supporte pas deux écritures en même temps
+            ws.send(raw)
+
+    def send_snapshot(self, ws) -> None:
+        """Copie chiffrée pour les membres (le serveur la garde sans pouvoir la lire)."""
+        packed = snapshot_mod.sealed(self.db, self.plex_dir)
+        if packed is not None:
+            self.send(ws, "snapshot", version=packed[0], sealed=packed[1])
+
+    def send_members(self, ws) -> None:
+        """Copie de la liste des membres pour le serveur (qui voit le client dans « Mes clients »)."""
+        listing = members_mod.public_list(self.db)
+        self.send(ws, "member_list", version=int(time.time()), list={"members": listing}, sig="")
+
+    def after_change(self, ws) -> None:
+        self.send(ws, "subscriptions", items=actions_mod.subscriptions(self.db))
+        self.send_members(ws)
+        self.send_snapshot(ws)
+
+    def ensure_library_folders(self) -> None:
+        """Crée dans PLEX le dossier de chaque bibliothèque de la config (pour que Plex le voie)."""
+        if self.plex_dir is None:
+            return
+        _, config = load_config(self.db)
+        for library in config["libraries"]:
+            try:
+                (self.plex_dir / library["folder"]).mkdir(parents=True, exist_ok=True)
+            except OSError as exc:
+                log.warning("Impossible de créer la bibliothèque %s : %s", library["folder"], exc)
 
     def run(self) -> None:
         backoff = 1
@@ -75,12 +125,14 @@ class ClientLink:
                 backoff = min(backoff * 2, MAX_BACKOFF)
                 continue
             backoff = 1
+            self._ws = ws
             try:
                 self._session(ws)
             except Exception as exc:
                 log.warning("Connexion perdue (%s), reconnexion…", type(exc).__name__)
             finally:
                 self.connected.clear()
+                self._ws = None
                 try:
                     ws.close()
                 except Exception:
@@ -128,15 +180,41 @@ class ClientLink:
                 print(f"  {self.secret.url(base, message['client_id'])}", flush=True)
                 log.info("=" * 60)
             self.connected.set()
+            # Séries suivies -> le serveur envoie les épisodes prêts.
+            self.ensure_library_folders()
+            self.after_change(ws)
+        elif kind == "action":
+            _, config = load_config(self.db)
+            try:
+                info = actions_mod.handle(self.db, message["envelope"], self.connection["client_id"], config)
+            except actions_mod.ActionError as exc:
+                self.send(ws, "action_result", request_id=message["request_id"], ok=False, error=exc.key)
+            else:
+                self.ensure_library_folders()        # avant la réponse : le dossier existe quand on dit « OK »
+                self.send(ws, "action_result", request_id=message["request_id"], ok=True, error="", info=info)
+                self.after_change(ws)
+        elif kind == "invite_accept":
+            error = members_mod.accept_invite(self.db, self.connection["client_id"], message["member"],
+                                              message["invite_pk"], message["sig"])
+            self.send(ws, "invite_result", request_id=message["request_id"], ok=not error, error=error)
+            if not error:
+                self.after_change(ws)
+        elif kind == "job":
+            if self.jobs is not None:
+                self.jobs.offer(message["episode"], message["links"])
         elif kind == "claim_offer":
             error = claim_mod.handle_offer(self.db, self.secret, self.connection["client_id"], message["owner"],
                                            message["proof"])
             if not error:
                 self.secret = None
             self.send(ws, "claim_result", request_id=message["request_id"], ok=not error, error=error)
+            if not error:
+                self.after_change(ws)
         elif kind == "local_claim":
             error = claim_mod.handle_local(self.db, message["owner"], self.local_trusted)
             self.send(ws, "claim_result", request_id=message["request_id"], ok=not error, error=error)
+            if not error:
+                self.after_change(ws)
         elif kind == "ping":
             self.send(ws, "pong")
         elif kind == "revoked":

@@ -4,8 +4,8 @@ FROM python:3.12-slim AS base
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
-    DATA_DIR=/data \
-    DOWNLOADS_DIR=/downloads \
+    DATA=/data \
+    PLEX=/plex \
     MODE=client
 
 RUN apt-get update \
@@ -17,7 +17,7 @@ COPY requirements.txt .
 RUN pip install -r requirements.txt
 
 RUN useradd --create-home --uid 1000 app \
- && mkdir -p /data /downloads && chown app:app /data /downloads
+ && mkdir -p /data /plex && chown app:app /data /plex
 
 COPY main.py .
 COPY apps/ apps/
@@ -31,6 +31,6 @@ CMD ["python", "-m", "unittest", "discover", "-s", "tests", "-t", ".", "-v"]
 # --- Image finale
 FROM base AS runtime
 USER app
-VOLUME ["/data", "/downloads"]
+VOLUME ["/data", "/plex"]
 EXPOSE 8080
 CMD ["python", "main.py"]

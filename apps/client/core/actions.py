@@ -1,0 +1,226 @@
+"""Actions signées reçues par le client (D19 / D20).
+
+Le client ne fait confiance qu'aux signatures : une action est appliquée seulement si elle est
+signée par un membre qu'il a lui-même enregistré, qu'elle le vise, qu'elle est récente, qu'elle n'a
+jamais été vue (anti-rejeu, même après redémarrage) et que ce membre a la permission.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import time
+
+from apps.client.core import members as members_mod
+from apps.shared import crypto
+from apps.shared.config_schema import LANGS, ConfigError
+from apps.shared.db import Database
+from apps.shared.log import get_logger
+
+log = get_logger("client.actions")
+
+# Permissions qui autorisent chaque action (une suffit). Le propriétaire a tout (D8 / D50).
+# watchlist.add avec seulement « request » : devient une demande à approuver.
+PERMISSIONS = {
+    "watchlist.add": ("auto_approve", "manage_queue", "request"),
+    "watchlist.remove": ("manage_queue",),
+    "job.retry": ("manage_queue",),
+    "request.approve": ("manage_queue",),
+    "request.refuse": ("manage_queue",),
+    "config.set": ("manage_client",),
+    "invite.create": ("manage_client",),
+    "invite.revoke": ("manage_client",),
+    "member.set": ("manage_client",),
+    "member.remove": ("manage_client",),     # ou soi-même (quitter le client)
+}
+
+
+class ActionError(Exception):
+    def __init__(self, key: str):
+        super().__init__(key)
+        self.key = key
+
+
+def _member(db: Database, user_id) -> dict | None:
+    row = db.one("SELECT * FROM members WHERE user_id = ?", (user_id,)) if isinstance(user_id, int) else None
+    return dict(row) if row else None
+
+
+def _allowed(member: dict, action: str, data=None) -> bool:
+    if member["role"] == "owner":
+        return True
+    if action == "member.remove" and isinstance(data, dict) and data.get("user_id") == member["user_id"]:
+        return True                                       # quitter le client
+    permissions = members_mod.permissions_of(member)
+    return any(permissions.get(p) for p in PERMISSIONS.get(action, ()))
+
+
+def _seen(db: Database, nonce: str) -> bool:
+    now = int(time.time())
+    db.execute("DELETE FROM seen_nonces WHERE ts < ?", (now - crypto.NONCE_TTL,))
+    try:
+        db.execute("INSERT INTO seen_nonces (nonce, ts) VALUES (?, ?)", (nonce, now))
+    except Exception:
+        return True
+    return False
+
+
+def _log(db: Database, envelope: dict, result: str) -> None:
+    body = envelope.get("body") if isinstance(envelope, dict) else {}
+    body = body if isinstance(body, dict) else {}
+    try:
+        payload_hash = hashlib.sha256(crypto.canonical_json(body)).digest()
+    except crypto.CryptoError:
+        payload_hash = b""
+    db.execute("INSERT INTO action_log (user_id, action, payload_hash, signature, ts, result) VALUES (?, ?, ?, ?, ?, ?)",
+               (body.get("user_id") if isinstance(body.get("user_id"), int) else None, str(body.get("action"))[:40],
+                payload_hash, str(envelope.get("sig", ""))[:120] if isinstance(envelope, dict) else "",
+                int(time.time()), result[:60]))
+
+
+def verify(db: Database, envelope: dict, client_id: int) -> tuple[dict, dict]:
+    """Retourne (body, membre) si l'action est valable, sinon lève ActionError."""
+    body = envelope.get("body") if isinstance(envelope, dict) else None
+    member = _member(db, body.get("user_id")) if isinstance(body, dict) else None
+    if member is None:
+        raise ActionError("action.unknown_member")
+    try:
+        body = crypto.verify_envelope(envelope, member["sign_pk"], client_id)
+    except crypto.CryptoError as exc:
+        raise ActionError(exc.key) from exc
+    if _seen(db, body["nonce"]):
+        raise ActionError("action.replayed")
+    if body["action"] not in PERMISSIONS:
+        raise ActionError("action.unknown")
+    if not _allowed(member, body["action"], body.get("data")):
+        raise ActionError("action.forbidden")
+    return body, member
+
+
+def handle(db: Database, envelope: dict, client_id: int, config: dict) -> str:
+    """Vérifie puis applique. Lève ActionError (trace gardée dans action_log dans les deux cas).
+    Retourne une info pour le navigateur ('' ou ex. « request.pending »)."""
+    try:
+        body, member = verify(db, envelope, client_id)
+        try:
+            info = APPLY[body["action"]](db, body["data"], member, config) or ""
+        except members_mod.MemberError as exc:
+            raise ActionError(exc.key) from exc
+    except ActionError as exc:
+        _log(db, envelope, f"refused:{exc.key}")
+        log.warning("Action refusée : %s", exc.key)
+        raise
+    _log(db, envelope, "ok")
+    log.info("Action « %s » de %s appliquée.", body["action"], member["username"])
+    return info
+
+
+# --- Actions ------------------------------------------------------------------------------------
+
+def default_library(lang: str) -> str:
+    return f"anime_{lang}"
+
+
+def library_for(config: dict, lang: str, wanted: str | None) -> str:
+    """Bibliothèque de destination : celle demandée si elle existe dans la config, sinon la première
+    bibliothèque qui accepte la langue, sinon `anime_<langue>` (avant la phase 8)."""
+    libraries = config.get("libraries") or []
+    folders = {lib["folder"] for lib in libraries}
+    if wanted and wanted in folders:
+        return wanted
+    for lib in libraries:
+        if lang in lib["langs"]:
+            return lib["folder"]
+    return default_library(lang)
+
+
+def _watchlist_item(data: dict, config: dict) -> dict:
+    series_id, season_id, lang = data.get("series_id"), data.get("season_id"), data.get("lang")
+    mode, title = data.get("mode", "auto"), str(data.get("title") or "")[:200]
+    if not isinstance(series_id, int) or not (season_id is None or isinstance(season_id, int)):
+        raise ActionError("action.bad_data")
+    if lang not in LANGS or mode not in ("auto", "once"):
+        raise ActionError("action.bad_data")
+    return {"series_id": series_id, "season_id": season_id, "lang": lang, "mode": mode, "title": title,
+            "library_folder": library_for(config, lang, data.get("library_folder"))}
+
+
+def _watchlist_add(db: Database, data: dict, member: dict, config: dict) -> str:
+    item = _watchlist_item(data, config)
+    permissions = members_mod.permissions_of(member)
+    if not (permissions["auto_approve"] or permissions["manage_queue"]):
+        members_mod.add_request(db, member, item)          # seulement « demander » : à approuver
+        log.info("Demande de %s : %s (en attente)", member["username"], item["title"])
+        return "request.pending"
+    _watchlist_put(db, item, member["user_id"])
+    return ""
+
+
+def _watchlist_put(db: Database, item: dict, added_by: int) -> None:
+    series_id, season_id, lang, mode, title = (item["series_id"], item["season_id"], item["lang"], item["mode"],
+                                               item["title"])
+    library = item["library_folder"]
+    member = {"user_id": added_by}
+    db.execute(
+        "INSERT INTO watchlist (series_id, season_id, lang, library_folder, mode, title_cache, added_by, added_at) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(series_id, IFNULL(season_id, 0), library_folder) "
+        "DO UPDATE SET lang = excluded.lang, mode = excluded.mode, "
+        "title_cache = excluded.title_cache",
+        (series_id, season_id, lang, library, mode, title, member["user_id"], int(time.time())))
+
+
+def _watchlist_remove(db: Database, data: dict, member: dict, config: dict) -> None:
+    if not isinstance(data.get("id"), int):
+        raise ActionError("action.bad_data")
+    db.execute("DELETE FROM watchlist WHERE id = ?", (data["id"],))
+
+
+def _job_retry(db: Database, data: dict, member: dict, config: dict) -> None:
+    if not isinstance(data.get("job_id"), int):
+        raise ActionError("action.bad_data")
+    db.execute("UPDATE jobs SET status = 'queued', error = NULL, step = '', updated_at = ? WHERE id = ? "
+               "AND status IN ('failed', 'waiting_links', 'cancelled')", (int(time.time()), data["job_id"]))
+
+
+def _config_set(db: Database, data: dict, member: dict, config: dict) -> None:
+    """Remplace la config. `base_version` = version que le navigateur a modifiée : si quelqu'un l'a
+    changée entre-temps, refus (pas d'écrasement silencieux)."""
+    from apps.client.core.db import save_config
+    new, base = data.get("config"), data.get("base_version")
+    if not isinstance(new, dict) or not isinstance(base, int):
+        raise ActionError("action.bad_data")
+    current = db.one("SELECT version FROM config WHERE id = 1")["version"]
+    if base != current:
+        raise ActionError("config.conflict")
+    try:
+        save_config(db, new, member["user_id"])
+    except ConfigError as exc:
+        raise ActionError(exc.key) from exc
+
+
+def _request_approve(db: Database, data: dict, member: dict, config: dict) -> None:
+    row = members_mod.decide_request(db, member, data.get("id"), approve=True)
+    _watchlist_put(db, {"series_id": row["series_id"], "season_id": row["season_id"], "lang": row["lang"],
+                        "mode": row["mode"], "title": row["title_cache"], "library_folder": row["library_folder"]},
+                   row["user_id"])
+
+
+def _request_refuse(db: Database, data: dict, member: dict, config: dict) -> None:
+    members_mod.decide_request(db, member, data.get("id"), approve=False)
+
+
+def _invite_create(db: Database, data: dict, member: dict, config: dict) -> None:
+    members_mod.create_invite(db, member, data)
+
+
+APPLY = {"watchlist.add": _watchlist_add, "watchlist.remove": _watchlist_remove, "job.retry": _job_retry,
+         "config.set": _config_set,
+         "request.approve": _request_approve, "request.refuse": _request_refuse,
+         "invite.create": _invite_create,
+         "invite.revoke": lambda db, d, m, c: members_mod.revoke_invite(db, d.get("id")),
+         "member.set": lambda db, d, m, c: members_mod.set_permissions(db, m, d.get("user_id"), d.get("permissions")),
+         "member.remove": lambda db, d, m, c: members_mod.remove(db, m, d.get("user_id"))}
+
+
+def subscriptions(db: Database) -> list[dict]:
+    return [{"series_id": r["series_id"], "season_id": r["season_id"], "lang": r["lang"], "mode": r["mode"]}
+            for r in db.all("SELECT series_id, season_id, lang, mode FROM watchlist")]

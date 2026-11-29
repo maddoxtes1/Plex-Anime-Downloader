@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}{{ t("members.title") }} · {{ client.name }}{% endblock %}
+{% block content %}
+<h1>{{ client.name }}</h1>
+{% set tab = "members" %}{% include "_client_tabs.html" %}
+<p class="muted small">{{ t("members.intro") }}</p>
+
+<div id="members" data-client-page="members" data-client-id="{{ client.id }}">
+  <p class="alert" data-status role="status">{{ t("cs.loading") }}</p>
+  <label hidden data-password>{{ t("login.password") }}
+    <input type="password" autocomplete="current-password">
+    <span class="muted small">{{ t("add.password_why") }}</span>
+  </label>
+
+  <section class="card" data-members hidden>
+    <h2>{{ t("members.list") }}</h2>
+    <div class="table" data-member-rows></div>
+  </section>
+
+  <section class="card" data-invite hidden>
+    <h2>{{ t("members.invite") }}</h2>
+    <form class="form" data-invite-form novalidate>
+      <label>{{ t("members.invite_label") }} <input name="label" maxlength="60" placeholder="{{ t('members.invite_label_ph') }}"></label>
+      <fieldset class="perm-boxes">
+        <legend class="small">{{ t("members.permissions") }}</legend>
+        {% for p in permissions %}
+        <label class="checkbox small" {% if p == 'manage_client' %}data-owner-only{% endif %}>
+          <input type="checkbox" name="perm" value="{{ p }}" {% if p == 'request' %}checked{% endif %}>
+          <span><strong>{{ t("perm." ~ p) }}</strong> · <span class="muted">{{ t("perm." ~ p ~ ".help") }}</span></span>
+        </label>
+        {% endfor %}
+      </fieldset>
+      <label>{{ t("members.expires") }}
+        <select name="expires_in">
+          <option value="3600">{{ t("members.expires_1h") }}</option>
+          <option value="86400" selected>{{ t("members.expires_1d") }}</option>
+          <option value="604800">{{ t("members.expires_7d") }}</option>
+        </select>
+      </label>
+      <button type="submit" class="primary">{{ t("members.create_invite") }}</button>
+    </form>
+    <div class="alert ok" data-invite-link hidden>
+      <p>{{ t("members.invite_ready") }}</p>
+      <p><code class="break" data-link></code></p>
+      <button type="button" data-copy>{{ t("members.copy") }}</button>
+      <p class="muted small">{{ t("members.invite_once") }}</p>
+    </div>
+    <h3>{{ t("members.pending_invites") }}</h3>
+    <div class="table" data-invite-rows></div>
+  </section>
+
+  <p class="alert" data-action-status role="status" hidden></p>
+</div>
+
+<template id="member-row">
+  <div class="row">
+    <div class="row-main"><strong data-name></strong> <span class="badge" data-role></span></div>
+    <div class="perm-boxes small" data-perms></div>
+    <div class="row-actions">
+      <button type="button" class="small-button" data-save hidden>{{ t("members.save") }}</button>
+      <button type="button" class="small-button danger" data-remove hidden></button>
+    </div>
+  </div>
+</template>
+{% endblock %}
+{% block scripts %}
+<script type="application/json" id="perm-list">{{ permissions | tojson }}</script>
+<script src="{{ url_for('static', filename='js/client-members.js') }}" defer></script>
+{% endblock %}

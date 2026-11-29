@@ -35,6 +35,12 @@ class EnvTest(unittest.TestCase):
         self.assertTrue(load_env({"PUBLIC_URL": "http://anime.example.com"}).public_url_is_insecure())
         self.assertFalse(load_env({"PUBLIC_URL": "http://192.168.1.5:8080"}).public_url_is_insecure())
 
+    def test_two_paths_like_v1(self):
+        env = load_env({"DATA": "/srv/pad", "PLEX": "/srv/plex"})
+        self.assertEqual((str(env.data_dir), str(env.plex_dir), str(env.temp_dir)), ("/srv/pad", "/srv/plex", "/srv/pad/tmp"))
+        self.assertEqual(str(load_env({}).plex_dir), "/plex")
+        self.assertEqual(str(load_env({"DATA_DIR": "/a", "DOWNLOADS_DIR": "/b"}).plex_dir), "/b")   # anciens noms
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -32,7 +32,9 @@ SERVER_TO_CLIENT = {
     "local_claim": {"request_id": _STR, "owner": _DICT},   # mode both : premier admin, même conteneur
     "config": {"version": _INT, "config": _DICT},
     "job": {"episode": _DICT, "links": _LIST},      # D5 : liste de liens triés par note
-    "action": {"envelope": _DICT},                  # action signée par un utilisateur (D19/D20)
+    "action": {"request_id": _STR, "envelope": _DICT},   # action signée par un utilisateur (D19/D20)
+    # Invitation acceptée (D50) : le CLIENT vérifie la signature faite avec la clé de l'invitation.
+    "invite_accept": {"request_id": _STR, "member": _DICT, "invite_pk": _STR, "sig": _STR},
     "cancel": {"job_id": _INT},
     "revoked": {},
     "ping": {},
@@ -43,8 +45,9 @@ CLIENT_TO_SERVER = {
     "claim_result": {"request_id": _STR, "ok": _BOOL, "error": _STR},
     "config_applied": {"version": _INT},
     "config_error": {"version": _INT, "error": _STR},
-    "action_result": {"nonce": _STR, "ok": _BOOL, "error": _STR},
-    "job_status": {"job_id": _INT, "status": _STR, "step": _STR},
+    "action_result": {"request_id": _STR, "ok": _BOOL, "error": _STR},   # + "info" facultatif
+    "invite_result": {"request_id": _STR, "ok": _BOOL, "error": _STR},
+    "job_status": {"job_id": _INT, "episode_id": _INT, "status": _STR, "step": _STR, "title": _STR},
     "link_result": {"link_id": _INT, "ok": _BOOL},  # D29 : vote sur la note d'un lien
     "subscriptions": {"items": _LIST},              # D20 : séries suivies
     "member_list": {"version": _INT, "list": _DICT, "sig": _STR},

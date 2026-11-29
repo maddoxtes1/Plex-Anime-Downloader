@@ -104,6 +104,22 @@ def set_owner(db: Database, client_id: int, user_id: int) -> None:
         db.execute("INSERT OR IGNORE INTO client_members_public (client_id, user_id) VALUES (?, ?)", (client_id, user_id))
 
 
+def set_members(db: Database, client_id: int, members) -> None:
+    """Copie de la liste des membres envoyée par le client (D50) : sert à « Mes clients » et à savoir
+    à qui montrer le client. Jamais d'autorité : les permissions restent sur le client."""
+    if not isinstance(members, list):
+        return
+    ids = {m["user_id"] for m in members[:500] if isinstance(m, dict) and isinstance(m.get("user_id"), int)}
+    if not ids:
+        return                     # client pas encore réclamé : on ne vide pas la liste
+    with db.transaction():
+        db.execute("DELETE FROM client_members_public WHERE client_id = ?", (client_id,))
+        for user_id in ids:
+            if db.one("SELECT 1 FROM users WHERE id = ?", (user_id,)):
+                db.execute("INSERT OR IGNORE INTO client_members_public (client_id, user_id) VALUES (?, ?)",
+                           (client_id, user_id))
+
+
 def revoke(db: Database, client_id: int) -> None:
     db.execute("UPDATE clients SET revoked = 1 WHERE id = ?", (client_id,))
 

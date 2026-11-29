@@ -1,0 +1,321 @@
+"""Phase 7 : action signée -> liste suivie -> job -> téléchargement -> note des liens."""
+import hashlib
+import hmac
+import os
+import tempfile
+import threading
+import time
+import unittest
+from pathlib import Path
+
+from apps.shared import crypto
+
+try:
+    import nacl.public
+    import requests
+
+    from apps.client.core import actions as actions_mod
+    from apps.client.core import connection as conn_mod
+    from apps.client.core.db import open_client_db
+    from apps.client.core.transport import ClientLink
+    from apps.client.jobs.worker import JobQueue, in_schedule
+    from apps.server.core import clients, jobs
+    from tests.unit.test_client_link import ClientServerTest, identity, wait_for
+    READY = True
+except ImportError:
+    READY = False
+    ClientServerTest = unittest.TestCase
+
+
+class FakeDownloader:
+    """Remplace mp4mdl : échoue pour les URL qui contiennent « bad », écrit un fichier sinon."""
+    def __init__(self):
+        self.calls = []
+
+    def __call__(self, download_path, final_path, url, logger):
+        self.calls.append(url)
+        if "bad" in url:
+            return False
+        Path(final_path).write_bytes(b"video")
+        return True
+
+
+@unittest.skipUnless(READY, "dépendances absentes (lancer dans Docker)")
+class JobsEndToEndTest(ClientServerTest):
+    mode = "server"
+
+    def setUp(self):
+        super().setUp()
+        db = self.db
+        # Catalogue : une série indexée, saison 1, 2 épisodes avec liens prêts (un mauvais, un bon).
+        db.execute("INSERT INTO anilist_media (id, title_romaji, updated_at, details_version) VALUES (1, 'Fool Night', 0, 99)")
+        self.series = db.execute("INSERT INTO series (title, title_norm, updated_at, anilist_id) VALUES ('Fool Night', 'fool night', 0, 1)").lastrowid
+        entry = db.execute("INSERT INTO source_entries (source_id, series_id, source_key, title, path) VALUES (1, ?, 'fool-night', 'Fool Night', '/catalogue/fool-night/')", (self.series,)).lastrowid
+        self.season = db.execute("INSERT INTO seasons (series_id, number, label, anilist_id, anilist_status) VALUES (?, 1, 'Saison 1', 1, 'matched')", (self.series,)).lastrowid
+        ss = db.execute("INSERT INTO source_seasons (source_entry_id, season_id, lang, path) VALUES (?, ?, 'vostfr', '/catalogue/fool-night/saison1/vostfr')", (entry, self.season)).lastrowid
+        self.links = {}
+        for n in (1, 2):
+            ep = db.execute("INSERT INTO episodes (season_id, number) VALUES (?, ?)", (self.season, n)).lastrowid
+            for kind, score in (("bad", 7), ("good", 5)):
+                self.links[(n, kind)] = db.execute(
+                    "INSERT INTO episode_links (episode_id, source_season_id, lang, host, link_key, url, status, score, resolved_at) "
+                    "VALUES (?, ?, 'vostfr', 'video.sibnet.ru', ?, ?, 'ok', ?, ?)",
+                    (ep, ss, f"{kind}{n}", f"https://video.sibnet.ru/shell.php?videoid={kind}{n}", score, int(time.time()))).lastrowid
+
+        # Un compte (clé connue) qui réclame un client jumelé.
+        self.seed = os.urandom(32)
+        self.box = box = nacl.public.PrivateKey.generate()
+        body = identity(self.host, "maddox")
+        body["sign_pk"] = crypto.b64e(crypto.public_key_from_seed(self.seed))
+        body["box_pk"] = crypto.b64e(bytes(box.public_key))
+        body["proof_key"] = crypto.b64e(crypto.sign(self.seed, crypto.register_message(
+            self.host, "maddox", body["salt"], body["sign_pk"], body["box_pk"], body["recovery_pk"])))
+        code = clients.create_link(db, None)
+        self.connection = conn_mod.pair(self.base, code, name="Salon")
+        self.plex = Path(self.tmp.name) / "downloads"
+        self.downloader = FakeDownloader()
+        self.link, self.client_db = self.start_client(self.connection)
+        self.link.plex_dir = Path(self.tmp.name) / "downloads"
+        self.queue = JobQueue(self.client_db, self.plex, Path(self.tmp.name) / "tmp", emit=self.link.emit,
+                              downloader=self.downloader)
+        self.queue.stop = self.stop
+        self.link.jobs = self.queue
+        self.queue.start(workers=2)
+        message = clients.claim_message(self.connection["client_id"], "maddox", body["sign_pk"], body["box_pk"])
+        body["mode"] = "register"
+        body["proof"] = hmac.new(self.link.secret.value.encode(), message, hashlib.sha512).hexdigest()
+        self.session = requests.Session()
+        self.session.headers["Origin"] = self.base
+        response = self.session.post(f"{self.base}/api/v1/clients/{self.connection['client_id']}/claim", json=body)
+        self.assertEqual(response.status_code, 200, response.text)
+        self.user_id = response.json()["client_id"] and db.one("SELECT id FROM users WHERE username = 'maddox'")["id"]
+
+    def action(self, data, seed=None, action="watchlist.add"):
+        envelope = crypto.make_envelope(seed or self.seed, self.user_id, self.connection["client_id"], action, data)
+        return self.session.post(f"{self.base}/api/v1/clients/{self.connection['client_id']}/action",
+                                 json={"envelope": envelope})
+
+    def test_add_download_and_vote(self):
+        response = self.action({"series_id": self.series, "season_id": None, "lang": "vostfr", "mode": "auto",
+                                "title": "Fool Night", "library_folder": ""})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertTrue(wait_for(lambda: self.client_db.one("SELECT COUNT(*) AS n FROM downloads")["n"] == 2, 15),
+                        "les deux épisodes n'ont pas été téléchargés")
+        files = sorted(p.relative_to(self.plex).as_posix() for p in self.plex.rglob("*.mp4"))
+        self.assertEqual(files, ["anime_vostfr/Fool Night/Season 1/Fool Night_s1_01.mp4",
+                                 "anime_vostfr/Fool Night/Season 1/Fool Night_s1_02.mp4"])
+        self.assertFalse(list(self.plex.rglob("*.part.mp4")))          # pas de fichier temporaire oublié
+        # Le meilleur lien (note 7) a été essayé d'abord, a échoué (-1) ; le suivant a marché (+1).
+        self.assertTrue(wait_for(lambda: self.db.one("SELECT score FROM episode_links WHERE id = ?", (self.links[(1, "bad")],))["score"] == 6))
+        self.assertTrue(wait_for(lambda: self.db.one("SELECT score FROM episode_links WHERE id = ?", (self.links[(1, "good")],))["score"] == 6))
+        self.assertEqual(self.db.one("SELECT COUNT(*) AS n FROM client_subscriptions")["n"], 1)
+        # Le serveur renvoie les jobs (reconnexion, nouveau lien) : rien n'est re-téléchargé.
+        calls = len(self.downloader.calls)
+        jobs.send_jobs(self.db, self.hub, self.connection["client_id"])
+        time.sleep(1)
+        self.assertEqual(len(self.downloader.calls), calls)
+        # L'état est visible côté serveur (en direct).
+        self.assertTrue(any(j["status"] == "done" for j in self.hub.jobs(self.connection["client_id"])))
+        # La copie chiffrée dit ce que le client a (pour marquer les épisodes sur le site).
+        self.assertTrue(wait_for(lambda: len((self.snapshot() or {}).get("downloads", [])) == 2, 10))
+        state = self.snapshot()
+        self.assertEqual(state["series"], [self.series])
+        self.assertEqual({lang for _, lang in state["downloads"]}, {"vostfr"})
+        self.assertEqual(state["active"], [])
+
+    def test_header_client_and_add_popup(self):
+        cid = self.connection["client_id"]
+        self.db.execute("INSERT INTO planning (source_id, source_key, source_entry_id, weekday, lang, title, season_path, "
+                        "fetched_at) VALUES (1, 'fool-night', (SELECT id FROM source_entries), 0, 'vostfr', 'Fool Night', "
+                        "'/catalogue/fool-night/saison1/vostfr', 0)")
+        page = self.session.get(f"{self.base}/anime/{self.series}").text
+        self.assertIn('id="add-dialog"', page)
+        self.assertIn(f'data-client-id="{cid}"', page)                  # client choisi dans l'en-tête
+        self.assertIn("data-auto checked", page)                        # saison au planning : « suivre » proposé
+        self.assertIn(f'/clients/{cid}/settings', page)                 # Paramètres du client choisi
+        fragment = self.session.get(f"{self.base}/anime/{self.series}/episodes?season={self.season}").text
+        self.assertIn('id="hero-cover" class="hero-cover" hx-swap-oob="true"', fragment)   # images de la saison
+        self.db.execute("DELETE FROM planning")
+        page = self.session.get(f"{self.base}/anime/{self.series}").text
+        self.assertNotIn("data-auto checked", page)                     # hors planning : une fois seulement
+        # Choix du client (cookie) ; un client qui n'est pas à moi est ignoré.
+        response = self.session.post(f"{self.base}/web/client", data={"client": str(cid), "next": f"/clients/999/settings"},
+                                     allow_redirects=False)
+        self.assertEqual(response.headers["Location"], f"/clients/{cid}/settings")
+        self.assertEqual(self.session.cookies.get("client"), str(cid))
+        response = self.session.post(f"{self.base}/web/client", data={"client": "999", "next": "/catalogue"},
+                                     allow_redirects=False)
+        self.assertEqual(response.headers["Location"], "/catalogue")
+        self.assertEqual(self.session.cookies.get("client"), str(cid))
+
+    def snapshot(self):
+        import json
+        data = self.session.get(f"{self.base}/api/v1/clients/{self.connection['client_id']}/snapshot").json()
+        if not data.get("snapshot"):
+            return None
+        return json.loads(crypto.open_sealed(data["snapshot"], self.user_id, bytes(self.box)))
+
+    def test_settings_snapshot_and_config_set(self):
+        # Après la réclamation, le client envoie une copie chiffrée que seul le membre peut ouvrir.
+        self.assertTrue(wait_for(lambda: self.snapshot() is not None, 10), "pas de copie chiffrée")
+        state = self.snapshot()
+        self.assertEqual((state["config_version"], state["config"]["libraries"]), (0, []))
+        raw = self.db.one("SELECT blob FROM client_snapshots")["blob"]
+        self.assertNotIn("default_file_format", raw)                    # illisible pour le serveur
+        page = self.session.get(f"{self.base}/clients/{self.connection['client_id']}/settings")
+        self.assertEqual(page.status_code, 200)
+
+        config = dict(state["config"], max_parallel_downloads=3, libraries=[
+            {"name": "Animes VF", "folder": "Animes VF", "langs": ["vf", "vqc"], "folder_format": None,
+             "file_format": "{series} - S{season:02}E{episode:02}"}])
+        response = self.action({"config": config, "base_version": 0}, action="config.set")
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertTrue((self.plex / "Animes VF").is_dir())             # dossier créé pour Plex
+        self.assertTrue(wait_for(lambda: (self.snapshot() or {}).get("config_version") == 1, 10))
+        self.assertEqual(self.snapshot()["config"]["max_parallel_downloads"], 3)
+        self.assertIn("Animes VF", self.snapshot()["folders"])
+
+        stale = self.action({"config": config, "base_version": 0}, action="config.set")
+        self.assertEqual(stale.json()["error"], "config.conflict")      # pas d'écrasement silencieux
+        bad = self.action({"config": dict(config, default_file_format="{series}"), "base_version": 1},
+                          action="config.set")
+        self.assertEqual(bad.json()["error"], "config.default_file_format")
+        outsider = requests.Session()
+        self.assertIn(outsider.get(f"{self.base}/api/v1/clients/{self.connection['client_id']}/snapshot").status_code,
+                      (401, 403))
+
+    def friend(self, username="ami"):
+        """Un nouveau compte (clés connues du test) qui rejoint par une invitation."""
+        seed, box = os.urandom(32), nacl.public.PrivateKey.generate()
+        salt = crypto.b64e(os.urandom(16))
+        member = {"username": username, "sign_pk": crypto.b64e(crypto.public_key_from_seed(seed)),
+                  "box_pk": crypto.b64e(bytes(box.public_key)),
+                  "recovery_pk": crypto.b64e(crypto.public_key_from_seed(os.urandom(32)))}
+        body = {"mode": "register", "salt": salt, "kdf_params": dict(crypto.KDF_PARAMS), **member}
+        body["proof_key"] = crypto.b64e(crypto.sign(seed, crypto.register_message(
+            self.host, username, salt, member["sign_pk"], member["box_pk"], member["recovery_pk"])))
+        return seed, box, member, body
+
+    def invite(self, permissions, secret="secret-de-test"):
+        invite_seed = crypto.invite_seed(secret)
+        invite_pk = crypto.b64e(crypto.public_key_from_seed(invite_seed))
+        response = self.action({"invite_pk": invite_pk, "permissions": permissions, "label": "Ami",
+                                "expires_in": 3600}, action="invite.create")
+        self.assertEqual(response.status_code, 200, response.text)
+        return invite_seed, invite_pk
+
+    def test_invite_request_approve(self):
+        cid = self.connection["client_id"]
+        invite_seed, invite_pk = self.invite({"request": True})
+        seed, box, member, body = self.friend()
+        sig = crypto.b64e(crypto.sign(invite_seed, crypto.invite_message(cid, invite_pk, member)))
+        friend = requests.Session()
+        friend.headers["Origin"] = self.base
+        # Le serveur ne peut pas glisser d'autres clés : la signature de l'invitation ne colle plus.
+        _, _, _, other = self.friend("intrus")                 # un compte valide, mais d'autres clés
+        forged = friend.post(f"{self.base}/api/v1/clients/{cid}/invite", json=dict(other, invite_pk=invite_pk, sig=sig))
+        self.assertEqual(forged.json()["error"], "invite.bad_proof")
+        self.assertIsNone(self.db.one("SELECT id FROM users WHERE username = 'intrus'"))
+        response = friend.post(f"{self.base}/api/v1/clients/{cid}/invite", json=dict(body, invite_pk=invite_pk, sig=sig))
+        self.assertEqual(response.status_code, 200, response.text)
+        friend_id = response.json()["user_id"]
+        self.assertTrue(wait_for(lambda: self.db.one(
+            "SELECT 1 FROM client_members_public WHERE client_id = ? AND user_id = ?", (cid, friend_id)) is not None))
+        # Une invitation ne sert qu'une fois.
+        seed2, _, member2, body2 = self.friend("ami2")
+        sig2 = crypto.b64e(crypto.sign(invite_seed, crypto.invite_message(cid, invite_pk, member2)))
+        again = requests.Session()
+        again.headers["Origin"] = self.base
+        self.assertEqual(again.post(f"{self.base}/api/v1/clients/{cid}/invite",
+                                    json=dict(body2, invite_pk=invite_pk, sig=sig2)).json()["error"], "invite.used")
+        self.assertIsNone(self.db.one("SELECT id FROM users WHERE username = 'ami2'"))   # compte retiré
+
+        # L'ami (seulement « demander ») ajoute un anime : ça devient une demande.
+        envelope = crypto.make_envelope(seed, friend_id, cid, "watchlist.add",
+                                        {"series_id": self.series, "season_id": self.season, "lang": "vostfr",
+                                         "mode": "once", "title": "Fool Night", "library_folder": ""})
+        response = friend.post(f"{self.base}/api/v1/clients/{cid}/action", json={"envelope": envelope})
+        self.assertEqual(response.json(), {"ok": True, "info": "request.pending"})
+        self.assertIsNone(self.client_db.one("SELECT id FROM watchlist"))
+        request_id = self.client_db.one("SELECT id FROM requests WHERE status = 'pending'")["id"]
+        # Il ne peut pas approuver lui-même, ni changer la config.
+        for action, data in (("request.approve", {"id": request_id}), ("config.set", {"config": {}, "base_version": 0})):
+            envelope = crypto.make_envelope(seed, friend_id, cid, action, data)
+            denied = friend.post(f"{self.base}/api/v1/clients/{cid}/action", json={"envelope": envelope})
+            self.assertEqual(denied.json()["error"], "action.forbidden")
+        # La copie chiffrée est lisible par l'ami et montre la demande au propriétaire.
+        self.assertTrue(wait_for(lambda: len((self.snapshot() or {}).get("requests", [])) == 1, 10))
+        data = friend.get(f"{self.base}/api/v1/clients/{cid}/snapshot").json()
+        import json as _json
+        state = _json.loads(crypto.open_sealed(data["snapshot"], friend_id, bytes(box)))
+        self.assertEqual({m["username"] for m in state["members"]}, {"maddox", "ami"})
+        # Le propriétaire approuve : l'anime est ajouté (mode « une fois » gardé).
+        self.assertEqual(self.action({"id": request_id}, action="request.approve").status_code, 200)
+        row = self.client_db.one("SELECT mode, added_by FROM watchlist")
+        self.assertEqual((row["mode"], row["added_by"]), ("once", friend_id))
+        # Permissions : le propriétaire donne « sans approbation » ; l'ami ne peut pas se donner plus.
+        self.assertEqual(self.action({"user_id": friend_id, "permissions": {"request": True, "auto_approve": True}},
+                                     action="member.set").status_code, 200)
+        envelope = crypto.make_envelope(seed, friend_id, cid, "member.set",
+                                        {"user_id": friend_id, "permissions": {"manage_client": True}})
+        self.assertEqual(friend.post(f"{self.base}/api/v1/clients/{cid}/action",
+                                     json={"envelope": envelope}).json()["error"], "action.forbidden")
+        # L'ami quitte le client : il ne le voit plus.
+        envelope = crypto.make_envelope(seed, friend_id, cid, "member.remove", {"user_id": friend_id})
+        self.assertEqual(friend.post(f"{self.base}/api/v1/clients/{cid}/action", json={"envelope": envelope}).status_code, 200)
+        self.assertTrue(wait_for(lambda: self.db.one(
+            "SELECT 1 FROM client_members_public WHERE client_id = ? AND user_id = ?", (cid, friend_id)) is None))
+        # Pages du site.
+        for path in ("members", "requests"):
+            self.assertEqual(self.session.get(f"{self.base}/clients/{cid}/{path}").status_code, 200)
+        self.assertEqual(friend.get(f"{self.base}/clients/{cid}/members").status_code, 404)
+        self.assertEqual(requests.get(f"{self.base}/invite/{cid}").status_code, 200)
+
+    def test_forged_action_is_refused_by_client(self):
+        response = self.action({"series_id": self.series, "season_id": None, "lang": "vostfr", "mode": "auto",
+                                "title": "x", "library_folder": ""}, seed=os.urandom(32))
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.json()["error"], "envelope.bad_signature")
+        self.assertIsNone(self.client_db.one("SELECT id FROM watchlist"))
+        self.assertEqual(self.client_db.one("SELECT result FROM action_log")["result"], "refused:envelope.bad_signature")
+
+    def test_replay_is_refused(self):
+        envelope = crypto.make_envelope(self.seed, self.user_id, self.connection["client_id"], "watchlist.add",
+                                        {"series_id": self.series, "season_id": None, "lang": "vostfr", "mode": "auto",
+                                         "title": "x", "library_folder": ""})
+        url = f"{self.base}/api/v1/clients/{self.connection['client_id']}/action"
+        self.assertEqual(self.session.post(url, json={"envelope": envelope}).status_code, 200)
+        self.assertEqual(self.session.post(url, json={"envelope": envelope}).json()["error"], "action.replayed")
+
+    def test_offline_action_is_kept_then_delivered(self):
+        self.stop.set()                                  # le client s'arrête
+        self.assertTrue(wait_for(lambda: not self.hub.is_online(self.connection["client_id"])))
+        response = self.action({"series_id": self.series, "season_id": self.season, "lang": "vostfr", "mode": "once",
+                                "title": "Fool Night", "library_folder": ""})
+        self.assertEqual(response.status_code, 202)
+        self.assertTrue(response.json()["pending"])
+        self.stop = threading.Event()                    # il revient
+        link = ClientLink(self.client_db, self.connection, self.stop)
+        threading.Thread(target=link.run, daemon=True).start()
+        self.assertTrue(wait_for(lambda: self.client_db.one("SELECT id FROM watchlist") is not None, 15))
+        self.assertIsNone(self.db.one("SELECT id FROM pending_actions"))
+
+    def test_schedule_window(self):
+        from datetime import datetime
+        night = {"enabled": True, "start": "23:00", "end": "06:00"}
+        self.assertTrue(in_schedule(night, datetime(2026, 1, 1, 2, 0)))
+        self.assertFalse(in_schedule(night, datetime(2026, 1, 1, 12, 0)))
+        self.assertTrue(in_schedule({"enabled": False}, datetime(2026, 1, 1, 12, 0)))
+
+    def test_pair_claim_revoke(self):  # déjà couvert par test_client_link
+        pass
+
+    def test_bad_token_cannot_open_websocket(self):
+        pass
+
+    def test_connection_file_is_private(self):
+        pass
+
+
+if __name__ == "__main__":
+    unittest.main()

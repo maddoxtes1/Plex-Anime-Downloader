@@ -4,9 +4,11 @@ Vit en mémoire : un seul worker gunicorn (system_client_server.md §8.4).
 """
 from __future__ import annotations
 
+import collections
 import queue
 import secrets
 import threading
+import time
 
 from apps.shared import protocol
 from apps.shared.log import get_logger
@@ -36,6 +38,8 @@ class Hub:
         self._connections: dict[int, Connection] = {}
         self._waiting: dict[str, tuple[threading.Event, dict]] = {}
         self._lock = threading.Lock()
+        # Derniers états de téléchargement envoyés par chaque client (affichage en direct).
+        self._jobs: dict[int, dict[int, dict]] = collections.defaultdict(dict)
 
     def register(self, client_id: int) -> Connection:
         connection = Connection(client_id)
@@ -73,6 +77,19 @@ class Hub:
             connection = self._connections.pop(client_id, None)
         if connection is not None:
             connection.close()
+
+    # --- File de téléchargement des clients (affichage) ----------------------------
+    def job_status(self, client_id: int, message: dict) -> None:
+        with self._lock:
+            jobs = self._jobs[client_id]
+            jobs[message["job_id"]] = {**message, "at": int(time.time())}
+            if len(jobs) > 200:
+                for key in sorted(jobs, key=lambda k: jobs[k]["at"])[:len(jobs) - 200]:
+                    del jobs[key]
+
+    def jobs(self, client_id: int) -> list[dict]:
+        with self._lock:
+            return sorted(self._jobs.get(client_id, {}).values(), key=lambda j: j["at"], reverse=True)
 
     # --- Requête / réponse (ex. réclamation) ---------------------------------
     def request(self, client_id: int, kind: str, timeout: float = 15, **fields) -> dict | None:

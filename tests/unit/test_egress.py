@@ -81,7 +81,7 @@ class EgressUnitTest(unittest.TestCase):
         egress_id = eg.add_egress(self.db, "a", "http://a:8191")
         row = self.db.one("SELECT * FROM egresses WHERE id = ?", (egress_id,))
         result = eg.check_egress(self.db, row, client_factory=FakeClient)
-        self.assertEqual(result, {"ok": True, "status": "ok", "ip": "185.1.2.3", "proxy_ip": None})
+        self.assertEqual(result, {"ok": True, "status": "ok", "ip": "185.1.2.3"})
         FakeClient.healthy = False
         try:
             row = self.db.one("SELECT * FROM egresses WHERE id = ?", (egress_id,))
@@ -89,6 +89,26 @@ class EgressUnitTest(unittest.TestCase):
         finally:
             FakeClient.healthy = True
         self.assertEqual(self.db.one("SELECT last_ip FROM egresses")["last_ip"], "185.1.2.3")
+
+    def test_proxies(self):
+        from apps.server.core import proxies as px
+        for bad in ("", "192.168.3.4:8888", "http://gluetun", "socks5://g:1080", "http://g:8888/x"):
+            with self.subTest(bad=bad), self.assertRaises(eg.EgressError):
+                px.normalize_proxy(bad)
+        proxy_id = px.add_proxy(self.db, "g1", "http://192.168.3.4:8888/")
+        with self.assertRaises(eg.EgressError):
+            px.add_proxy(self.db, "g2", "http://192.168.3.4:8888")
+        row = self.db.one("SELECT * FROM proxies WHERE id = ?", (proxy_id,))
+        self.assertEqual(row["url"], "http://192.168.3.4:8888")
+        self.assertEqual(px.check_proxy(self.db, row, ip_lookup=lambda u, c: "5.1.2.3"),
+                         {"ok": True, "status": "ok", "ip": "5.1.2.3"})
+        self.assertTrue(px.is_usable(self.db, proxy_id))
+        row = self.db.one("SELECT * FROM proxies WHERE id = ?", (proxy_id,))
+        self.assertEqual(px.check_proxy(self.db, row, ip_lookup=lambda u, c: None)["status"], "offline")
+        self.assertFalse(px.is_usable(self.db, proxy_id))
+        self.db.execute("INSERT INTO crawlers (source_id, kind, proxy_id) VALUES (1, 'links', ?)", (proxy_id,))
+        px.delete_proxy(self.db, proxy_id)
+        self.assertIsNone(self.db.one("SELECT proxy_id FROM crawlers WHERE proxy_id IS NOT NULL"))
 
     def test_extract_ip(self):
         self.assertEqual(eg.extract_ip('<pre>{"ip":"9.9.9.9"}</pre>'), "9.9.9.9")
@@ -133,6 +153,23 @@ class AdminPagesTest(unittest.TestCase):
         self.assertNotIn("les scrapers sont en pause", self.http.get("/admin/").get_data(as_text=True))
         self.post(f"/admin/egresses/{egress_id}/delete", {})
         self.assertIsNone(self.app.config["DB"].one("SELECT id FROM egresses"))
+
+    def test_proxy_pages(self):
+        self.app.config["PROXY_IP_LOOKUP"] = lambda url, check: "5.181.233.70"
+        html = self.post("/admin/proxies", {"name": "gluetun-1", "url": "http://192.168.3.4:8888"}).get_data(as_text=True)
+        self.assertIn("gluetun-1", html)
+        self.assertIn("URL invalide", self.post("/admin/proxies", {"name": "x", "url": "8888"}).get_data(as_text=True))
+        db = self.app.config["DB"]
+        proxy_id = db.one("SELECT id FROM proxies")["id"]
+        self.assertIn("5.181.233.70", self.post(f"/admin/proxies/{proxy_id}/test", {}).get_data(as_text=True))
+        self.assertIn("Proxys HTTP", self.http.get("/admin/egresses").get_data(as_text=True))
+        links = db.one("SELECT id FROM crawlers WHERE kind = 'links'")
+        if links:
+            self.post(f"/admin/crawlers/{links['id']}", {"proxy_id": str(proxy_id), "delay_ms": "1500", "enabled": "1"})
+            self.assertEqual(db.one("SELECT proxy_id FROM crawlers WHERE id = ?", (links["id"],))["proxy_id"], proxy_id)
+            self.assertIn("proxy gluetun-1", self.http.get("/admin/crawlers").get_data(as_text=True))
+        self.post(f"/admin/proxies/{proxy_id}/delete", {})
+        self.assertIsNone(db.one("SELECT id FROM proxies"))
 
     def test_ram_warning(self):
         for i in range(4):

@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ client.name }}{% endblock %}
+{% block content %}
+<h1>{{ client.name }}</h1>
+{% set tab = "downloads" %}{% include "_client_tabs.html" %}
+<p class="muted small">#{{ client.id }} · {{ client.platform or "?" }} · v{{ client.client_version or "?" }}</p>
+<div hx-get="{{ url_for('pages.client_page', client_id=client.id) }}" hx-trigger="every 3s" hx-swap="innerHTML">
+  {% include "_client_jobs.html" %}
+</div>
+<p class="muted small">{{ t("client.downloads_help") }}</p>
+{% endblock %}

@@ -99,6 +99,20 @@ def register_message(host: str, username: str, salt: str, sign_pk: str, box_pk: 
     })
 
 
+def invite_seed(secret: str) -> bytes:
+    """Clé d'une invitation (D50) : dérivée du secret qui est après « # » dans le lien."""
+    return hashlib.sha512(("pad-invite:" + secret).encode("utf-8")).digest()[:32]
+
+
+def invite_message(client_id: int, invite_pk: str, member: dict) -> bytes:
+    """Signé avec la clé de l'invitation : le serveur, qui ne connaît pas le secret, ne peut pas
+    y glisser d'autres clés que celles du vrai invité."""
+    return canonical_json({"purpose": "pad.invite", "client_id": client_id, "invite_pk": invite_pk,
+                           "username": member["username"],
+                           "sign_pk": member["sign_pk"], "box_pk": member["box_pk"],
+                           "recovery_pk": member["recovery_pk"]})
+
+
 def login_message(host: str, username: str, challenge: str) -> bytes:
     # `host` empêche un serveur malveillant de relayer le défi d'un autre serveur.
     return canonical_json({"purpose": "pad.login", "host": host, "username": username, "challenge": challenge})

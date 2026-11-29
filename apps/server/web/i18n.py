@@ -30,4 +30,5 @@ def t(key: str, lang: str = DEFAULT_LANG, **values) -> str:
 
 def client_messages(prefixes: tuple[str, ...], lang: str = DEFAULT_LANG) -> dict[str, str]:
     """Sous-ensemble envoyé au JavaScript de la page (messages d'erreur, etc.)."""
+    prefixes = tuple(prefixes)
     return {k: v for k, v in messages(lang).items() if k.startswith(prefixes)}

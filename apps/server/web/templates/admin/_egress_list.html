@@ -16,9 +16,6 @@
       </div>
       <div class="row-meta small muted">
         <span>{{ t("egress.ip") }} : {{ e.last_ip or "—" }}</span>
-        {% if e.proxy_url %}<span>{{ t("egress.proxy_short") }} <code>{{ e.proxy_url }}</code> → {{ e.proxy_ip or "—" }}
-          {% if e.proxy_ip and e.last_ip and e.proxy_ip != e.last_ip %}<strong class="error-text">{{ t("egress.ip_mismatch") }}</strong>{% endif %}</span>
-        {% else %}<span class="muted">{{ t("egress.no_proxy") }}</span>{% endif %}
         <span>{{ t("egress.crawlers", n=e.crawler_count) }}</span>
         {% if e.status == "paused" and e.paused_until %}<span>{{ t("egress.paused_until") }} {{ e.paused_until|datetime }}</span>{% endif %}
         {% if e.last_check %}<span>{{ t("egress.last_check") }} {{ e.last_check|datetime }}</span>{% endif %}

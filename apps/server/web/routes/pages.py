@@ -117,7 +117,14 @@ def anime(series_id: int):
     if detail is None or detail["series"]["anilist_id"] is None or not detail["seasons"]:   # D38
         abort(404)
     context = _episode_context(detail, request.args.get("season", type=int), request.args.get("lang"))
-    return render_template("anime.html", **detail, **context)
+    from apps.server.core.catalog import airing_season_ids
+    from apps.shared.config_schema import LANGS
+    airing = airing_season_ids(current_app.config["DB"], series_id)
+    # Popup « Ajouter » : saisons, leurs langues, et « suivre » seulement pour une saison au planning.
+    add_seasons = [{"id": s["season"]["id"], "label": s["season"]["label"], "airing": s["season"]["id"] in airing,
+                    "langs": [l["lang"] for l in s["langs"] if l["lang"] in LANGS]} for s in detail["seasons"]]
+    return render_template("anime.html", **detail, **context, add_seasons=[s for s in add_seasons if s["langs"]],
+                           js_messages=("action.", "error."))
 
 
 @bp.get("/anime/<int:series_id>/episodes")
@@ -129,7 +136,8 @@ def anime_episodes(series_id: int):
     if detail is None or detail["series"]["anilist_id"] is None or not detail["seasons"]:   # D38
         abort(404)
     context = _episode_context(detail, request.args.get("season", type=int), request.args.get("lang"))
-    return render_template("_anime_episodes.html", **detail, **context)
+    # Changement de saison : les images du haut suivent (remplacées hors du fragment, HTMX « oob »).
+    return render_template("_anime_episodes.html", **detail, **context, oob_hero=True)
 
 
 @bp.get("/claim/<int:client_id>")
@@ -150,6 +158,119 @@ def my_clients():
     from apps.server.core.clients import for_user
     db, hub = current_app.config["DB"], current_app.config["HUB"]
     return render_template("clients.html", clients=for_user(db, g.user["id"]), online=hub.online_ids())
+
+
+@bp.get("/clients/<int:client_id>")
+@login_required
+def client_page(client_id: int):
+    from apps.server.core.jobs import is_member
+    db, hub = current_app.config["DB"], current_app.config["HUB"]
+    client = db.one("SELECT * FROM clients WHERE id = ? AND revoked = 0", (client_id,))
+    if client is None or not is_member(db, client_id, g.user["id"]):
+        abort(404)
+    selected_client()
+    g.current_client = client
+    context = {"client": client, "online": hub.is_online(client_id), "jobs": hub.jobs(client_id)}
+    if request.headers.get("HX-Request"):
+        return render_template("_client_jobs.html", **context)
+    return render_template("client.html", **context)
+
+
+def _member_client(client_id: int):
+    """Client visible par l'utilisateur (membre), devenu le client choisi dans l'en-tête ; sinon 404."""
+    from apps.server.core.jobs import is_member
+    db = current_app.config["DB"]
+    client = db.one("SELECT * FROM clients WHERE id = ? AND revoked = 0", (client_id,))
+    if client is None or not is_member(db, client_id, g.user["id"]):
+        abort(404)
+    selected_client()
+    g.current_client = client
+    return client
+
+
+@bp.get("/clients/<int:client_id>/members")
+@login_required
+def client_members(client_id: int):
+    """Membres : la page est une coquille, la liste vient de la copie chiffrée du client (D50)."""
+    from apps.client.core.members import PERMISSIONS
+    client = _member_client(client_id)
+    return render_template("client_members.html", client=client, permissions=list(PERMISSIONS),
+                           js_messages=("members.", "perm.", "cs.", "invite."))
+
+
+@bp.get("/clients/<int:client_id>/requests")
+@login_required
+def client_requests(client_id: int):
+    client = _member_client(client_id)
+    return render_template("client_requests.html", client=client, js_messages=("requests.", "cs.", "request."))
+
+
+@bp.get("/invite/<int:client_id>")
+def invite(client_id: int):
+    """Rejoindre un client par invitation : le secret est après « # » (jamais envoyé au serveur)."""
+    db = current_app.config["DB"]
+    client = db.one("SELECT id, name, revoked FROM clients WHERE id = ?", (client_id,))
+    if client is None or client["revoked"]:
+        abort(404)
+    return render_template("invite.html", client=client, online=current_app.config["HUB"].is_online(client_id),
+                           closed=get_setting(db, "registration_mode") == "closed",
+                           js_messages=JS_MESSAGE_PREFIXES + ("claim.", "invite.", "action."))
+
+
+@bp.get("/clients/<int:client_id>/settings")
+@login_required
+def client_settings(client_id: int):
+    """Réglages d'un client. La page est une coquille : le navigateur déchiffre la copie du client,
+    affiche le formulaire, puis signe la nouvelle config (le serveur ne lit ni n'écrit la config)."""
+    from apps.server.core.jobs import is_member
+    from apps.shared.config_schema import LANGS
+    from apps.shared.naming import PRESETS, VARIABLES
+    db, hub = current_app.config["DB"], current_app.config["HUB"]
+    client = db.one("SELECT * FROM clients WHERE id = ? AND revoked = 0", (client_id,))
+    if client is None or not is_member(db, client_id, g.user["id"]):
+        abort(404)
+    selected_client()
+    g.current_client = client
+    return render_template("client_settings.html", client=client, online=hub.is_online(client_id), langs=LANGS,
+                           presets=PRESETS, variables=VARIABLES,
+                           js_messages=("action.", "error.", "config.", "cs.", "naming.", "langs."))
+
+
+CLIENT_COOKIE = "client"
+
+
+def selected_client():
+    """(clients de l'utilisateur, client choisi dans l'en-tête). Le choix est gardé dans un cookie ;
+    par défaut le premier client. Mis en cache pour la requête."""
+    if g.get("user") is None:
+        return [], None
+    if "nav_clients" not in g:
+        from apps.server.core.clients import for_user
+        clients = for_user(current_app.config["DB"], g.user["id"])
+        wanted = request.cookies.get(CLIENT_COOKIE, type=int)
+        g.nav_clients = clients
+        g.current_client = next((c for c in clients if c["id"] == wanted), clients[0] if clients else None)
+    return g.nav_clients, g.current_client
+
+
+@bp.post("/web/client")
+@login_required
+def set_client():
+    """Choix du client dans l'en-tête (« manage » = page Mes clients)."""
+    value = request.form.get("client", "")
+    if value == "manage":
+        return redirect(url_for("pages.my_clients"))
+    target = _safe_next(request.form.get("next"))
+    # Sur la page d'un client (Téléchargements / Réglages), on suit le client choisi.
+    clients, _ = selected_client()
+    chosen = next((c for c in clients if str(c["id"]) == value), None)
+    if chosen is not None and target.startswith("/clients/"):
+        page = "pages.client_settings" if target.rstrip("/").endswith("/settings") else "pages.client_page"
+        target = url_for(page, client_id=chosen["id"])
+    response = redirect(target)
+    if chosen is not None:
+        response.set_cookie(CLIENT_COOKIE, str(chosen["id"]), max_age=365 * 24 * 3600, samesite="Strict", httponly=True)
+    return response
 
 
 @bp.post("/web/theme")

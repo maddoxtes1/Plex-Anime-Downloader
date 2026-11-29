@@ -138,32 +138,11 @@ def list_egresses(db: Database):
     )
 
 
-def normalize_proxy(url) -> str | None:
-    """Proxy HTTP du Gluetun (facultatif) : http://hôte:port. Vide = pas de proxy."""
-    if url is None or not str(url).strip():
-        return None
-    try:
-        return normalize_url(url)
-    except EgressError as exc:
-        raise EgressError("egress.bad_proxy") from exc
-
-
-def add_egress(db: Database, name, url, proxy_url=None) -> int:
-    name, url, proxy = validate_name(name), normalize_url(url), normalize_proxy(proxy_url)
+def add_egress(db: Database, name, url) -> int:
+    name, url = validate_name(name), normalize_url(url)
     if db.one("SELECT 1 FROM egresses WHERE name = ? OR flaresolverr_url = ?", (name, url)):
         raise EgressError("egress.duplicate")
-    return db.execute("INSERT INTO egresses (name, flaresolverr_url, proxy_url) VALUES (?, ?, ?)",
-                      (name, url, proxy)).lastrowid
-
-
-def proxy_ip(proxy_url: str, ip_check_url: str = DEFAULT_IP_CHECK_URL, session=None) -> str | None:
-    """IP publique vue À TRAVERS le proxy (doit être celle du VPN). None si le proxy ne répond pas."""
-    session = session or requests.Session()
-    try:
-        response = session.get(ip_check_url, proxies={"http": proxy_url, "https": proxy_url}, timeout=(5, 20))
-        return extract_ip(response.text)
-    except requests.RequestException:
-        return None
+    return db.execute("INSERT INTO egresses (name, flaresolverr_url) VALUES (?, ?)", (name, url)).lastrowid
 
 
 def delete_egress(db: Database, egress_id: int) -> None:
@@ -230,16 +209,8 @@ def check_egress(db: Database, egress, ip_check_url: str = DEFAULT_IP_CHECK_URL,
         ip = extract_ip(client.get(ip_check_url, timeout_ms=30_000).body)
     except EgressError as exc:
         log.info("Sortie %s : santé OK, IP inconnue (%s)", egress["name"], exc.key)
-    proxy = egress["proxy_url"] if "proxy_url" in egress.keys() else None
-    seen_by_proxy = None
-    if proxy:
-        seen_by_proxy = proxy_ip(proxy, ip_check_url)
-        if seen_by_proxy is None:
-            record_failure(db, egress["id"])        # le proxy fait partie de la sortie
-            return {"ok": False, "status": "offline", "ip": ip, "proxy_ip": None}
-        db.execute("UPDATE egresses SET proxy_ip = ? WHERE id = ?", (seen_by_proxy, egress["id"]))
     record_ok(db, egress["id"], ip)
-    return {"ok": True, "status": "ok", "ip": ip, "proxy_ip": seen_by_proxy}
+    return {"ok": True, "status": "ok", "ip": ip}
 
 
 class EgressMonitor:
@@ -274,6 +245,14 @@ class EgressMonitor:
                 check_egress(self.db, egress, self.ip_check_url)
             except Exception:  # une sortie cassée ne doit pas tuer la surveillance
                 log.exception("Erreur pendant le test de la sortie %s", egress["name"])
+        from apps.server.core import proxies
+        for proxy in proxies.list_proxies(self.db):
+            if self._stop.is_set():
+                return
+            try:
+                proxies.check_proxy(self.db, proxy, self.ip_check_url)
+            except Exception:
+                log.exception("Erreur pendant le test du proxy %s", proxy["name"])
 
     def _run(self) -> None:
         while not self._stop.is_set():

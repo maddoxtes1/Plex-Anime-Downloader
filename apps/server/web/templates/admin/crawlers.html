@@ -20,45 +20,41 @@
     </div>
     <div class="row-meta small muted">
       {% set cur = c.cursor %}
+      {% if c.kind == "links" %}{% set p = progress.get(c.source_id) %}
+      {% if p %}<span>{{ t("crawlers.rate", n=p.per_min) }}</span>
+      {% if p.eta_hours %}<span>{{ t("crawlers.eta", h=p.eta_hours) }}</span>{% endif %}
+      {% if p.last_at %}<span>{{ t("crawlers.last_link") }} {{ p.last_at|datetime }} ({{ p.last_host }})</span>{% endif %}{% endif %}
+      {% else %}
       <span>{{ t("crawlers.position", page=cur.page or 1, last=cur.last_page or "?", index=cur.index or 0) }}</span>
       {% if cur.last_item %}<span>{{ t("crawlers.last_item") }} {{ cur.last_item }}</span>{% endif %}
       {% if cur.last_planning %}<span>{{ t("crawlers.last_planning") }} {{ cur.last_planning|datetime }}</span>{% endif %}
       {% if cur.laps %}<span>{{ t("crawlers.laps", n=cur.laps) }}</span>{% endif %}
-      {% if c.kind == "links" %}<span>{{ t("crawlers.via", via=(c.egress_id and (egresses|selectattr("id", "equalto", c.egress_id)|map(attribute="proxy_url")|first)) or t("crawlers.direct")) }}</span>{% endif %}
+      {% endif %}
       {% if cur.last_error %}<span class="error-text">{{ cur.last_error }}</span>{% endif %}
     </div>
     <div class="row-actions crawler-form">
       <label class="small">{{ t("crawlers.egress") }}
+        {% if c.kind == "links" %}
+        <select name="proxy_id">
+          <option value="">{{ t("crawlers.direct") }}</option>
+          {% for p in proxies %}<option value="{{ p.id }}" {% if c.proxy_id == p.id %}selected{% endif %}>{{ t("crawlers.proxy_option", name=p.name) }} ({{ t("egress.status." ~ p.status) }})</option>{% endfor %}
+        </select>
+        {% else %}
         <select name="egress_id">
           <option value="">{{ t("crawlers.direct") }}</option>
-          {% for e in egresses %}<option value="{{ e.id }}" {% if c.egress_id == e.id %}selected{% endif %}>{{ e.name }} ({{ t("egress.status." ~ e.status) }})</option>{% endfor %}
+          {% for e in egresses %}<option value="{{ e.id }}" {% if c.egress_id == e.id %}selected{% endif %}>{{ t("crawlers.egress_option", name=e.name) }} ({{ t("egress.status." ~ e.status) }})</option>{% endfor %}
         </select>
+        {% endif %}
       </label>
       <label class="small">{{ t("crawlers.delay") }}
         <input name="delay_ms" type="number" min="200" max="60000" step="100" value="{{ c.delay_ms }}">
       </label>
       <label class="small checkbox"><input type="checkbox" name="enabled" value="1" {% if c.enabled %}checked{% endif %}> {{ t("crawlers.enabled") }}</label>
       <button type="submit" class="small-button">{{ t("settings.save") }}</button>
-      <button type="submit" class="small-button danger" formaction="{{ url_for('admin.crawlers_delete', crawler_id=c.id) }}">{{ t("egress.delete") }}</button>
     </div>
   </form>
   {% endfor %}
 </div>
 
-{% if link_sources %}
-<form method="post" action="{{ url_for('admin.crawlers_add') }}" class="form card add-form">
-  <h2>{{ t("crawlers.add") }}</h2>
-  <p class="muted small">{{ t("crawlers.add_help") }}</p>
-  <label>{{ t("crawlers.source") }}
-    <select name="source_id">{% for s in link_sources %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}</select>
-  </label>
-  <label>{{ t("crawlers.egress") }}
-    <select name="egress_id">
-      <option value="">{{ t("crawlers.direct") }}</option>
-      {% for e in egresses %}<option value="{{ e.id }}">{{ e.name }}{% if e.proxy_url %} ({{ e.proxy_url }}){% else %} — {{ t("crawlers.no_proxy_warn") }}{% endif %}</option>{% endfor %}
-    </select>
-  </label>
-  <button type="submit" class="primary">{{ t("egress.add_submit") }}</button>
-</form>
-{% endif %}
+
 {% endblock %}

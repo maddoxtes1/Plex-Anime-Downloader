@@ -19,8 +19,8 @@
       MODE: client
       LINK: {{ public_link }}
     volumes:
-      - ./data:/data
-      - /chemin/vers/plex/anime:/downloads
+      - /chemin/vers/donnees:/data
+      - /chemin/vers/plex:/plex
     restart: unless-stopped</pre>
   <p class="muted small">{{ t("home.public_next") }}</p>
 </section>
