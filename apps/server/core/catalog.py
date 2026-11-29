@@ -89,6 +89,17 @@ def mark_entry_gone(db: Database, source_id: int, key: str) -> None:
                "WHERE source_id = ? AND source_key = ?", (int(time.time()), source_id, key))
 
 
+_LANG_PARAM = re.compile(r"([?&])lang=[^&]*")
+
+
+def without_lang(path: str) -> str:
+    """Chemin d'une saison sans sa langue : `/catalogue/x/saison1/vostfr` -> `/catalogue/x/saison1`,
+    `/anime/x?s=1&lang=vf&anime_id=3` -> `/anime/x?s=1&lang=&anime_id=3` (FrAnime)."""
+    if "?" in path and "lang=" in path:
+        return _LANG_PARAM.sub(r"lang=", path)
+    return path.rsplit("/", 1)[0]
+
+
 def _season_for(db: Database, series_id: int, entry_id: int, season: SeasonRef, path: str) -> int:
     """Saison de la série qui reçoit cette page.
 
@@ -101,10 +112,10 @@ def _season_for(db: Database, series_id: int, entry_id: int, season: SeasonRef, 
     known = db.one("SELECT season_id FROM source_seasons WHERE source_entry_id = ? AND path = ?", (entry_id, path))
     if known is not None:
         return known["season_id"]
-    sibling = db.one("SELECT season_id FROM source_seasons WHERE source_entry_id = ? AND path LIKE ?",
-                     (entry_id, path.rsplit("/", 1)[0] + "/%"))
-    if sibling is not None:
-        return sibling["season_id"]
+    base = without_lang(path)
+    for sibling in db.all("SELECT season_id, path FROM source_seasons WHERE source_entry_id = ?", (entry_id,)):
+        if without_lang(sibling["path"]) == base:
+            return sibling["season_id"]
     existing = db.one("SELECT id FROM seasons WHERE series_id = ? AND number = ? AND kind = 'tv'",
                       (series_id, season.number))
     if existing is None:

@@ -39,14 +39,21 @@ class LinkCrawler:
 
     def _row(self):
         return self.db.one(
-            "SELECT c.*, s.name AS source_name, s.base_url, s.enabled AS source_enabled, "
+            "SELECT c.*, s.name AS source_name, s.base_url, s.api_url, s.enabled AS source_enabled, "
             "p.url AS proxy_url, p.name AS proxy_name FROM crawlers c JOIN sources s ON s.id = c.source_id "
             "LEFT JOIN proxies p ON p.id = c.proxy_id WHERE c.id = ?", (self.crawler_id,))
 
-    @staticmethod
-    def _default_resolver(row):
+    def _default_resolver(self, row):
         cls = links.RESOLVERS.get(row["source_name"])
-        return cls(row["base_url"], proxy_url=row["proxy_url"]) if cls else None
+        if cls is None:
+            return None
+        if not getattr(cls, "needs_flaresolverr", False):
+            return cls(row["base_url"], proxy_url=row["proxy_url"])
+        # FrAnime : la page watch2 passe par une sortie Flaresolverr (celle du crawler, sinon une OK).
+        usable = eg.usable_egresses(self.db)
+        chosen = next((e for e in usable if e["id"] == row["egress_id"]), usable[0] if usable else None)
+        return cls(row["base_url"], proxy_url=row["proxy_url"], api_url=row["api_url"],
+                   flaresolverr_url=chosen["flaresolverr_url"] if chosen else None)
 
     def _pause(self) -> None:
         row = self.db.one("SELECT delay_ms FROM crawlers WHERE id = ?", (self.crawler_id,))

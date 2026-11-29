@@ -73,7 +73,7 @@ class CatalogCrawler:
     # --- état en base ------------------------------------------------------
     def _row(self):
         return self.db.one(
-            "SELECT c.*, s.name AS source_name, s.base_url, s.enabled AS source_enabled "
+            "SELECT c.*, s.name AS source_name, s.base_url, s.api_url, s.enabled AS source_enabled "
             "FROM crawlers c JOIN sources s ON s.id = c.source_id WHERE c.id = ?", (self.crawler_id,))
 
     def _save_cursor(self, cursor: dict) -> None:
@@ -97,7 +97,7 @@ class CatalogCrawler:
                 return None
         fetch_row = {"egress_id": row["egress_id"],
                      "flaresolverr_url": egress_row["flaresolverr_url"] if egress_row else None}
-        return cls(row["base_url"], self.fetcher_factory(fetch_row), Pacer(row["delay_ms"]))
+        return cls(row["base_url"], self.fetcher_factory(fetch_row), Pacer(row["delay_ms"]), api_url=row["api_url"])
 
     # --- un pas de travail ------------------------------------------------------
     def step(self) -> str:
@@ -122,10 +122,7 @@ class CatalogCrawler:
                 self._queue.insert(0, key)           # sortie du jour : avant tout le reste
                 log.info("[%s] %s : heure de sortie passée, revérification", row["source_name"], key)
             if self._queue:
-                key = self._queue.pop(0)
-                # Nom provisoire tiré du slug, remplacé par AniList (D32).
-                title = key.replace("-", " ").title()
-                self._crawl_item(source, row, CatalogItem(key=key, title=title, path=f"/catalogue/{key}/"))
+                self._crawl_item(source, row, source.item(self._queue.pop(0)))
                 return "priority"
             if self.now() - cursor.get("last_planning", 0) >= PLANNING_INTERVAL:
                 self._planning(source, row, cursor)
@@ -162,6 +159,8 @@ class CatalogCrawler:
         log.info("[%s] planning : %d animes, %d à rafraîchir en priorité", row["source_name"], len(items), len(self._queue))
 
     def _catalog_step(self, source: Source, row, cursor: dict) -> str:
+        if self.now() < cursor.get("next_lap_at", 0):
+            return "lap_wait"                    # tour complet fini, pause de la source (FrAnime)
         page_number = cursor.get("page", 1)
         index = cursor.get("index", 0)
         page = source.catalog_page(page_number)
@@ -171,6 +170,8 @@ class CatalogCrawler:
                 log.info("[%s] tour complet du catalogue terminé (%d pages)", row["source_name"], page.last_page)
                 next_page = 1
                 cursor["laps"] = cursor.get("laps", 0) + 1
+                if source.lap_pause:
+                    cursor["next_lap_at"] = int(self.now() + source.lap_pause)
             cursor.update(page=next_page, index=0, last_page=page.last_page)
             self._save_cursor(cursor)
             return "next_page"
@@ -238,7 +239,7 @@ class CatalogCrawler:
                 self._sleep(ERROR_WAIT)
             if result == "deleted":
                 return
-            if result in ("disabled", "no_egress", "egress_unavailable"):
+            if result in ("disabled", "no_egress", "egress_unavailable", "lap_wait"):
                 self._sleep(IDLE_WAIT)
 
 
@@ -259,7 +260,8 @@ class CatalogCrawlerManager:
             if source["name"] in SOURCES:
                 wanted.append(("catalog", 1500))
             if source["name"] in RESOLVERS:
-                wanted.append(("links", 1500))
+                # FrAnime bannit vite : 10–15 s entre deux liens comme la v1 (D23).
+                wanted.append(("links", getattr(RESOLVERS[source["name"]], "default_delay_ms", 1500)))
             for kind, delay in wanted:
                 if self.db.one("SELECT 1 FROM crawlers WHERE source_id = ? AND kind = ?", (source["id"], kind)) is None:
                     self.db.execute("INSERT INTO crawlers (source_id, kind, egress_id, delay_ms, enabled) "

@@ -228,6 +228,10 @@ class AnimeSamaSource(Source):
     def catalog_page(self, page: int) -> CatalogPage:
         return parse_catalog_page(self.fetch(f"/catalogue/?type[]=Anime&page={page}"), page)
 
+    def item(self, key: str) -> CatalogItem:
+        # Nom provisoire tiré du slug, remplacé par AniList (D32).
+        return CatalogItem(key=key, title=key.replace("-", " ").title(), path=f"/catalogue/{key}/")
+
     def series(self, item: CatalogItem) -> SeriesDetails:
         return parse_series_page(self.fetch(item.path, referer=self.url("/catalogue/")), item)
 

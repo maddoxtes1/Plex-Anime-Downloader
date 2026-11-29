@@ -190,4 +190,66 @@ class AnimeSamaResolver:
         raise LinkError(f"réponse inattendue : {body[:80]}")
 
 
-RESOLVERS = {"anime-sama": AnimeSamaResolver}
+# --- Résolveur FrAnime (D23 / D51) -------------------------------------------------------------
+
+class FranimeResolver:
+    """Deux temps, constatés le 2026-11-29 :
+    1. `GET <api><link_key>` (requête normale, en direct ou par le proxy du crawler) -> texte
+       `https://franime.fr/watch2/?a=…`. Par Flaresolverr, l'API répond `https://franime.fr` (inutile).
+    2. La page watch2 est derrière Cloudflare : chargée par une sortie Flaresolverr, on y lit
+       l'`iframe src` = lien du lecteur.
+    Une URL sibnet `shell.php` rendue à l'étape 1 à la place de watch2 = IP bannie (v1)."""
+
+    needs_flaresolverr = True
+    default_delay_ms = 12000           # v1 : 10–15 s entre deux liens
+
+    def __init__(self, base_url: str, proxy_url: str | None = None, api_url: str | None = None,
+                 flaresolverr_url: str | None = None, session: requests.Session | None = None, solver=None):
+        from apps.server.core.egress import FlaresolverrClient
+        self.base_url = base_url.rstrip("/")
+        self.api_url = (api_url or "https://api.franime.fr").rstrip("/")
+        self.session = session or requests.Session()
+        if proxy_url:
+            self.session.proxies.update({"http": proxy_url, "https": proxy_url})
+        self.session.headers.update({"User-Agent": BROWSER_UA, "Accept": "application/json, text/plain, */*",
+                                     "Referer": self.base_url + "/", "Origin": self.base_url})
+        self.solver = solver or (FlaresolverrClient(flaresolverr_url) if flaresolverr_url else None)
+
+    def resolve(self, link) -> str:
+        from apps.server.core.egress import EgressError
+        from apps.server.scrapers.franime import iframe_src, is_ban_answer, watch_url_ok
+        try:
+            response = self.session.get(self.api_url + link["link_key"], timeout=(10, 30))
+        except requests.RequestException as exc:
+            raise NetworkError(str(exc)[:200]) from exc
+        if response.status_code == 429:
+            retry = response.headers.get("Retry-After")
+            raise RateLimited(float(retry) if retry and retry.isdigit() else None)
+        if response.status_code == 403:
+            raise Blocked("HTTP 403")
+        if response.status_code >= 500:
+            raise NetworkError(f"HTTP {response.status_code}")
+        if response.status_code >= 400:
+            raise LinkError(f"HTTP {response.status_code}")
+        text = response.text.strip().strip('"')
+        if is_ban_answer(text):
+            raise Blocked("FrAnime : réponse de ban (sibnet shell.php)")
+        if not watch_url_ok(text, self.base_url):
+            raise LinkError(f"réponse inattendue : {text[:80]}")
+        if self.solver is None:
+            raise NetworkError("aucune sortie Flaresolverr pour la page watch2")
+        try:
+            page = self.solver.get(text)
+        except EgressError as exc:
+            if exc.key == "egress.solver_error":
+                raise LinkError(f"Flaresolverr : {exc.detail}") from exc
+            raise NetworkError(exc.key) from exc
+        if page.status == 403:
+            raise Blocked("watch2 : Cloudflare non résolu")
+        src = iframe_src(page.body)
+        if not src:
+            raise LinkError("watch2 : pas de lecteur dans la page")
+        return src
+
+
+RESOLVERS = {"anime-sama": AnimeSamaResolver, "franime": FranimeResolver}

@@ -332,8 +332,12 @@ def match_season(db: Database, client: AniListClient, season) -> str:
     """Cherche la saison, note les candidats et décide. Retourne le nouvel état."""
     if not season["source_key"]:
         return "pending"
-    name = base_name(season["source_key"])
-    queries = [query_for(season["source_key"], season["number"])]
+    # FrAnime : la clé est un numéro, on cherche avec le titre de l'API.
+    key = season["source_key"]
+    if key.isdigit() and "source_title" in season.keys() and season["source_title"]:
+        key = season["source_title"]
+    name = base_name(key)
+    queries = [query_for(key, season["number"])]
     if season["number"] > 1:
         queries.append(name)           # la suite est parfois sous le titre de base
     ids: list[int] = []

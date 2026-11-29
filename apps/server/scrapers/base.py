@@ -192,9 +192,11 @@ class Pacer:
 
 class Source(ABC):
     name: str
+    lap_pause = 0                 # secondes d'attente après un tour complet du catalogue
 
-    def __init__(self, base_url: str, fetcher: Fetcher, pacer: Pacer | None = None):
+    def __init__(self, base_url: str, fetcher: Fetcher, pacer: Pacer | None = None, api_url: str | None = None):
         self.base_url = base_url.rstrip("/")
+        self.api_url = (api_url or "").rstrip("/")
         self.fetcher = fetcher
         self.pacer = pacer or Pacer(0)
 
@@ -213,6 +215,10 @@ class Source(ABC):
 
     @abstractmethod
     def catalog_page(self, page: int) -> CatalogPage: ...
+
+    @abstractmethod
+    def item(self, key: str) -> CatalogItem:
+        """Un anime connu seulement par sa clé (planning, revérification)."""
 
     @abstractmethod
     def series(self, item: CatalogItem) -> SeriesDetails: ...

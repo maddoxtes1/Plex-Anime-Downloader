@@ -1,0 +1,238 @@
+"""Phase 11 : source FrAnime (D23 / D51). Données de l'API recopiées en petit (pas de requête réelle)."""
+import json
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+from apps.server.core.db import open_server_db
+
+try:
+    import bs4  # noqa: F401
+    import requests  # noqa: F401
+    from apps.server.core import catalog
+    from apps.server.core import egress as eg
+    from apps.server.core import links
+    from apps.server.scheduler.catalog_crawler import CatalogCrawler, CatalogCrawlerManager
+    from apps.server.scheduler.link_crawler import LinkCrawler
+    from apps.server.scrapers import franime as fr
+    from apps.server.scrapers.base import BlockedError
+    READY = True
+except ImportError:
+    READY = False
+
+
+def episode(vo=None, vf=None):
+    lang = {}
+    if vo is not None:
+        lang["vo"] = {"lecteurs": vo}
+    if vf is not None:
+        lang["vf"] = {"lecteurs": vf}
+    return {"title": "Épisode", "lang": lang}
+
+
+ANIMES = [
+    {"id": 13209, "title": "Black Clover", "titleO": "Black Clover", "titles": {"en_jp": "Black Clover"},
+     "saisons": [
+         {"title": "Saison 1", "episodes": [episode(["filemoon", "sibnet", "vidmoly"], ["sibnet"]),
+                                            episode(["sibnet"], None)]},
+         {"title": "Film 1", "episodes": [episode(["sibnet"])]},
+         {"title": "Saison 2", "episodes": [episode(["sibnet", "INDISPONIBLE"])]},
+     ]},
+    {"id": 99, "title": "Devil's Crest", "titleO": "Devil's Crest", "titles": {},
+     "saisons": [{"title": "OAV 1", "episodes": [episode(["sibnet"])]}]},       # rien de téléchargeable
+]
+PLANNING = {"success": True, "data": [
+    {"id_anime": 13209, "title_anime": "Black Clover", "saison": "2", "jour": "samedi", "heures": 16, "minutes": 25,
+     "lang": "vf", "url_access_anime_page": "https://franime.fr/anime/black-clover?s=2&ep=&lang=vf&anime_id=13209"},
+    {"id_anime": 44629, "title_anime": "Ao ashi", "saison": "2", "jour": "dimanche", "heures": 10, "minutes": 18,
+     "lang": "vo", "url_access_anime_page": "https://franime.fr/anime/ao-ashi?s=2&lang=vf&anime_id=44629"},
+]}
+
+
+class FakeFetcher:
+    def __init__(self, flaresolverr=False):
+        self.calls, self.flaresolverr = [], flaresolverr
+
+    def get(self, url, referer=None):
+        self.calls.append(url)
+        body = json.dumps(ANIMES if url.endswith("/api/animes") else PLANNING)
+        if self.flaresolverr:   # Flaresolverr : JSON affiché par Chrome, échappé dans un <pre>
+            body = "<html><body><pre>" + body.replace("&", "&amp;").replace("'", "&#39;") + "</pre></body></html>"
+        return body
+
+
+class FakeResponse:
+    def __init__(self, status=200, text=""):
+        self.status_code, self.text, self.headers = status, text, {}
+
+
+class FakeSession:
+    def __init__(self, responses):
+        self.responses, self.headers, self.proxies, self.calls = list(responses), {}, {}, []
+
+    def get(self, url, timeout=None, **kw):
+        self.calls.append(url)
+        return self.responses.pop(0)
+
+
+class FakeSolver:
+    def __init__(self, status=200, body=""):
+        self.status, self.body, self.calls = status, body, []
+
+    def get(self, url):
+        self.calls.append(url)
+        return eg.FlaresolverrResponse(status=self.status, url=url, body=self.body, cookies=[], user_agent="")
+
+
+@unittest.skipUnless(READY, "dépendances absentes (lancer dans Docker)")
+class ParseTest(unittest.TestCase):
+    def setUp(self):
+        fr.clear_cache()
+
+    def test_slug_like_the_site(self):
+        self.assertEqual(fr.slugify("Devil's Crest"), "devils-crest")
+        self.assertEqual(fr.slugify("Ranma1/2 (2024)"), "ranma12-2024")
+        self.assertEqual(fr.slugify("Shinja Zero no Megami-sama"), "shinja-zero-no-megamisama")
+
+    def test_series_keeps_tv_seasons_and_readable_players(self):
+        details = fr.parse_series(ANIMES[0])
+        self.assertEqual(details.key, "13209")
+        self.assertEqual([(s.number, s.index, s.lang) for s in details.seasons], [(1, 0, "vostfr"), (2, 2, "vostfr")])
+        page = fr.parse_season_lang(ANIMES[0], details.seasons[0], "vostfr")
+        self.assertEqual(page.available_langs, ["vostfr", "vf"])
+        self.assertEqual(page.path, "/anime/black-clover?s=1&lang=vo&anime_id=13209")
+        # filemoon ignoré (mp4mdl ne le lit pas) ; l'index du lecteur reste celui de l'API.
+        self.assertEqual([r.link_key for r in page.episodes[0]],
+                         ["/api/anime/13209/0/0/vo/1", "/api/anime/13209/0/0/vo/2"])
+        self.assertEqual(page.episodes[0][0].host, "video.sibnet.ru")
+        vf = fr.parse_season_lang(ANIMES[0], details.seasons[0], "vf")
+        self.assertEqual(vf.episode_count, 1)                  # l'épisode 2 n'existe pas en VF
+        self.assertEqual(fr.parse_series(ANIMES[1]).seasons, [])
+
+    def test_planning_paths_match_catalog(self):
+        items = fr.parse_planning(PLANNING, {a["id"]: a for a in ANIMES})
+        black = items[0]
+        self.assertEqual((black.weekday, black.key, black.lang), (5, "13209", "vf"))
+        self.assertEqual(black.season_path, "/anime/black-clover?s=2&lang=vf&anime_id=13209")
+        self.assertEqual(time.localtime(black.release_ts)[3:5], (16, 25))
+        self.assertEqual(items[1].season_path, "/anime/ao-ashi?s=2&lang=vo&anime_id=44629")   # inconnu : slug du site
+
+    def test_flaresolverr_body(self):
+        source = fr.FranimeSource("https://franime.fr", FakeFetcher(flaresolverr=True))
+        self.assertEqual(source.series(source.item("99")).title, "Devil's Crest")
+
+    def test_without_lang(self):
+        self.assertEqual(catalog.without_lang("/anime/x?s=1&lang=vo&anime_id=3"),
+                         catalog.without_lang("/anime/x?s=1&lang=vf&anime_id=3"))
+        self.assertNotEqual(catalog.without_lang("/anime/x?s=1&lang=vo&anime_id=3"),
+                            catalog.without_lang("/anime/x?s=12&lang=vo&anime_id=3"))
+        self.assertEqual(catalog.without_lang("/catalogue/x/saison1/vostfr"), "/catalogue/x/saison1")
+
+
+@unittest.skipUnless(READY, "dépendances absentes (lancer dans Docker)")
+class CrawlTest(unittest.TestCase):
+    def setUp(self):
+        fr.clear_cache()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.db = open_server_db(Path(self.tmp.name) / "server.db")
+        CatalogCrawlerManager(self.db).ensure_rows()
+        self.source_id = self.db.one("SELECT id FROM sources WHERE name = 'franime'")["id"]
+        self.crawler_id = self.db.one("SELECT id FROM crawlers WHERE kind = 'catalog' AND source_id = ?",
+                                      (self.source_id,))["id"]
+        self.links_delay = self.db.one("SELECT delay_ms FROM crawlers WHERE kind = 'links' AND source_id = ?",
+                                       (self.source_id,))["delay_ms"]
+        self.db.execute("UPDATE crawlers SET delay_ms = 0")
+        eg.record_ok(self.db, eg.add_egress(self.db, "vpn", "http://flaresolverr:8191"), "1.1.1.1")
+        self.now = [time.time()]
+        self.fetcher = FakeFetcher()
+        self.crawler = CatalogCrawler(self.db, self.crawler_id, sleep=lambda s: None,
+                                      fetcher_factory=lambda row: self.fetcher, now=lambda: self.now[0])
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_links_crawler_is_slow_by_default(self):
+        self.assertEqual(self.links_delay, 12000)
+
+    def test_full_lap(self):
+        self.assertEqual(self.crawler.step(), "planning")
+        # Black Clover (au planning du samedi) et Ao ashi (inconnu) passent en priorité.
+        results = [self.crawler.step() for _ in range(6)]
+        self.assertIn("next_page", results)
+        self.assertEqual(results[-1], "lap_wait")              # tour fini : pause de 30 min
+        # Le gros JSON n'est téléchargé qu'une fois pour tout le tour.
+        self.assertEqual(sum(c.endswith("/api/animes") for c in self.fetcher.calls), 1)
+
+        series = self.db.all("SELECT * FROM source_entries WHERE source_id = ?", (self.source_id,))
+        self.assertEqual([r["source_key"] for r in series], ["13209"])    # 99 : OAV seulement, retiré
+        pages = self.db.all("SELECT ss.path, ss.lang, s.number FROM source_seasons ss JOIN seasons s ON s.id = ss.season_id "
+                            "ORDER BY ss.path")
+        self.assertEqual([(p["number"], p["lang"]) for p in pages], [(1, "vf"), (1, "vostfr"), (2, "vostfr")])
+        self.assertEqual(len({p["number"] for p in pages}), 2)            # VF et VOSTFR : même saison 1
+        self.assertEqual(self.db.one("SELECT COUNT(*) AS n FROM episode_links")["n"], 5)
+        series_id = series[0]["series_id"]
+        # Le planning (saison 2 en VF) est relié… mais la saison 2 n'existe qu'en VOSTFR ici.
+        self.assertEqual(catalog.airing_season_ids(self.db, series_id), set())
+        self.now[0] += 31 * 60
+        self.assertNotEqual(self.crawler.step(), "lap_wait")
+
+    def test_blocked(self):
+        def blocked(url, referer=None):
+            raise BlockedError("403")
+        self.fetcher.get = blocked
+        self.assertEqual(self.crawler.step(), "blocked")
+
+
+@unittest.skipUnless(READY, "dépendances absentes (lancer dans Docker)")
+class ResolverTest(unittest.TestCase):
+    WATCH = "https://franime.fr/watch2/?a=abc&b=def"
+    PAGE = '<html><body><iframe class="x" src="https://video.sibnet.ru/shell.php?videoid=5239410"></iframe></body></html>'
+
+    def resolver(self, responses, solver):
+        return links.FranimeResolver("https://franime.fr", session=FakeSession(responses), solver=solver)
+
+    def link(self):
+        return {"link_key": "/api/anime/13209/0/0/vo/1"}
+
+    def test_two_steps(self):
+        solver = FakeSolver(body=self.PAGE)
+        resolver = self.resolver([FakeResponse(text=self.WATCH)], solver)
+        self.assertEqual(resolver.resolve(self.link()), "https://video.sibnet.ru/shell.php?videoid=5239410")
+        self.assertEqual(resolver.session.calls, ["https://api.franime.fr/api/anime/13209/0/0/vo/1"])
+        self.assertEqual(solver.calls, [self.WATCH])
+
+    def test_ban_answer(self):
+        resolver = self.resolver([FakeResponse(text="https://video.sibnet.ru/shell.php?videoid=1")], FakeSolver())
+        with self.assertRaises(links.Blocked):
+            resolver.resolve(self.link())
+
+    def test_errors(self):
+        with self.assertRaises(links.Blocked):
+            self.resolver([FakeResponse(status=403)], FakeSolver()).resolve(self.link())
+        with self.assertRaises(links.LinkError):
+            self.resolver([FakeResponse(text="https://franime.fr")], FakeSolver()).resolve(self.link())
+        with self.assertRaises(links.LinkError):
+            self.resolver([FakeResponse(text=self.WATCH)], FakeSolver(body="<html></html>")).resolve(self.link())
+        with self.assertRaises(links.Blocked):
+            self.resolver([FakeResponse(text=self.WATCH)], FakeSolver(status=403)).resolve(self.link())
+        with self.assertRaises(links.NetworkError):
+            self.resolver([FakeResponse(text=self.WATCH)], None).resolve(self.link())
+
+    def test_link_crawler_gives_it_an_egress(self):
+        tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(tmp.cleanup)
+        db = open_server_db(Path(tmp.name) / "server.db")
+        CatalogCrawlerManager(db).ensure_rows()
+        eg.record_ok(db, eg.add_egress(db, "vpn", "http://flaresolverr-2:8191"), "1.1.1.1")
+        crawler_id = db.one("SELECT c.id FROM crawlers c JOIN sources s ON s.id = c.source_id "
+                            "WHERE c.kind = 'links' AND s.name = 'franime'")["id"]
+        crawler = LinkCrawler(db, crawler_id)
+        resolver = crawler.resolver_factory(crawler._row())
+        self.assertIsInstance(resolver, links.FranimeResolver)
+        self.assertEqual(resolver.solver.base_url, "http://flaresolverr-2:8191")
+        self.assertEqual(resolver.api_url, "https://api.franime.fr")
+
+
+if __name__ == "__main__":
+    unittest.main()
