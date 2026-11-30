@@ -155,8 +155,8 @@ class SitesTest(unittest.TestCase):
         self.assertEqual(self.resolve_all({"a": "https://vidmoly.to/embed-a.html",
                                            "b": "https://vidmoly.to/embed-b.html"}), ["waiting", "waiting"])
         self.assertEqual(self.db.one("SELECT COUNT(*) AS n FROM player_urls")["n"], 0)
-        # Saison 2 du site collée : l'épisode 2 du site = épisode 1 de l'œuvre (décalage 1).
-        self.recognize(media_id=19163, offset=1)
+        # Le site a un épisode en trop au début : épisode 2 du site = épisode 1 de l'œuvre (décalage -1).
+        self.recognize(media_id=19163, offset=-1)
         rows = self.db.all("SELECT we.number, pu.url FROM player_urls pu JOIN work_episodes we ON we.id = pu.episode_id")
         self.assertEqual([(r["number"], r["url"][-12:]) for r in rows], [(1, "embed-b.html")])
 

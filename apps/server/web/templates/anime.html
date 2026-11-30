@@ -43,13 +43,14 @@
   <div class="grid">
     {% for f in films %}
     {% set cover = (f.media.cover_url if f.media else None) or series.cover_url %}
+    {% set add_id = f.old.season_id if f.old else None %}
     <article class="poster film-card" data-film="{{ f.season.id }}">
-      <button type="button" class="film-open" data-open-film="{{ f.season.id }}" {% if not current_client %}disabled{% endif %}
+      <button type="button" class="film-open" {% if add_id %}data-open-film="{{ add_id }}"{% endif %} {% if not current_client or not add_id %}disabled{% endif %}
               title="{{ t('add.to_client', name=current_client.name) if current_client else t('anime.add') }}">
         <span class="poster-frame">
           {% if cover %}<img src="{{ cover }}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">{% else %}<span class="poster-empty"></span>{% endif %}
           <span class="poster-langs">{% for l in f.langs|map(attribute="lang")|langsort %}<span>{{ l|upper }}</span>{% endfor %}</span>
-          {% if current_client %}<span class="film-add" aria-hidden="true">＋</span>{% endif %}
+          {% if current_client and add_id %}<span class="film-add" aria-hidden="true">＋</span>{% endif %}
         </span>
       </button>
       <span class="poster-title">{{ f.media_title or f.season.label }}</span>
@@ -77,12 +78,12 @@
     <fieldset class="add-seasons" data-season-picks>
       <legend class="small">{{ t("anime.seasons") }}</legend>
       {% for s in add_seasons %}
-      <label class="chip" data-pick-kind="{{ s.kind }}"><input type="checkbox" data-season-pick="{{ s.id }}"> {{ s.label }}</label>
+      <label class="chip" data-pick-kind="{{ s.kind }}"><input type="checkbox" data-season-pick="{{ s.id }}"> {{ s.label if s.kind != "film" else s.title }}</label>
       {% endfor %}
     </fieldset>
 
     {% for s in add_seasons %}
-    <section class="add-season" data-season="{{ s.id }}" data-kind="{{ s.kind }}" hidden>
+    <section class="add-season" data-season="{{ s.id }}" data-series="{{ s.series_id }}" data-kind="{{ s.kind }}" hidden>
       <h3>{{ s.title if s.kind == "film" else s.label }}</h3>
       <div class="add-langs">
         {% for l in s.langs %}<label class="checkbox"><input type="checkbox" data-lang="{{ l }}"> {{ l|upper }}</label>{% endfor %}

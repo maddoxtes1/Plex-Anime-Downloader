@@ -45,7 +45,7 @@
       const node = tpl.content.firstElementChild.cloneNode(true);
       const link = node.querySelector("[data-title]");
       link.textContent = r.title || "#" + r.series_id;
-      link.href = `/anime/${r.series_id}` + (r.season_id ? `?season=${r.season_id}` : "");
+      link.href = `/serie/${r.series_id}`;
       node.querySelector("[data-lang]").textContent = r.lang.toUpperCase();
       node.querySelector("[data-mode]").textContent = t(r.mode === "auto" ? "add.mode_auto_short" : "add.mode_once_short");
       node.querySelector("[data-who]").textContent = `${r.username} · ${new Date(r.created_at * 1000).toLocaleString()}`;

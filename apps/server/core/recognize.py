@@ -514,12 +514,13 @@ def set_state(db: Database, season_id: int, state: str, user_id: int | None, now
 
 
 def set_offset(db: Database, season_id: int, offset: int, user_id: int | None, now: int | None = None) -> None:
-    """Décalage d'épisodes (épisode offset+1 du site = épisode 1 de l'œuvre)."""
+    """Décalage d'épisodes : épisode de l'œuvre = épisode du site + décalage (« partie 2 » : +12 ;
+    un site qui a un épisode 0 ou un prologue en trop : -1)."""
     with db.transaction():
         season = db.one("SELECT media_id, match_state FROM site_seasons WHERE id = ?", (season_id,))
         if season is None or season["media_id"] is None:
             raise ValueError("saison pas reconnue")
-        _set(db, season_id, season["media_id"], "admin", None, "admin", user_id, offset=max(0, int(offset)), now=now)
+        _set(db, season_id, season["media_id"], "admin", None, "admin", user_id, offset=int(offset), now=now)
     sites.rebind_season(db, season_id, now)
 
 

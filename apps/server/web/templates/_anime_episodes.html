@@ -33,7 +33,7 @@
   {% if episodes %}
   <div class="episode-row">
     {% for e in episodes %}
-    <article class="episode-card" data-episode-id="{{ e.id }}">
+    <article class="episode-card"{% if e.old_id %} data-episode-id="{{ e.old_id }}"{% endif %}>
       <div class="episode-thumb">
         {% if e.thumbnail %}<img src="{{ e.thumbnail }}" alt="" loading="lazy" referrerpolicy="no-referrer"
              {% if current.media and current.media.cover_url %}data-fallback="{{ current.media.cover_url }}"{% endif %}>

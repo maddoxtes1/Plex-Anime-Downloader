@@ -646,7 +646,7 @@
   "recognize.site_seasons": "Saisons sur le site",
   "recognize.change": "Changer",
   "recognize.set_offset": "Décalage",
-  "recognize.offset_help": "Épisode (décalage + 1) du site = épisode 1 de l'œuvre.",
+  "recognize.offset_help": "Épisode de l'œuvre = épisode du site + décalage (partie 2 : +12 ; un épisode en trop au début du site : -1).",
   "recognize.history": "Historique",
   "recognize.back": "← Reconnaissance",
   "recognize.current": "actuelle",

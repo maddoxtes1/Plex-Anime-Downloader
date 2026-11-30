@@ -78,7 +78,7 @@ CREATE TABLE site_seasons (
     match_score    REAL,
     candidates     TEXT NOT NULL DEFAULT '[]',      -- [[media_id, score], …]
     checked_at     INTEGER,                         -- dernière recherche
-    episode_offset INTEGER NOT NULL DEFAULT 0,      -- épisode (offset + 1) du site = épisode 1 de l'œuvre
+    episode_offset INTEGER NOT NULL DEFAULT 0,      -- épisode de l'œuvre = épisode du site + décalage
     first_seen     INTEGER NOT NULL,
     last_seen      INTEGER NOT NULL,
     UNIQUE (site_page_id, path),

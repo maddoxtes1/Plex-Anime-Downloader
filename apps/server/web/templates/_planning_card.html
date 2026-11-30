@@ -1,10 +1,10 @@
 {# Carte d'un anime du planning (refonte). `p` = carte de catalog.planning_week : image du site
    (Anime-Sama / FrAnime), sinon l'affiche AniList ; langues et heures écrites, pas de drapeaux. #}
-{% set href = url_for('pages.anime', series_id=p.series_id) if p.series_id else p.base_url ~ p.season_path ~ '/' %}
+{% set href = url_for('pages.anime', series_id=p.franchise_id) if p.franchise_id else p.base_url ~ p.season_path ~ '/' %}
 {% set image = p.image_url or p.cover_url %}
-<a class="plan-tile{% if not p.series_id %} unknown{% endif %}{% if p.adult %} adult{% endif %}" href="{{ href }}"
-   {% if p.series_id %}data-series-id="{{ p.series_id }}"{% endif %}
-   {% if not p.series_id %}target="_blank" rel="noopener noreferrer" title="{{ t('planning.not_in_catalogue') }}"{% endif %}>
+<a class="plan-tile{% if not p.franchise_id %} unknown{% endif %}{% if p.adult %} adult{% endif %}" href="{{ href }}"
+   {% if p.franchise_id %}data-series-ids="{{ p.old_series_ids|join(',') }}"{% endif %}
+   {% if not p.franchise_id %}target="_blank" rel="noopener noreferrer" title="{{ t('planning.not_in_catalogue') }}"{% endif %}>
   <span class="plan-cover poster-frame">
     {% if image %}<img src="{{ image }}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"
          {% if p.cover_url and p.cover_url != image %}data-fallback="{{ p.cover_url }}"{% endif %}>{% else %}<span class="poster-empty"></span>{% endif %}
@@ -13,12 +13,12 @@
     {% if p.adult %}<span class="adult-badge">18+</span>{% endif %}
     <span class="poster-badge" data-series-state hidden></span>
   </span>
-  <span class="plan-title">{{ p.series_title or p.title }}</span>
+  <span class="plan-title">{{ p.franchise_title or p.title }}</span>
   <span class="plan-meta">
     {% if p.season_label %}<span>{{ p.season_label }}{% if p.episode %} · {{ t("planning.episode", n=p.episode) }}{% endif %}</span>{% endif %}
     {% for slot in p.slots %}
     <span class="plan-slot">{% if slot.release_ts %}{{ slot.release_ts|hour }} {% endif %}<b>{{ slot.lang|upper }}</b></span>
     {% endfor %}
-    {% if not p.series_id %}<span>↗</span>{% endif %}
+    {% if not p.franchise_id %}<span>↗</span>{% endif %}
   </span>
 </a>

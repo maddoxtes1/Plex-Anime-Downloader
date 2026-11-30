@@ -275,9 +275,12 @@ def store_planning(db: Database, source_id: int, items: list[PlanningItem]) -> l
                 missing.append(item.key)
             db.execute(
                 "INSERT INTO planning (source_id, source_key, source_entry_id, weekday, lang, title, season_path, "
-                "release_ts, fetched_at, image_url, season_label, episode) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "release_ts, fetched_at, image_url, season_label, episode, site_page_id) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
+                "(SELECT id FROM site_pages WHERE source_id = ? AND key = ?))",   # plan v3 : page du site
                 (source_id, item.key, entry["id"] if entry else None, item.weekday, item.lang, item.title,
-                 item.season_path, item.release_ts, now, item.image_url, item.season_label, item.episode),
+                 item.season_path, item.release_ts, now, item.image_url, item.season_label, item.episode,
+                 source_id, item.key),
             )
     return missing
 

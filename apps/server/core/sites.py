@@ -64,7 +64,7 @@ def episode_for(db: Database, site_season_id: int, site_episode: int) -> int | N
                         (site_season_id,))
         if season is None or season["media_id"] is None or season["match_state"] not in ("auto", "admin"):
             return None
-        media_id, number = season["media_id"], site_episode - season["episode_offset"]
+        media_id, number = season["media_id"], site_episode + season["episode_offset"]
         if number < 1:
             return None
     db.execute("INSERT INTO work_episodes (media_id, number) VALUES (?, ?) ON CONFLICT(media_id, number) DO NOTHING",

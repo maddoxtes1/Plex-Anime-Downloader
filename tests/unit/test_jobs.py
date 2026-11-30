@@ -62,6 +62,9 @@ class JobsEndToEndTest(ClientServerTest):
                     "VALUES (?, ?, 'vostfr', 'video.sibnet.ru', ?, ?, 'ok', ?, ?)",
                     (ep, ss, f"{kind}{n}", f"https://video.sibnet.ru/shell.php?videoid={kind}{n}", score, int(time.time()))).lastrowid
 
+        from tests.unit.v3_seed import mirror_old_catalogue
+        self.franchise = mirror_old_catalogue(db)[self.series]     # plan v3 : la fiche est la franchise
+
         # Un compte (clé connue) qui réclame un client jumelé.
         self.seed = os.urandom(32)
         self.box = box = nacl.public.PrivateKey.generate()
@@ -126,17 +129,17 @@ class JobsEndToEndTest(ClientServerTest):
     def test_header_client_and_add_popup(self):
         cid = self.connection["client_id"]
         self.db.execute("INSERT INTO planning (source_id, source_key, source_entry_id, weekday, lang, title, season_path, "
-                        "fetched_at) VALUES (1, 'fool-night', (SELECT id FROM source_entries), 0, 'vostfr', 'Fool Night', "
-                        "'/catalogue/fool-night/saison1/vostfr', 0)")
-        page = self.session.get(f"{self.base}/anime/{self.series}").text
+                        "fetched_at, site_page_id) VALUES (1, 'fool-night', (SELECT id FROM source_entries), 0, 'vostfr', "
+                        "'Fool Night', '/catalogue/fool-night/saison1/vostfr', 0, (SELECT id FROM site_pages))")
+        page = self.session.get(f"{self.base}/anime/{self.franchise}").text
         self.assertIn('id="add-dialog"', page)
         self.assertIn(f'data-client-id="{cid}"', page)                  # client choisi dans l'en-tête
         self.assertIn("data-auto checked", page)                        # saison au planning : « suivre » proposé
         self.assertIn(f'/clients/{cid}/settings', page)                 # Paramètres du client choisi
-        fragment = self.session.get(f"{self.base}/anime/{self.series}/episodes?season={self.season}").text
+        fragment = self.session.get(f"{self.base}/anime/{self.franchise}/episodes?season=1").text
         self.assertIn('id="hero-cover" class="hero-cover" hx-swap-oob="true"', fragment)   # images de la saison
         self.db.execute("DELETE FROM planning")
-        page = self.session.get(f"{self.base}/anime/{self.series}").text
+        page = self.session.get(f"{self.base}/anime/{self.franchise}").text
         self.assertNotIn("data-auto checked", page)                     # hors planning : une fois seulement
         # Choix du client (cookie) ; un client qui n'est pas à moi est ignoré.
         response = self.session.post(f"{self.base}/web/client", data={"client": str(cid), "next": f"/clients/999/settings"},

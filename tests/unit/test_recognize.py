@@ -114,6 +114,11 @@ class RecognizeTest(unittest.TestCase):
         rc.recognize_page(self.db, self.client, page_id, NOW)
         part2 = self.db.one("SELECT media_id, episode_offset FROM site_seasons WHERE id = ?", (ids["Saison 2 partie 2"],))
         self.assertEqual((part2["media_id"], part2["episode_offset"]), (19163, 5))  # épisodes 6 à 10 de DAL II
+        numbers = [r["number"] for r in self.db.all(
+            "SELECT we.number FROM link_keys lk JOIN work_episodes we ON we.id = lk.episode_id "
+            "JOIN site_langs sl ON sl.id = lk.site_lang_id WHERE sl.site_season_id = ? ORDER BY we.number",
+            (ids["Saison 2 partie 2"],))]
+        self.assertEqual(numbers, [6, 7, 8, 9, 10])
         self.assertEqual(self.state(ids["Saison 3"]), (100722, "auto"))
 
     def test_long_show_split_into_site_seasons(self):
@@ -209,10 +214,12 @@ class RecognizeTest(unittest.TestCase):
         rc.recognize_page(self.db, self.client, page_id, NOW)
         rc.set_state(self.db, ids["Mayuri Judgment"], "ignored", user_id=None, now=NOW)
         self.assertEqual(self.state(ids["Mayuri Judgment"]), (None, "ignored"))
-        rc.set_offset(self.db, ids["Saison 2"], 2, user_id=None, now=NOW)
+        rc.set_offset(self.db, ids["Saison 2"], -2, user_id=None, now=NOW)
         first = self.db.one("SELECT we.number FROM link_keys lk JOIN work_episodes we ON we.id = lk.episode_id "
                             "WHERE lk.key = '/date-a-live/saison2#3'")
         self.assertEqual(first["number"], 1)                                      # épisode 3 du site = épisode 1
+        self.assertIsNone(self.db.one("SELECT episode_id FROM link_keys WHERE key = '/date-a-live/saison2#1'")
+                          ["episode_id"])                                         # avant l'épisode 1 : aucun
         self.assertEqual(self.state(ids["Saison 2"]), (19163, "admin"))
 
     def test_admin_search_with_own_text(self):

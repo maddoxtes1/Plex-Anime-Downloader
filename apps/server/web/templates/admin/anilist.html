@@ -21,7 +21,7 @@
       <div class="merge-side">
         {% if side.series.cover_url %}<img src="{{ side.series.cover_url }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% endif %}
         <div class="small">
-          <strong><a href="{{ url_for('pages.anime', series_id=side.series.id) }}">{{ side.series.title }}</a></strong>
+          <strong><a href="{{ url_for('pages.old_series', old_series_id=side.series.id) }}">{{ side.series.title }}</a></strong>
           {% if loop.first %}<span class="muted">({{ t("merge.kept") }})</span>{% endif %}<br>
           {% for l in side.links %}<a href="{{ l.url }}" target="_blank" rel="noopener noreferrer">{{ l.source }} ↗</a> {% endfor %}<br>
           <span class="muted">{% for s in side.seasons %}S{{ s.number }}{% if s.anilist_id %} → {{ s.anilist_id }}{% endif %}{% if not loop.last %} · {% endif %}{% endfor %}</span>

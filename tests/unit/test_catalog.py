@@ -282,9 +282,17 @@ class CataloguePagesTest(unittest.TestCase):
         crawler.step()
         crawler.step()
         index_all(db)
+        from tests.unit.v3_seed import mirror_old_catalogue
+        self.franchises = mirror_old_catalogue(db)          # plan v3 : les pages lisent les franchises
+        self.alpha = self.franchises[db.one("SELECT id FROM series WHERE title = 'Alpha Show'")["id"]]
 
     def tearDown(self):
         self.tmp.cleanup()
+
+    def work(self, number):
+        """Œuvre de la saison `number` d'Alpha Show."""
+        return self.app.config["DB"].one("SELECT s.anilist_id FROM seasons s JOIN series r ON r.id = s.series_id "
+                                         "WHERE r.title = 'Alpha Show' AND s.number = ?", (number,))["anilist_id"]
 
     def test_catalogue_and_search(self):
         html = self.http.get("/catalogue").get_data(as_text=True)
@@ -300,112 +308,104 @@ class CataloguePagesTest(unittest.TestCase):
 
     def test_tags(self):
         db = self.app.config["DB"]
-        alpha = db.one("SELECT id FROM series WHERE title = 'Alpha Show'")["id"]
         get = lambda q: self.http.get(f"/catalogue?{q}", headers={"HX-Request": "true", "HX-Target": "browse-results"}
                                       ).get_data(as_text=True)
         self.assertIn("Alpha Show", get("type=tv&lang=vostfr"))
         self.assertNotIn("Alpha Show", get("type=film"))                     # pas de film
-        db.execute("UPDATE seasons SET kind = 'film' WHERE series_id = ? AND number = 2", (alpha,))
+        db.execute("UPDATE works SET kind = 'film' WHERE media_id = ?", (self.work(2),))
         self.assertIn("Alpha Show", get("type=film"))
         self.assertNotIn("Gamma Tv", get("type=film"))
         # Genres AniList (ET entre eux) et 18+ (affiche floutée).
-        media = db.one("SELECT anilist_id FROM seasons WHERE series_id = ? AND anilist_id IS NOT NULL", (alpha,))["anilist_id"]
-        db.execute("UPDATE anilist_media SET genres = '[\"Action\", \"Comedy\"]', is_adult = 1 WHERE id = ?", (media,))
+        media = self.work(1)
+        db.execute("""UPDATE anilist_media SET genres = '["Action", "Comedy"]', is_adult = 1 WHERE id = ?""", (media,))
         text = get("genre=Action&genre=Comedy")
         self.assertIn("Alpha Show", text)
         self.assertIn("poster adult", text)
         self.assertNotIn("Alpha Show", get("genre=Action&genre=Drama"))
         # Ecchi : contenu limite, flouté aussi.
-        db.execute("UPDATE anilist_media SET genres = '[\"Ecchi\"]', is_adult = 0 WHERE id = ?", (media,))
+        db.execute("""UPDATE anilist_media SET genres = '["Ecchi"]', is_adult = 0 WHERE id = ?""", (media,))
         self.assertIn("poster adult", get("q=alpha"))
-        db.execute("UPDATE anilist_media SET genres = '[\"Action\", \"Comedy\"]', is_adult = 1 WHERE id = ?", (media,))
+        db.execute("""UPDATE anilist_media SET genres = '["Action", "Comedy"]', is_adult = 1 WHERE id = ?""", (media,))
         self.assertIn("Alpha Show", get("type=bogus&sort=zzz&status=x&decade=1800"))   # valeurs inconnues ignorées
         self.assertNotIn("Alpha Show", get("lang=va"))                       # langue absente
-        # Statut AniList, années, source.
+        # Statut AniList, années (œuvre de l'affiche), source.
         db.execute("UPDATE anilist_media SET status = 'RELEASING' WHERE id = ?", (media,))
         self.assertIn("Alpha Show", get("status=releasing"))
         self.assertNotIn("Alpha Show", get("status=finished&status=upcoming"))
-        year = db.one("SELECT year FROM series WHERE id = ?", (alpha,))["year"]
-        db.execute("UPDATE series SET year = 2015 WHERE id = ?", (alpha,))
+        cover = db.one("SELECT cover_media_id FROM franchises WHERE id = ?", (self.alpha,))["cover_media_id"]
+        db.execute("UPDATE anilist_media SET year = 2015 WHERE id = ?", (cover,))
         self.assertIn("Alpha Show", get("decade=2010&decade=1990"))
         self.assertNotIn("Alpha Show", get("decade=2020"))
-        db.execute("UPDATE series SET year = ? WHERE id = ?", (year, alpha))
         self.assertIn("Alpha Show", get("source=anime-sama"))
         self.assertNotIn("Alpha Show", get("source=franime"))
         # Colonne des tags : langues présentes dans le catalogue, pas d'OAV.
-        from apps.server.core import catalog as cat
-        cat._tags_cache["value"] = None
+        from apps.server.core import browse
+        browse._tags_cache["value"] = None
         html = self.http.get("/catalogue").get_data(as_text=True)
         self.assertIn('name="lang" value="vostfr"', html)
         self.assertNotIn('value="ova"', html)
         # VF1 / VF2 : un autre doublage, rangé sous le tag VF (pas de tag à part).
-        db.execute("UPDATE source_seasons SET lang = 'vf1' WHERE lang = 'vf' AND season_id IN "
-                   "(SELECT id FROM seasons WHERE series_id = ?)", (alpha,))
-        db.execute("UPDATE source_seasons SET lang = 'vf2' WHERE lang = 'vostfr' AND season_id IN "
-                   "(SELECT id FROM seasons WHERE series_id = ?)", (alpha,))
+        db.execute("UPDATE site_langs SET lang = 'vf2' WHERE lang = 'vostfr' AND site_season_id IN "
+                   "(SELECT ss.id FROM site_seasons ss JOIN site_pages sp ON sp.id = ss.site_page_id "
+                   "WHERE sp.franchise_id = ?)", (self.alpha,))
         self.assertIn("Alpha Show", get("lang=vf"))
-        cat._tags_cache["value"] = None
+        browse._tags_cache["value"] = None
         html = self.http.get("/catalogue").get_data(as_text=True)
         self.assertNotIn('value="vf1"', html)
         self.assertNotIn('value="vf2"', html)
         self.assertIn('title="Version française', html)
         self.assertIn('name="decade"', html)
 
-    def test_unindexed_is_hidden(self):
+    def test_unrecognized_is_hidden(self):
+        """Plan v3 : une franchise sans saison de site reconnue n'est pas affichée (elle attend dans
+        Admin -> Reconnaissance) ; une œuvre pas reconnue n'apparaît pas sur la fiche."""
         db = self.app.config["DB"]
-        gamma = db.one("SELECT id FROM series WHERE title LIKE 'Gamma%'")["id"]
-        db.execute("UPDATE seasons SET anilist_status = 'review' WHERE series_id = ?", (gamma,))
-        from apps.server.core.anilist import refresh_series_display
-        refresh_series_display(db, gamma)
+        gamma = self.franchises[db.one("SELECT id FROM series WHERE title LIKE 'Gamma%'")["id"]]
+        db.execute("UPDATE site_seasons SET match_state = 'pending', media_id = NULL WHERE site_page_id IN "
+                   "(SELECT id FROM site_pages WHERE franchise_id = ?)", (gamma,))
         self.assertNotIn("Gamma", self.http.get("/catalogue").get_data(as_text=True))
         self.assertEqual(self.http.get(f"/anime/{gamma}").status_code, 404)
-        # Une saison non associée d'une série indexée n'apparaît pas non plus.
-        alpha = db.one("SELECT id FROM series WHERE title = 'Alpha Show'")["id"]
-        db.execute("UPDATE seasons SET anilist_status = 'not_found' WHERE series_id = ? AND number = 2", (alpha,))
-        html = self.http.get(f"/anime/{alpha}").get_data(as_text=True)
+        db.execute("UPDATE site_seasons SET match_state = 'ignored', media_id = NULL WHERE media_id = ?", (self.work(2),))
+        html = self.http.get(f"/anime/{self.alpha}").get_data(as_text=True)
         self.assertNotIn("Saison 2", html)
-
-    def test_series_without_displayable_season_is_hidden(self):
-        db = self.app.config["DB"]
-        alpha = db.one("SELECT id FROM series WHERE title = 'Alpha Show'")["id"]
-        self.assertIn("Alpha Show", self.http.get("/catalogue").get_data(as_text=True))
-        # Toutes ses saisons associées n'ont plus aucun lien sur le site -> cachée partout.
-        db.execute("UPDATE episode_links SET status = 'stale' WHERE episode_id IN (SELECT e.id FROM episodes e "
-                   "JOIN seasons s ON s.id = e.season_id WHERE s.series_id = ?)", (alpha,))
+        db.execute("UPDATE franchises SET hidden = 1 WHERE id = ?", (self.alpha,))
         self.assertNotIn("Alpha Show", self.http.get("/catalogue").get_data(as_text=True))
-        self.assertEqual(self.http.get(f"/anime/{alpha}").status_code, 404)
-        counts = catalog.hidden_by_rule(db)
-        self.assertEqual(counts["no_visible_season"], 1)
-        self.assertIn("sans saison affichable", self.http.get("/admin/").get_data(as_text=True))
+
+    def test_old_series_link_redirects(self):
+        db = self.app.config["DB"]
+        old = db.one("SELECT id FROM series WHERE title = 'Alpha Show'")["id"]
+        response = self.http.get(f"/serie/{old}")
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response.headers["Location"].endswith(f"/anime/{self.alpha}"))
 
     def test_anime_page(self):
-        series_id = self.app.config["DB"].one("SELECT id FROM series WHERE title = 'Alpha Show'")["id"]
-        html = self.http.get(f"/anime/{series_id}").get_data(as_text=True)
+        html = self.http.get(f"/anime/{self.alpha}").get_data(as_text=True)
         self.assertIn("Saison 2", html)                      # dans le choix de saison
         self.assertIn("3 épisode(s)", html)                  # saison 1 par défaut
         self.assertIn("anime-sama.to/catalogue/alpha-show/", html)
-        season2 = self.app.config["DB"].one("SELECT id FROM seasons WHERE number = 2")["id"]
-        fragment = self.http.get(f"/anime/{series_id}/episodes?season={season2}&lang=vostfr").get_data(as_text=True)
-        self.assertTrue(fragment.lstrip().startswith("{#") is False and 'id="episodes"' in fragment)
-        self.assertIn("6 épisode(s)", fragment)              # parties 1 et 2 fusionnées
+        fragment = self.http.get(f"/anime/{self.alpha}/episodes?season={self.work(2)}&lang=vostfr").get_data(as_text=True)
+        self.assertIn('id="episodes"', fragment)
+        self.assertIn("6 épisode(s)", fragment)              # parties 1 et 2 du site : une seule œuvre
         self.assertIn("<strong>6.</strong>", fragment)
         self.assertEqual(self.http.get("/anime/9999").status_code, 404)
         self.assertIn("img/sources/anime-sama.png", html)              # logos des sites
         self.app.config["DB"].execute("UPDATE anilist_media SET site_url = 'https://anilist.co/anime/1'")
-        self.assertIn("img/sources/anilist.svg", self.http.get(f"/anime/{series_id}").get_data(as_text=True))
+        self.assertIn("img/sources/anilist.svg", self.http.get(f"/anime/{self.alpha}").get_data(as_text=True))
 
     def test_films_are_cards(self):
         db = self.app.config["DB"]
-        series_id = db.one("SELECT id FROM series WHERE title = 'Alpha Show'")["id"]
-        season2 = db.one("SELECT id FROM seasons WHERE series_id = ? AND number = 2", (series_id,))["id"]
-        db.execute("UPDATE seasons SET kind = 'film', label = 'Film 1' WHERE id = ?", (season2,))
-        html = self.http.get(f"/anime/{series_id}").get_data(as_text=True)
-        self.assertIn('data-open-film="%d"' % season2, html)            # carte du film
+        db.execute("UPDATE works SET kind = 'film' WHERE media_id = ?", (self.work(2),))
+        old_season2 = db.one("SELECT s.id FROM seasons s JOIN series r ON r.id = s.series_id "
+                             "WHERE r.title = 'Alpha Show' AND s.number = 2")["id"]
+        html = self.http.get(f"/anime/{self.alpha}").get_data(as_text=True)
+        self.assertIn("film-card", html)                                # carte du film
         episodes = html[html.index('id="episodes"'):html.index('class="films"')]
-        self.assertNotIn("Film 1", episodes)                            # pas dans le choix des saisons
-        # Une série qui n'a que des films : pas de rangée d'épisodes.
-        db.execute("UPDATE seasons SET kind = 'film' WHERE series_id = ?", (series_id,))
-        html = self.http.get(f"/anime/{series_id}").get_data(as_text=True)
+        self.assertNotIn(f'value="{self.work(2)}"', episodes)           # pas dans le choix des saisons
+        self.assertIn(f'data-film="{self.work(2)}"', html)
+        self.assertIn(f'data-open-film="{old_season2}"', html)          # transition : ajout par l'ancien catalogue
+        # Une franchise qui n'a que des films : pas de rangée d'épisodes.
+        db.execute("UPDATE works SET kind = 'film' WHERE franchise_id = ?", (self.alpha,))
+        html = self.http.get(f"/anime/{self.alpha}").get_data(as_text=True)
         self.assertNotIn('id="episodes"', html)
         self.assertIn("film-card", html)
 
@@ -422,7 +422,8 @@ class CataloguePagesTest(unittest.TestCase):
         self.assertNotIn("Inconnu", html)                                # pas indexé : pas affiché
         catalog.store_planning(db, 1, [PlanningItem(0, "alpha-show", "Alpha Show", "/catalogue/alpha-show/saison2/vostfr", "vostfr"),
                                        PlanningItem(0, "alpha-show", "Alpha Show", "/catalogue/alpha-show/saison2/vf", "vf")])
-        [card] = catalog.planning_week(db)[0]
+        from apps.server.core import browse
+        [card] = browse.planning_week(db)[0]
         self.assertEqual(card["langs"], ["vostfr", "vf"])    # une seule carte, deux langues
         self.assertEqual([s["lang"] for s in card["slots"]], ["vostfr", "vf"])   # une heure par langue
         catalog.store_planning(db, 1, [PlanningItem(0, "alpha-show", "Alpha Show", "/catalogue/alpha-show/saison2/vostfr",
@@ -451,7 +452,8 @@ class CataloguePagesTest(unittest.TestCase):
         self.assertEqual(response.status_code, 302)
         row = db.one("SELECT media_id, match_state FROM site_seasons WHERE id = ?", (season_id,))
         self.assertEqual((row["media_id"], row["match_state"]), (4242, "admin"))
-        self.assertEqual(db.one("SELECT title FROM franchises")["title"], "Zeta Show")
+        self.assertEqual(db.one("SELECT f.title FROM franchises f JOIN works w ON w.franchise_id = f.id "
+                                "WHERE w.media_id = 4242")["title"], "Zeta Show")
         history = db.one("SELECT id FROM match_history ORDER BY id DESC LIMIT 1")["id"]
         self.http.post(f"/admin/recognize/undo/{history}", headers=HEADERS, base_url=f"http://{HOST}")
         self.assertEqual(db.one("SELECT match_state FROM site_seasons WHERE id = ?", (season_id,))["match_state"],

@@ -70,9 +70,9 @@ PAGE_SIZE = 48
 @login_required
 def catalogue():
     """Catalogue et planning sur la même page : colonne de gauche (vue + tags), recherche, résultats."""
-    from apps.server.core.catalog import (
-        WEEKDAYS, clean_filters, filtered_series_ids, has_filters, planning_week, search_series, tag_counts,
-    )
+    # Plan v3 : catalogue et planning construits sur les franchises.
+    from apps.server.core.browse import filtered_ids, planning_week, search, tag_counts
+    from apps.server.core.catalog import WEEKDAYS, clean_filters, has_filters
     db = current_app.config["DB"]
     view = "planning" if request.args.get("view") == "planning" else "catalogue"
     query = (request.args.get("q") or "").strip()[:100]
@@ -80,13 +80,13 @@ def catalogue():
     context = {"view": view, "query": query, "filters": filters,
                "active": bool(query) or has_filters(filters)}
     if view == "planning":
-        week = planning_week(db, langs=filters["langs"], series_ids=filtered_series_ids(db, filters, query))
+        week = planning_week(db, langs=filters["langs"], franchise_ids=filtered_ids(db, filters, query))
         context.update(week=week, days=list(range(8)), weekdays=WEEKDAYS, today=time.localtime().tm_wday,
                        total=sum(len(v) for v in week.values()))
         partial = "_browse_planning.html"
     else:
         page = max(request.args.get("page", 1, type=int) or 1, 1)
-        rows, total = search_series(db, query, PAGE_SIZE, (page - 1) * PAGE_SIZE, filters)
+        rows, total = search(db, query, PAGE_SIZE, (page - 1) * PAGE_SIZE, filters)
         context.update(series=rows, total=total, page=page, pages=max((total + PAGE_SIZE - 1) // PAGE_SIZE, 1))
         partial = "_browse_catalogue.html"
     # HTMX (tags, recherche, pagination) : seulement les résultats.
@@ -110,11 +110,11 @@ def planning():
     return redirect(url_for("pages.catalogue", view="planning", **request.args.to_dict(flat=False)))
 
 
-def _episode_context(detail: dict, season_id: int | None, lang: str | None) -> dict:
-    """Saison et langue choisies (par défaut : la première saison, sa première langue)."""
-    from apps.server.core.catalog import episodes_for
+def _episode_context(detail: dict, media_id: int | None, lang: str | None) -> dict:
+    """Œuvre et langue choisies (par défaut : la première saison, sa première langue)."""
+    from apps.server.core.browse import episodes_for
     seasons = detail["seasons"]
-    current = next((s for s in seasons if s["season"]["id"] == season_id), seasons[0] if seasons else None)
+    current = next((s for s in seasons if s["season"]["id"] == media_id), seasons[0] if seasons else None)
     if current is None:
         return {"current": None, "lang": None, "episodes": []}
     langs = [l["lang"] for l in current["langs"]]
@@ -124,31 +124,41 @@ def _episode_context(detail: dict, season_id: int | None, lang: str | None) -> d
 
 
 def _split_films(detail: dict) -> dict:
-    """Refonte de la fiche : les films à part (cartes), les saisons / OAV / spéciaux en épisodes."""
+    """Les films à part (cartes), les saisons / OAV / spéciaux en épisodes."""
     films = [s for s in detail["seasons"] if s["season"]["kind"] == "film"]
     return {**detail, "seasons": [s for s in detail["seasons"] if s["season"]["kind"] != "film"],
             "films": films, "all_seasons": detail["seasons"]}
 
 
+def _franchise(franchise_id: int) -> dict:
+    from apps.server.core.browse import franchise_detail
+    detail = franchise_detail(current_app.config["DB"], franchise_id)
+    if detail is None or not detail["seasons"]:
+        abort(404)
+    return _split_films(detail)
+
+
 @bp.get("/anime/<int:series_id>")
 @login_required
 def anime(series_id: int):
-    from apps.server.core.catalog import series_detail
-    # Seulement ce qui est associé à AniList (D37). Le reste se vérifie dans l'admin
-    # (Indexation AniList, édition de la série).
-    detail = series_detail(current_app.config["DB"], series_id)
-    if detail is None or detail["series"]["anilist_id"] is None or not detail["seasons"]:   # D38
-        abort(404)
-    detail = _split_films(detail)
-    context = _episode_context(detail, request.args.get("season", type=int), request.args.get("lang"))
-    from apps.server.core.catalog import airing_season_ids
+    """Fiche d'un anime = sa franchise (plan v3). `series_id` est l'ID de la franchise."""
+    from apps.server.core.browse import airing_works
     from apps.shared.config_schema import LANGS
-    airing = airing_season_ids(current_app.config["DB"], series_id)
-    # Popup « Ajouter » : saisons, leurs langues, et « suivre » seulement pour une saison au planning.
-    add_seasons = [{"id": s["season"]["id"], "label": s["season"]["label"], "kind": s["season"]["kind"],
-                    "title": s["media_title"] or s["season"]["label"],
-                    "airing": s["season"]["id"] in airing,
-                    "langs": [l["lang"] for l in s["langs"] if l["lang"] in LANGS]} for s in detail["all_seasons"]]
+    detail = _franchise(series_id)
+    context = _episode_context(detail, request.args.get("season", type=int), request.args.get("lang"))
+    airing = airing_works(current_app.config["DB"], series_id)
+    # Popup « Ajouter » (transition, jusqu'à l'étape 7) : chaque œuvre passe par sa saison de l'ancien
+    # catalogue, que les clients suivent encore. Une œuvre sans saison dans l'ancien catalogue ne
+    # peut pas encore être ajoutée.
+    add_seasons = []
+    for s in detail["all_seasons"]:
+        old = s["old"]
+        if not old:
+            continue
+        add_seasons.append({"id": old["season_id"], "series_id": old["series_id"], "label": s["season"]["label"],
+                            "kind": s["season"]["kind"], "title": s["media_title"] or s["season"]["label"],
+                            "work_id": s["season"]["id"], "airing": s["season"]["id"] in airing,
+                            "langs": [l for l in old["langs"] if l in LANGS]})
     return render_template("anime.html", **detail, **context, add_seasons=[s for s in add_seasons if s["langs"]],
                            js_messages=("action.", "error."))
 
@@ -156,15 +166,22 @@ def anime(series_id: int):
 @bp.get("/anime/<int:series_id>/episodes")
 @login_required
 def anime_episodes(series_id: int):
-    """Fragment HTMX : sélecteurs saison / langue + rangée d'épisodes."""
-    from apps.server.core.catalog import series_detail
-    detail = series_detail(current_app.config["DB"], series_id)
-    if detail is None or detail["series"]["anilist_id"] is None or not detail["seasons"]:   # D38
-        abort(404)
-    detail = _split_films(detail)
+    """Fragment HTMX : sélecteurs œuvre / langue + rangée d'épisodes."""
+    detail = _franchise(series_id)
     context = _episode_context(detail, request.args.get("season", type=int), request.args.get("lang"))
-    # Changement de saison : les images du haut suivent (remplacées hors du fragment, HTMX « oob »).
     return render_template("_anime_episodes.html", **detail, **context, oob_hero=True)
+
+
+@bp.get("/serie/<int:old_series_id>")
+@login_required
+def old_series(old_series_id: int):
+    """Transition : lien vers une série de l'ancien catalogue (clients, admin) -> sa franchise."""
+    row = current_app.config["DB"].one(
+        "SELECT w.franchise_id FROM seasons s JOIN works w ON w.media_id = s.anilist_id "
+        "WHERE s.series_id = ? AND s.anilist_status IN ('matched', 'manual') LIMIT 1", (old_series_id,))
+    if row is None:
+        abort(404)
+    return redirect(url_for("pages.anime", series_id=row["franchise_id"]))
 
 
 @bp.get("/claim/<int:client_id>")

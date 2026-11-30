@@ -23,7 +23,7 @@
   const LIVE = { queued: "…", running: "⟳", waiting_links: "⏸", failed: "!" };
 
   function wanted() {
-    return document.querySelector("[data-episode-id], [data-series-id], #add-dialog, [data-client-page], "
+    return document.querySelector("[data-episode-id], [data-series-id], [data-series-ids], #add-dialog, [data-client-page], "
                                   + "[data-requests-count]") !== null;
   }
 
@@ -126,11 +126,13 @@
       }
       if (note) note.textContent = label ? " · " + label : "";
     });
-    root.querySelectorAll("[data-series-id]").forEach((card) => {
-      const id = parseInt(card.dataset.seriesId, 10);
+    root.querySelectorAll("[data-series-id], [data-series-ids]").forEach((card) => {
+      // Une franchise (plan v3) regroupe plusieurs séries de l'ancien catalogue : data-series-ids.
+      const ids = (card.dataset.seriesIds !== undefined ? card.dataset.seriesIds : card.dataset.seriesId || "")
+        .split(",").filter(Boolean).map((v) => parseInt(v, 10));
       const badge = card.querySelector("[data-series-state]");
       if (!badge) return;
-      const has = state.series.has(id), followed = state.followed.has(id);
+      const has = ids.some((id) => state.series.has(id)), followed = ids.some((id) => state.followed.has(id));
       badge.hidden = !(has || followed);
       badge.className = "poster-badge" + (has ? "" : " followed");
       badge.textContent = has ? "✓" : t("cstate.followed");

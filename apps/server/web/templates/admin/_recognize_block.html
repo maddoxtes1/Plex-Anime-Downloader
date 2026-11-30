@@ -62,7 +62,7 @@
       {% if detail and s.media_id %}
       <form method="post" action="{{ url_for('admin.recognize_decide', season_id=s.id) }}" class="inline-form" title="{{ t('recognize.offset_help') }}">
         <input type="hidden" name="action" value="offset"><input type="hidden" name="next" value="{{ back }}">
-        <input name="offset" type="number" min="0" value="{{ s.episode_offset }}" aria-label="{{ t('recognize.set_offset') }}">
+        <input name="offset" type="number" value="{{ s.episode_offset }}" aria-label="{{ t('recognize.set_offset') }}">
         <button type="submit" class="small-button">{{ t("recognize.set_offset") }}</button>
       </form>
       {% endif %}

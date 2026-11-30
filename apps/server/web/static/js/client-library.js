@@ -72,7 +72,7 @@
       const catalog = node.querySelector("[data-catalog]");
       if (item.series_id) {
         const a = document.createElement("a");
-        a.href = `/anime/${item.series_id}`;
+        a.href = `/serie/${item.series_id}`;
         a.textContent = t("library.in_catalog").replace("{n}", item.present);
         catalog.appendChild(a);
       } else {

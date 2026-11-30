@@ -30,6 +30,7 @@
       const auto = section.querySelector("[data-auto]");
       section.querySelectorAll("[data-lang]:checked").forEach((box) => {
         out.push({ season_id: parseInt(pick.dataset.seasonPick, 10), lang: box.dataset.lang,
+                   series_id: parseInt(section.dataset.series || seriesId, 10),
                    mode: auto && auto.checked ? "auto" : "once", kind: section.dataset.kind || "tv" });
       });
     });
@@ -46,10 +47,11 @@
   /* Ce que le client suit déjà pour cette série (copie chiffrée, si ouverte). */
   function showExisting(state) {
     if (!state) return;
-    const mine = (state.raw.watchlist || []).filter((w) => w.series_id === seriesId);
     dialog.querySelectorAll(".add-season").forEach((section) => {
       const seasonId = parseInt(section.dataset.season, 10);
-      const rows = mine.filter((w) => w.season_id === seasonId || w.season_id === null);
+      const series = parseInt(section.dataset.series || seriesId, 10);
+      const rows = (state.raw.watchlist || []).filter((w) => w.series_id === series
+        && (w.season_id === seasonId || w.season_id === null));
       const line = section.querySelector("[data-existing]");
       line.hidden = rows.length === 0;
       line.textContent = rows.length ? t("add.already").replace("{what}", rows.map((w) =>
@@ -105,7 +107,7 @@
     try {
       for (const choice of list) {
         const result = await A.send(dialog, clientId, "watchlist.add", {
-          series_id: seriesId, season_id: choice.season_id, lang: choice.lang, mode: choice.mode,
+          series_id: choice.series_id, season_id: choice.season_id, lang: choice.lang, mode: choice.mode,
           kind: choice.kind, title, library_folder: "",
         });
         pending = pending || Boolean(result.pending);

@@ -3,7 +3,7 @@
 {% block title %}{{ series.title }}{% endblock %}
 {% block admin_content %}
 <p><a href="{{ url_for('admin.series_list') }}">← {{ t("admin.tab.series") }}</a> ·
-   {% if series.anilist_id %}<a href="{{ url_for('pages.anime', series_id=series.id) }}">{{ t("edit.view_page") }}</a>{% else %}<span class="muted">{{ t("edit.not_indexed") }}</span>{% endif %} ·
+   {% if series.anilist_id %}<a href="{{ url_for('pages.old_series', old_series_id=series.id) }}">{{ t("edit.view_page") }}</a>{% else %}<span class="muted">{{ t("edit.not_indexed") }}</span>{% endif %} ·
    <a href="{{ url_for('admin.history') }}">{{ t("admin.tab.history") }}</a></p>
 
 <section class="card edit-block">
