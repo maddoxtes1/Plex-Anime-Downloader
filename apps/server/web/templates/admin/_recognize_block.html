@@ -1,0 +1,94 @@
+{# Une fiche de site dans l'admin « Reconnaissance » : infos du site, liens de chaque saison,
+   état, candidats et gestes. `view` = recognize.page_view ; `detail` = page de la fiche (on peut
+   tout changer, y compris les choix automatiques) ; `back` = où revenir après un choix. #}
+{% from "_media_links.html" import media_links, source_logo %}
+{% macro recognize_block(view, detail=False, back="") %}
+{% set p = view.page %}{% set info = view.info %}
+<article class="row review">
+  <div class="row-main">
+    {{ source_logo(p.source_name) }}
+    <strong>{% if detail %}{{ p.title }}{% else %}<a href="{{ url_for('admin.recognize_page', page_id=p.id) }}">{{ p.title }}</a>{% endif %}</strong>
+    <a class="small" href="{{ view.url }}" target="_blank" rel="noopener noreferrer">{{ t("recognize.site_page") }} ↗</a>
+    {% if info.kitsu %}<a class="small" href="{{ info.kitsu }}" target="_blank" rel="noopener noreferrer">{{ t("recognize.kitsu") }} ↗</a>{% endif %}
+    {% if view.franchise %}<span class="badge">{{ view.franchise.title }}</span>
+    {% else %}<span class="badge status-offline">{{ t("recognize.no_franchise") }}</span>{% endif %}
+  </div>
+  {% if info %}
+  <div class="row-meta small muted">
+    {% if info.format %}{{ info.format }}{% endif %}
+    {% if info.start %} · {{ t("recognize.dates", start=info.start, end=info.end or "…") }}{% endif %}
+    {% if info.status %} · {{ info.status }}{% endif %}
+    {% if info.titles %}<br>{{ t("recognize.other_titles") }} : {{ info.titles|join(" · ") }}{% endif %}
+    {% if info.seasons %}<br>{{ t("recognize.site_seasons") }} : {% for s in info.seasons %}{{ s.title }} ({{ t("recognize.episodes", n=s.episodes) }}){% if not loop.last %} · {% endif %}{% endfor %}{% endif %}
+  </div>
+  {% endif %}
+  {% for entry in view.seasons %}{% set s = entry.season %}
+  <div class="recognize-season">
+    <div class="row-meta small">
+      <strong>{{ s.label }}</strong> · {{ s.kind }} · {{ t("recognize.episodes", n=s.episode_count) }}
+      <span class="badge status-{{ 'ok' if s.match_state in ('auto', 'admin') else 'paused' if s.match_state == 'pending' else 'offline' }}">{{ t("recognize.state." ~ s.match_state) }}</span>
+      {% if entry.work %}→ <strong>{{ entry.work_title }}</strong> ({{ entry.work.format or "?" }} · {{ entry.work.year or "?" }} · {{ entry.work.episodes or "?" }} ép.){% if s.episode_offset %} · {{ t("recognize.offset", n=s.episode_offset) }}{% endif %} {{ media_links(entry.work) }}{% endif %}
+      <br>{% for l in entry.langs %}<a href="{{ l.url }}" target="_blank" rel="noopener noreferrer">{{ l.lang|upper }} · {{ t("recognize.episodes", n=l.episodes) }} ↗</a>{% if not loop.last %} · {% endif %}{% endfor %}
+    </div>
+    {% if s.match_state == "pending" or detail %}
+    {% if entry.candidates %}
+    <div class="candidates">
+      {% for c in entry.candidates %}
+      <form method="post" action="{{ url_for('admin.recognize_decide', season_id=s.id) }}" class="candidate {% if c.media.id == s.media_id %}proposed{% elif loop.first and s.match_state == 'pending' %}proposed{% endif %}">
+        {% if c.media.cover_url %}<img src="{{ c.media.cover_url }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% endif %}
+        <span class="small"><strong>{{ c.title }}</strong><br>{{ c.media.format or "?" }} · {{ c.media.year or "?" }} · {{ c.media.episodes or "?" }} ép.</span>
+        {% if c.score is not none %}<span class="badge">{{ t("anilist.score", n=c.score) }}</span>{% endif %}
+        {{ media_links(c.media) }}
+        <input type="hidden" name="action" value="choose">
+        <input type="hidden" name="media_id" value="{{ c.media.id }}">
+        <input type="hidden" name="next" value="{{ back }}">
+        {% if c.media.id == s.media_id %}<span class="badge status-ok">{{ t("recognize.current") }}</span>
+        {% else %}<button type="submit" class="small-button">{{ t("recognize.choose") if s.match_state == "pending" else t("recognize.change") }}</button>{% endif %}
+      </form>
+      {% endfor %}
+    </div>
+    {% else %}<p class="small muted">{{ t("recognize.no_candidates") }}</p>{% endif %}
+    <form method="post" action="{{ url_for('admin.recognize_decide', season_id=s.id) }}" class="inline-form">
+      <input type="hidden" name="action" value="search"><input type="hidden" name="next" value="{{ back }}">
+      <input type="search" name="query" value="{{ entry.query }}" aria-label="{{ t('recognize.search_anilist') }}" required>
+      <button type="submit" class="small-button">{{ t("recognize.search_anilist") }}</button>
+    </form>
+    <div class="row-actions">
+      <form method="post" action="{{ url_for('admin.recognize_decide', season_id=s.id) }}" class="inline-form">
+        <input type="hidden" name="action" value="manual"><input type="hidden" name="next" value="{{ back }}">
+        <input name="manual_id" placeholder="{{ t('recognize.manual_placeholder') }}" required>
+        <button type="submit" class="small-button">{{ t("recognize.manual") }}</button>
+      </form>
+      {% if detail and s.media_id %}
+      <form method="post" action="{{ url_for('admin.recognize_decide', season_id=s.id) }}" class="inline-form" title="{{ t('recognize.offset_help') }}">
+        <input type="hidden" name="action" value="offset"><input type="hidden" name="next" value="{{ back }}">
+        <input name="offset" type="number" min="0" value="{{ s.episode_offset }}" aria-label="{{ t('recognize.set_offset') }}">
+        <button type="submit" class="small-button">{{ t("recognize.set_offset") }}</button>
+      </form>
+      {% endif %}
+      {% for action, key, cls in (("pending", "recognize.retry", ""), ("unknown", "recognize.unknown", ""), ("ignored", "recognize.ignore", "danger")) %}
+      {% if s.match_state != action %}
+      <form method="post" action="{{ url_for('admin.recognize_decide', season_id=s.id) }}">
+        <input type="hidden" name="action" value="{{ action }}"><input type="hidden" name="next" value="{{ back }}">
+        <button type="submit" class="small-button {{ cls }}">{{ t(key) }}</button>
+      </form>
+      {% endif %}
+      {% endfor %}
+    </div>
+    {% endif %}
+    {% if detail and entry.history %}
+    <ul class="small muted recognize-history">
+      {% for h in entry.history %}
+      <li>{{ h.ts|datetime }} · {{ t("recognize.actor." ~ h.actor) }} → {{ h.new_title or t("recognize.state." ~ h.new_state) }}
+        {% if h.actor != "undo" and loop.first %}
+        <form method="post" action="{{ url_for('admin.recognize_undo', history_id=h.id) }}" class="inline">
+          <input type="hidden" name="next" value="{{ back }}"><button type="submit" class="link-button">{{ t("recognize.undo") }}</button>
+        </form>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </div>
+  {% endfor %}
+</article>
+{% endmacro %}

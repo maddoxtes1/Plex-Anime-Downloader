@@ -456,6 +456,24 @@ class CataloguePagesTest(unittest.TestCase):
         self.http.post(f"/admin/recognize/undo/{history}", headers=HEADERS, base_url=f"http://{HOST}")
         self.assertEqual(db.one("SELECT match_state FROM site_seasons WHERE id = ?", (season_id,))["match_state"],
                          "pending")
+        # Revenir sur n'importe quel choix : recherche, page de la fiche, changer, décalage.
+        db.execute("INSERT INTO anilist_media (id, title_romaji, format, episodes, updated_at, relations, "
+                   "details_version) VALUES (4343, 'Zeta Show 2', 'TV', 12, 9999999999, '[]', 99)")
+        self.http.post(f"/admin/recognize/{season_id}", data={"action": "manual", "manual_id": "https://anilist.co/anime/4242/x"},
+                       headers=HEADERS, base_url=f"http://{HOST}")
+        self.assertIn("Zeta", self.http.get("/admin/recognize?q=zeta").get_data(as_text=True))
+        page = self.http.get(f"/admin/recognize/page/{page_id}").get_data(as_text=True)
+        self.assertIn("/catalogue/zeta/", page)                                  # lien vers la fiche du site
+        self.assertIn('name="query" value="zeta"', page)                          # recherche AniList modifiable
+        self.assertIn("Zeta Show", page)
+        response = self.http.post(f"/admin/recognize/{season_id}",
+                                  data={"action": "choose", "media_id": "4343", "next": f"/admin/recognize/page/{page_id}"},
+                                  headers=HEADERS, base_url=f"http://{HOST}")
+        self.assertTrue(response.headers["Location"].endswith(f"/admin/recognize/page/{page_id}"))
+        self.assertEqual(db.one("SELECT media_id FROM site_seasons WHERE id = ?", (season_id,))["media_id"], 4343)
+        self.http.post(f"/admin/recognize/{season_id}", data={"action": "offset", "offset": "3"},
+                       headers=HEADERS, base_url=f"http://{HOST}")
+        self.assertEqual(db.one("SELECT episode_offset FROM site_seasons WHERE id = ?", (season_id,))["episode_offset"], 3)
 
     def test_admin_crawlers(self):
         self.assertEqual(self.http.get("/admin/crawlers").status_code, 200)

@@ -120,7 +120,23 @@ def parse_series(anime: dict) -> SeriesDetails:
             label=f"{LABELS[kind]} {number}", path=f"/anime/{slug}?s={number}", lang=LANGS[langs[0]], number=number,
             kind=kind, anime_id=anime_id, index=index, slug=slug, tag=tag)
     return SeriesDetails(key=str(anime_id), title=title, path=f"/anime/{slug}?anime_id={anime_id}",
-                         seasons=[seasons[k] for k in sorted(seasons)])
+                         seasons=[seasons[k] for k in sorted(seasons)], info=series_info(anime))
+
+
+def series_info(anime: dict) -> dict:
+    """Ce que FrAnime dit de la fiche (pour l'admin) : format, dates, statut, autres titres, Kitsu."""
+    titles = []
+    for value in [anime.get("title"), anime.get("titleO"), *((anime.get("titles") or {}).values())]:
+        value = str(value or "").strip()
+        if value and value not in titles:
+            titles.append(value)
+    kitsu = re.search(r"/anime/(\d+)", str(anime.get("source_url") or ""))
+    info = {"format": anime.get("format"), "start": anime.get("startDate"), "end": anime.get("endDate"),
+            "status": anime.get("status"), "titles": titles[:6], "image": anime.get("affiche_small"),
+            "kitsu": f"https://kitsu.app/anime/{kitsu.group(1)}" if kitsu else None,
+            "seasons": [{"title": s.get("title"), "episodes": len(s.get("episodes") or [])}
+                        for s in (anime.get("saisons") or [])][:30]}
+    return {k: v for k, v in info.items() if v}
 
 
 def parse_season_lang(anime: dict, season: FranimeSeasonRef, lang: str) -> SeasonLangPage | None:

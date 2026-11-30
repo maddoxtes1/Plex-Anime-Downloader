@@ -215,6 +215,16 @@ class RecognizeTest(unittest.TestCase):
         self.assertEqual(first["number"], 1)                                      # épisode 3 du site = épisode 1
         self.assertEqual(self.state(ids["Saison 2"]), (19163, "admin"))
 
+    def test_admin_search_with_own_text(self):
+        bullet, ids = self.page(FRANIME, "9001", "Date A Bullet", [("Saison 1", "/b/s1", "tv", 1, 1, 1)])
+        self.assertEqual(rc.default_query(self.db, ids["Saison 1"]), "date a bullet")
+        found = rc.search_for_season(self.db, self.client, ids["Saison 1"], "Date A Bullet Nightmare or Queen", NOW)
+        self.assertEqual(found[0][0], 121034)
+        candidates = json.loads(self.db.one("SELECT candidates FROM site_seasons WHERE id = ?",
+                                            (ids["Saison 1"],))["candidates"])
+        self.assertEqual(candidates[0][0], 121034)                                 # proposé en premier
+        self.assertEqual(self.state(ids["Saison 1"]), (None, "pending"))           # rien n'est décidé
+
     def test_anchor_not_found_waits(self):
         page_id, ids = self.page(ANIME_SAMA, "zzz-inconnu", "Zzz", [("Saison 1", "/zzz/saison1", "tv", 1, 1, 12),
                                                                     ("Saison 2", "/zzz/saison2", "tv", 2, 1, 12)])

@@ -1,0 +1,7 @@
+{% extends "admin/_layout.html" %}
+{% from "admin/_recognize_block.html" import recognize_block with context %}
+{% block title %}{{ view.page.title }} · {{ t("admin.tab.recognize") }}{% endblock %}
+{% block admin_content %}
+<p><a href="{{ url_for('admin.recognize') }}">{{ t("recognize.back") }}</a></p>
+<div class="table">{{ recognize_block(view, detail=True, back=url_for('admin.recognize_page', page_id=view.page.id)) }}</div>
+{% endblock %}

@@ -76,6 +76,8 @@ class SeriesDetails:
     title: str                    # nom provisoire
     path: str
     seasons: list[SeasonRef]
+    # Infos du site pour aider l'admin à reconnaître (dates, format, autres titres, lien Kitsu…).
+    info: dict = field(default_factory=dict)
 
 
 @dataclass

@@ -165,6 +165,9 @@ label.checkbox input { width: auto; }
 /* --- Indexation AniList --------------------------------------------------- */
 .recognize-season { display: grid; gap: .5rem; padding: .6rem 0; border-top: 1px solid var(--border); }
 .recognize-season:first-of-type { border-top: 0; }
+.recognize-history { margin: 0; padding-left: 1.1rem; }
+.recognize-history form.inline { display: inline; }
+.link-button { background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; text-decoration: underline; font: inherit; }
 .candidates { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: .5rem; }
 .candidate { display: grid; grid-template-columns: 48px 1fr; gap: .25rem .6rem; align-items: center;
   padding: .5rem; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); }

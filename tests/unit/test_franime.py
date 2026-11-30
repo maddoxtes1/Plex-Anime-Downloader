@@ -113,6 +113,8 @@ class ParseTest(unittest.TestCase):
                           ("/api/anime/13209/0/0/vo/2", page.episodes[0][2].host)])
         vf = fr.parse_season_lang(ANIMES[0], details.seasons[0], "vf")
         self.assertEqual(vf.episode_count, 1)                  # l'épisode 2 n'existe pas en VF
+        self.assertEqual(details.info["seasons"][0], {"title": "Saison 1", "episodes": 2})   # pour l'admin
+        self.assertIn("Black Clover", details.info["titles"])
         [ova] = fr.parse_series(ANIMES[1]).seasons
         self.assertEqual((ova.kind, ova.number, ova.label), ("ova", 1, "OAV 1"))
 

@@ -282,8 +282,26 @@ def anilist_decide(season_id: int):
 def recognize():
     from apps.server.core import recognize as rc
     db = _db()
-    return render_template("admin/recognize.html", queue=rc.review_queue(db), stats=rc.stats(db),
-                           recent=rc.recent_decisions(db))
+    query = (request.args.get("q") or "").strip()[:100]
+    return render_template("admin/recognize.html", queue=[] if query else rc.review_queue(db), stats=rc.stats(db),
+                           recent=[] if query else rc.recent_decisions(db), query=query,
+                           results=rc.search_pages(db, query) if query else [])
+
+
+@bp.get("/recognize/page/<int:page_id>")
+@admin_required
+def recognize_page(page_id: int):
+    from apps.server.core import recognize as rc
+    view = rc.page_view(_db(), page_id, all_works=True)
+    if view is None:
+        return redirect(url_for("admin.recognize"))
+    return render_template("admin/recognize_page.html", view=view)
+
+
+def _recognize_back():
+    """Retour après un choix : la page de la fiche si on en vient, sinon la file."""
+    target = request.form.get("next") or ""
+    return redirect(target if target.startswith("/admin/recognize") else url_for("admin.recognize"))
 
 
 @bp.post("/recognize/<int:season_id>")
@@ -309,13 +327,22 @@ def recognize_decide(season_id: int):
             rc.approve(db, client, season_id, int(match.group(1)), g.user["id"])
         elif action in ("unknown", "ignored", "pending"):
             rc.set_state(db, season_id, action, g.user["id"])
+        elif action == "search":
+            if client is None:
+                from apps.server.core.anilist import AniListClient
+                client = AniListClient()
+            rc.search_for_season(db, client, season_id, request.form.get("query") or "")
+            flash("recognize.searched")
+            return _recognize_back()
+        elif action == "offset":
+            rc.set_offset(db, season_id, int(request.form.get("offset") or 0), g.user["id"])
         else:
             raise ValueError(action)
         flash("recognize.saved")
     except Exception:  # AniList injoignable, ID inconnu, saison disparue…
         current_app.logger.exception("Reconnaissance : choix refusé")
         flash("recognize.error")
-    return redirect(url_for("admin.recognize"))
+    return _recognize_back()
 
 
 @bp.post("/recognize/undo/<int:history_id>")
@@ -329,7 +356,7 @@ def recognize_undo(history_id: int):
         flash("recognize.undone")
     except ValueError:
         flash("recognize.error")
-    return redirect(url_for("admin.recognize"))
+    return _recognize_back()
 
 
 @bp.post("/merges/<int:merge_id>")

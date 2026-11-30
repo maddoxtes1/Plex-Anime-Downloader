@@ -14,6 +14,7 @@ rejoignent `player_urls` dès que la saison est reconnue (`rebind_season`).
 """
 from __future__ import annotations
 
+import json
 import time
 
 from apps.server.scrapers.base import SeasonLangPage, SeasonRef, SeriesDetails
@@ -25,11 +26,13 @@ from apps.shared.hosts import host_of, is_supported, is_supported_host
 
 def store_page(db: Database, source_id: int, details: SeriesDetails, now: int | None = None) -> int:
     now = now or int(time.time())
+    info = json.dumps(getattr(details, "info", None) or {}, ensure_ascii=False)
     db.execute(
-        "INSERT INTO site_pages (source_id, key, path, title, first_seen, last_seen) VALUES (?, ?, ?, ?, ?, ?) "
+        "INSERT INTO site_pages (source_id, key, path, title, info, first_seen, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?) "
         "ON CONFLICT(source_id, key) DO UPDATE SET path = excluded.path, title = excluded.title, "
+        "info = CASE WHEN excluded.info = '{}' THEN site_pages.info ELSE excluded.info END, "
         "last_seen = excluded.last_seen",
-        (source_id, details.key, details.path, details.title, now, now))
+        (source_id, details.key, details.path, details.title, info, now, now))
     page_id = db.one("SELECT id FROM site_pages WHERE source_id = ? AND key = ?", (source_id, details.key))["id"]
     db.execute("UPDATE planning SET site_page_id = ? WHERE source_id = ? AND source_key = ?",
                (page_id, source_id, details.key))

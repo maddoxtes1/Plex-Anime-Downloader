@@ -460,6 +460,48 @@ def approve(db: Database, client: AniListClient | None, season_id: int, media_id
     recognize_page(db, client, season["site_page_id"], now)
 
 
+def default_query(db: Database, season_id: int) -> str:
+    """Recherche AniList proposée pour une saison (celle que l'ancre ferait)."""
+    row = db.one("SELECT ss.number, ss.kind, ss.label, sp.key, sp.title FROM site_seasons ss "
+                 "JOIN site_pages sp ON sp.id = ss.site_page_id WHERE ss.id = ?", (season_id,))
+    if row is None:
+        return ""
+    name = search_name(row)
+    label = normalize(row["label"])
+    if label and not GENERIC_LABEL.match(label):
+        return f"{name} {label}" if name not in label else label
+    return query_for(name, row["number"]) if row["kind"] == "tv" else name
+
+
+def search_for_season(db: Database, client: AniListClient, season_id: int, text: str,
+                      now: int | None = None) -> list:
+    """Recherche AniList faite par l'admin (texte modifiable) : les résultats deviennent les candidats
+    de la saison (en premier), notés comme d'habitude. Ne décide rien."""
+    now = int(time.time()) if now is None else now
+    text = (text or "").strip()[:200]
+    if not text:
+        raise ValueError("recherche vide")
+    season = db.one(
+        "SELECT ss.*, IFNULL((SELECT MAX(sl.episode_count) FROM site_langs sl WHERE sl.site_season_id = ss.id), 0) "
+        "AS episode_count FROM site_seasons ss WHERE ss.id = ?", (season_id,))
+    if season is None:
+        raise ValueError("saison inconnue")
+    db.execute("DELETE FROM anilist_searches WHERE query = ?", (text,))      # toujours une recherche fraîche
+    ids = cached_search(db, client, text)
+    name = normalize(text)
+    scored = []
+    for rank, media_id in enumerate(ids):
+        media = _media(db, media_id)
+        if media:
+            scored.append([media_id, score_candidate(name, season["number"], season["episode_count"], media, rank,
+                                                     season["kind"])])
+    scored.sort(key=lambda c: c[1], reverse=True)
+    previous = [c for c in json.loads(season["candidates"] or "[]") if c[0] not in {m for m, _ in scored}]
+    db.execute("UPDATE site_seasons SET candidates = ?, checked_at = COALESCE(checked_at, ?) WHERE id = ?",
+               (json.dumps((scored + previous)[:12]), now, season_id))
+    return scored
+
+
 def set_state(db: Database, season_id: int, state: str, user_id: int | None, now: int | None = None) -> None:
     """`unknown` (pas sur AniList), `ignored`, ou `pending` (à refaire)."""
     if state not in ("unknown", "ignored", "pending"):
@@ -496,28 +538,65 @@ def undo(db: Database, history_id: int, user_id: int | None, now: int | None = N
 
 # --- Admin : listes -----------------------------------------------------------------------------------
 
+def page_view(db: Database, page_id: int, all_works: bool = False) -> dict | None:
+    """Tout ce qu'il faut à l'admin pour une fiche de site : infos du site, liens de chaque saison
+    (par langue, avec le nombre d'épisodes), état et œuvre de chaque saison, candidats, historique.
+    `all_works` : propose aussi toutes les œuvres de la franchise (pour changer un choix)."""
+    page = _page(db, page_id)
+    if page is None:
+        return None
+    base = db.one("SELECT base_url FROM sources WHERE id = ?", (page["source_id"],))["base_url"].rstrip("/")
+    franchise = db.one("SELECT * FROM franchises WHERE id = ?", (page["franchise_id"],)) if page["franchise_id"] else None
+    try:
+        info = json.loads(page["info"] or "{}")
+    except (ValueError, KeyError, IndexError):
+        info = {}
+    seasons = []
+    for s in _seasons(db, page_id):
+        ids = [media_id for media_id, _score in json.loads(s["candidates"] or "[]")]
+        scores = dict((m, sc) for m, sc in json.loads(s["candidates"] or "[]"))
+        if all_works and franchise:
+            ids += [w["media_id"] for w in fr.works_of(db, franchise["id"]) if w["media_id"] not in ids]
+        candidates = []
+        for media_id in ids[: (40 if all_works else 6)]:
+            media = _media(db, media_id)
+            if media:
+                candidates.append({"media": media, "score": scores.get(media_id), "title": best_title(media)})
+        langs = [{"lang": l["lang"], "episodes": l["episode_count"],
+                  "url": base + l["path"] + ("" if "?" in l["path"] else "/")}
+                 for l in db.all("SELECT lang, path, episode_count FROM site_langs WHERE site_season_id = ? "
+                                 "ORDER BY lang", (s["id"],))]
+        history = db.all("SELECT h.*, COALESCE(m.title_english, m.title_romaji) AS new_title FROM match_history h "
+                         "LEFT JOIN anilist_media m ON m.id = h.new_media_id WHERE h.site_season_id = ? "
+                         "ORDER BY h.id DESC LIMIT 5", (s["id"],))
+        work = _media(db, s["media_id"]) if s["media_id"] else None
+        seasons.append({"season": s, "candidates": candidates, "langs": langs, "history": history,
+                        "work": work, "work_title": best_title(work) if work else None,
+                        "query": default_query(db, s["id"])})
+    return {"page": page, "url": base + page["path"], "info": info, "franchise": franchise, "seasons": seasons}
+
+
 def review_queue(db: Database, limit: int = 40):
-    """Pages qui ont des saisons à vérifier, avec leurs candidats."""
+    """Pages qui ont des saisons à vérifier, avec leurs candidats, liens et infos du site."""
     pages = db.all(
         "SELECT DISTINCT sp.id FROM site_seasons ss JOIN site_pages sp ON sp.id = ss.site_page_id "
         "WHERE ss.match_state = 'pending' AND ss.checked_at IS NOT NULL ORDER BY sp.franchise_id IS NULL, sp.id "
         "LIMIT ?", (limit,))
-    out = []
-    for p in pages:
-        page = _page(db, p["id"])
-        seasons = []
-        for s in _seasons(db, p["id"]):
-            candidates = []
-            for media_id, score in json.loads(s["candidates"] or "[]")[:6]:
-                media = _media(db, media_id)
-                if media:
-                    candidates.append({"media": media, "score": score, "title": best_title(media)})
-            seasons.append({"season": s, "candidates": candidates,
-                            "work_title": _work_title(db, s["media_id"]) if s["media_id"] else None})
-        franchise = db.one("SELECT * FROM franchises WHERE id = ?", (page["franchise_id"],)) \
-            if page["franchise_id"] else None
-        out.append({"page": page, "franchise": franchise, "seasons": seasons})
-    return out
+    return [view for p in pages if (view := page_view(db, p["id"])) is not None]
+
+
+def search_pages(db: Database, query: str, limit: int = 50):
+    """Fiches de site par titre, clé, ou titre AniList d'une de leurs œuvres (pour revenir sur un choix)."""
+    like = f"%{query.strip()}%"
+    return db.all(
+        "SELECT sp.id, sp.title, sp.key, s.name AS source_name, f.title AS franchise_title, "
+        "SUM(ss.match_state IN ('auto', 'admin')) AS recognized, COUNT(ss.id) AS seasons, "
+        "SUM(ss.match_state = 'pending') AS pending FROM site_pages sp JOIN sources s ON s.id = sp.source_id "
+        "LEFT JOIN franchises f ON f.id = sp.franchise_id LEFT JOIN site_seasons ss ON ss.site_page_id = sp.id "
+        "WHERE sp.title LIKE ? OR sp.key LIKE ? OR f.title LIKE ? OR EXISTS (SELECT 1 FROM site_seasons x "
+        "JOIN anilist_media m ON m.id = x.media_id WHERE x.site_page_id = sp.id AND (m.title_english LIKE ? "
+        "OR m.title_romaji LIKE ?)) GROUP BY sp.id ORDER BY sp.title LIMIT ?",
+        (like, like, like, like, like, limit))
 
 
 def _work_title(db: Database, media_id: int) -> str | None:
@@ -527,7 +606,7 @@ def _work_title(db: Database, media_id: int) -> str | None:
 
 def recent_decisions(db: Database, limit: int = 30):
     return db.all(
-        "SELECT h.*, ss.label, sp.title AS page_title, s.name AS source_name, "
+        "SELECT h.*, ss.label, ss.site_page_id, sp.title AS page_title, s.name AS source_name, "
         "COALESCE(m.title_english, m.title_romaji) AS new_title FROM match_history h "
         "JOIN site_seasons ss ON ss.id = h.site_season_id JOIN site_pages sp ON sp.id = ss.site_page_id "
         "JOIN sources s ON s.id = sp.source_id LEFT JOIN anilist_media m ON m.id = h.new_media_id "
