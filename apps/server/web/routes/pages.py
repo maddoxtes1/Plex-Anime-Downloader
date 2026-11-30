@@ -171,18 +171,6 @@ def anime_episodes(franchise_id: int):
     return render_template("_anime_episodes.html", **detail, **context, oob_hero=True)
 
 
-@bp.get("/serie/<int:old_series_id>")
-@login_required
-def old_series(old_series_id: int):
-    """Transition : lien vers une série de l'ancien catalogue (clients, admin) -> sa franchise."""
-    row = current_app.config["DB"].one(
-        "SELECT w.franchise_id FROM seasons s JOIN works w ON w.media_id = s.anilist_id "
-        "WHERE s.series_id = ? AND s.anilist_status IN ('matched', 'manual') LIMIT 1", (old_series_id,))
-    if row is None:
-        abort(404)
-    return redirect(url_for("pages.anime", franchise_id=row["franchise_id"]))
-
-
 @bp.get("/claim/<int:client_id>")
 def claim(client_id: int):
     """Réclamer un client : le secret est après « # » dans l'URL (jamais envoyé au serveur)."""

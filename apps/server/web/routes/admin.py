@@ -45,14 +45,18 @@ def scrapers_paused() -> bool:
 @admin_required
 def index():
     db = _db()
+    from apps.server.core import browse, recognize
     stats = {
         "users": db.one("SELECT COUNT(*) AS n FROM users")["n"],
         "clients": db.one("SELECT COUNT(*) AS n FROM clients WHERE revoked = 0")["n"],
-        "series": db.one("SELECT COUNT(*) AS n FROM series")["n"],
-        "links_pending": db.one("SELECT COUNT(*) AS n FROM episode_links WHERE status = 'pending'")["n"],
+        "franchises": db.one(f"SELECT COUNT(*) AS n FROM franchises f WHERE {browse.visible('f')}")["n"],
+        "links_pending": db.one("SELECT COUNT(*) AS n FROM resolve_queue")["n"],
     }
-    from apps.server.core.catalog import hidden_by_rule
-    return render_template("admin/index.html", stats=stats, visibility=hidden_by_rule(db), **egress_context())
+    rc = recognize.stats(db)
+    visibility = {"visible": stats["franchises"], "to_review": rc.get("to_review", 0),
+                  "waiting": db.one("SELECT COUNT(*) AS n FROM site_pages WHERE franchise_id IS NULL")["n"],
+                  "hidden": db.one("SELECT COUNT(*) AS n FROM franchises WHERE hidden = 1")["n"]}
+    return render_template("admin/index.html", stats=stats, visibility=visibility, **egress_context())
 
 
 @bp.get("/egresses")
@@ -192,13 +196,13 @@ def crawlers():
     db = _db()
     rows = db.all("SELECT c.*, s.name AS source_name FROM crawlers c JOIN sources s ON s.id = c.source_id "
                   "ORDER BY s.name, c.kind, c.id")
-    from apps.server.core import links
+    from apps.server.core import links, resolve
     items = [{**dict(r), "cursor": crawler_cursor(r),
               "needs_solver": r["kind"] == "links" and getattr(links.RESOLVERS.get(r["source_name"]),
                                                                "needs_flaresolverr", False)} for r in rows]
     sources = db.all("SELECT id, name FROM sources WHERE name IN (%s)" % ",".join("?" * len(links.RESOLVERS)),
                      tuple(links.RESOLVERS))
-    progress = {s["id"]: links.progress(db, s["id"]) for s in sources}
+    progress = {s["id"]: resolve.progress(db, s["id"]) for s in sources}
     return render_template("admin/crawlers.html", crawlers=items, link_sources=sources, progress=progress,
                            **egress_context())
 
@@ -231,48 +235,6 @@ def crawlers_update(crawler_id: int):
                (egress_id, proxy_id, delay_ms, 1 if request.form.get("enabled") else 0, crawler_id))
     flash("settings.saved")
     return redirect(url_for("admin.crawlers"))
-
-
-@bp.get("/anilist")
-@admin_required
-def anilist():
-    from apps.server.core import anilist as al
-    db = _db()
-    from apps.server.core import merge
-    return render_template("admin/anilist.html", queue=al.review_queue(db), stats=al.stats(db),
-                           merges=merge.pending(db),
-                           auto=get_setting(db, "anilist_auto_threshold", "85"),
-                           review=get_setting(db, "anilist_review_threshold", "55"))
-
-
-@bp.post("/anilist/<int:season_id>")
-@admin_required
-def anilist_decide(season_id: int):
-    import re
-
-    from flask import g
-
-    from apps.server.core import anilist as al
-    db = _db()
-    action = request.form.get("action")
-    try:
-        if action == "approve":
-            al.approve(db, season_id, int(request.form.get("anilist_id", "0")), g.user["id"])
-        elif action == "manual":
-            # Accepte un ID ou un lien https://anilist.co/anime/<id>/...
-            match = re.search(r"(\d+)", request.form.get("manual_id") or "")
-            if not match:
-                raise al.AniListError("anilist.bad_id")
-            client = current_app.config.get("ANILIST_CLIENT") or al.AniListClient()
-            al.set_manual_id(db, client, season_id, int(match.group(1)), g.user["id"])
-        elif action == "reject":
-            al.reject(db, season_id, g.user["id"])
-        flash("anilist.saved")
-    except al.AniListError as exc:
-        flash(str(exc) if str(exc).startswith("anilist.") else "anilist.error")
-    except ValueError:
-        flash("anilist.error")
-    return redirect(url_for("admin.anilist"))
 
 
 # --- Plan v3 : reconnaissance des pages de site ----------------------------------------------
@@ -357,116 +319,6 @@ def recognize_undo(history_id: int):
     except ValueError:
         flash("recognize.error")
     return _recognize_back()
-
-
-@bp.post("/merges/<int:merge_id>")
-@admin_required
-def merge_decide(merge_id: int):
-    from flask import g
-
-    from apps.server.core import merge
-    if request.form.get("action") == "approve":
-        merge.approve(_db(), merge_id, g.user["id"])
-        flash("merge.done")
-    else:
-        merge.reject(_db(), merge_id, g.user["id"])
-        flash("merge.rejected")
-    return redirect(url_for("admin.anilist"))
-
-
-# --- Séries : toute la base, édition, historique (D35) -----------------------------------
-
-@bp.get("/series")
-@admin_required
-def series_list():
-    from apps.server.core import admin_edit
-    query = (request.args.get("q") or "").strip()[:100]
-    page = max(request.args.get("page", 1, type=int) or 1, 1)
-    rows, total = admin_edit.list_series(_db(), query, 50, (page - 1) * 50)
-    return render_template("admin/series_list.html", rows=rows, total=total, query=query, page=page,
-                           pages=max((total + 49) // 50, 1))
-
-
-@bp.get("/series/<int:series_id>")
-@admin_required
-def series_edit(series_id: int):
-    from apps.server.core import admin_edit
-    data = admin_edit.series_for_edit(_db(), series_id)
-    if data is None:
-        from flask import abort
-        abort(404)
-    return render_template("admin/series_edit.html", **data)
-
-
-@bp.post("/series/<int:series_id>")
-@admin_required
-def series_edit_post(series_id: int):
-    import re
-
-    from flask import g
-
-    from apps.server.core import admin_edit
-    from apps.server.core import anilist as al
-    db, user_id = _db(), g.user["id"]
-    action = request.form.get("action")
-    season_id = request.form.get("season_id", type=int)
-    target = url_for("admin.series_edit", series_id=series_id)
-    try:
-        if action == "title":
-            admin_edit.set_title(db, series_id, request.form.get("title"), user_id)
-        elif action == "season":
-            admin_edit.update_season(db, season_id, request.form.get("number", type=int) or 0,
-                                     request.form.get("label", ""), user_id)
-        elif action in ("hide", "show"):
-            admin_edit.set_hidden(db, season_id, action == "hide", user_id)
-        elif action == "reset":
-            admin_edit.reset_season(db, season_id, user_id)
-        elif action == "anilist":
-            match = re.search(r"(\d+)", request.form.get("anilist_id") or "")
-            if not match:
-                raise admin_edit.EditError("anilist.bad_id")
-            client = current_app.config.get("ANILIST_CLIENT") or al.AniListClient()
-            al.set_manual_id(db, client, season_id, int(match.group(1)), user_id)
-        elif action == "detach":
-            new_id = admin_edit.detach_entry(db, request.form.get("entry_id", type=int), user_id)
-            flash("edit.detached")
-            return redirect(url_for("admin.series_edit", series_id=new_id))
-        flash("edit.saved")
-    except admin_edit.EditError as exc:
-        flash(exc.key)
-    except al.AniListError as exc:
-        flash(str(exc) if str(exc).startswith("anilist.") else "anilist.error")
-    # La série peut avoir été fusionnée dans une autre (association manuelle -> fusion auto).
-    if db.one("SELECT 1 FROM series WHERE id = ?", (series_id,)) is None:
-        return redirect(url_for("admin.series_list"))
-    return redirect(target)
-
-
-@bp.get("/history")
-@admin_required
-def history():
-    from apps.server.core import admin_edit
-    include_auto = request.args.get("auto") == "1"
-    return render_template("admin/history.html", items=admin_edit.recent_activity(_db(), 150, include_auto),
-                           include_auto=include_auto)
-
-
-@bp.post("/history/undo")
-@admin_required
-def history_undo():
-    from flask import g
-
-    from apps.server.core import admin_edit
-    kind, item_id = request.form.get("kind"), request.form.get("id", type=int)
-    try:
-        if kind == "anilist":
-            admin_edit.undo_anilist(_db(), item_id, g.user["id"])
-        elif kind == "merge":
-            admin_edit.undo_merge(_db(), item_id, g.user["id"])
-        flash("history.undone")
-    except admin_edit.EditError as exc:
-        flash(exc.key)
-    return redirect(url_for("admin.history", auto=request.form.get("auto") or None))
 
 
 # --- Liens de client et clients (phase 6, D9) ---------------------------------------------------

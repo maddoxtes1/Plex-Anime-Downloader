@@ -47,23 +47,28 @@ class JobsEndToEndTest(ClientServerTest):
     def setUp(self):
         super().setUp()
         db = self.db
-        # Catalogue : une série indexée, saison 1, 2 épisodes avec liens prêts (un mauvais, un bon).
+        # Catalogue (plan v3) : une franchise, sa saison 1 reconnue sur Anime-Sama, 2 épisodes avec chacun
+        # deux URL prêtes (une mauvaise notée 7, une bonne notée 5).
+        from apps.server.core import resolve, sites
+        from apps.server.scrapers.base import EpisodeLinkRef, SeasonLangPage, SeasonRef, SeriesDetails
         db.execute("INSERT INTO anilist_media (id, title_romaji, updated_at, details_version) VALUES (1, 'Fool Night', 0, 99)")
-        self.series = db.execute("INSERT INTO series (title, title_norm, updated_at, anilist_id) VALUES ('Fool Night', 'fool night', 0, 1)").lastrowid
-        entry = db.execute("INSERT INTO source_entries (source_id, series_id, source_key, title, path) VALUES (1, ?, 'fool-night', 'Fool Night', '/catalogue/fool-night/')", (self.series,)).lastrowid
-        self.season = db.execute("INSERT INTO seasons (series_id, number, label, anilist_id, anilist_status) VALUES (?, 1, 'Saison 1', 1, 'matched')", (self.series,)).lastrowid
-        ss = db.execute("INSERT INTO source_seasons (source_entry_id, season_id, lang, path) VALUES (?, ?, 'vostfr', '/catalogue/fool-night/saison1/vostfr')", (entry, self.season)).lastrowid
-        self.links = {}
-        for n in (1, 2):
-            ep = db.execute("INSERT INTO episodes (season_id, number) VALUES (?, ?)", (self.season, n)).lastrowid
-            for kind, score in (("bad", 7), ("good", 5)):
-                self.links[(n, kind)] = db.execute(
-                    "INSERT INTO episode_links (episode_id, source_season_id, lang, host, link_key, url, status, score, resolved_at) "
-                    "VALUES (?, ?, 'vostfr', 'video.sibnet.ru', ?, ?, 'ok', ?, ?)",
-                    (ep, ss, f"{kind}{n}", f"https://video.sibnet.ru/shell.php?videoid={kind}{n}", score, int(time.time()))).lastrowid
-
-        from tests.unit.v3_seed import mirror_old_catalogue
-        self.franchise = mirror_old_catalogue(db)[self.series]     # plan v3 : la fiche est la franchise
+        self.franchise = db.execute("INSERT INTO franchises (title, cover_media_id, created_at, updated_at) "
+                                    "VALUES ('Fool Night', 1, 0, 0)").lastrowid
+        db.execute("INSERT INTO works (media_id, franchise_id, kind, created_at, updated_at) VALUES (1, ?, 'tv', 0, 0)",
+                   (self.franchise,))
+        page = sites.store_page(db, 1, SeriesDetails(key="fool-night", title="Fool Night", path="/catalogue/fool-night/",
+                                                     seasons=[]))
+        season = sites.store_season(db, page, SeasonRef(label="Saison 1", path="/catalogue/fool-night/saison1",
+                                                        lang="vostfr", number=1))
+        db.execute("UPDATE site_seasons SET media_id = 1, match_state = 'auto' WHERE id = ?", (season,))
+        db.execute("UPDATE site_pages SET franchise_id = ? WHERE id = ?", (self.franchise, page))
+        sites.store_lang(db, season, SeasonLangPage(
+            lang="vostfr", path="/catalogue/fool-night/saison1/vostfr", available_langs=["vostfr"], jeton=None,
+            episodes=[[EpisodeLinkRef(link_key=f"{kind}{n}", host="video.sibnet.ru") for kind in ("bad", "good")]
+                      for n in (1, 2)]))
+        for key in db.all("SELECT id, key FROM link_keys"):
+            resolve.mark_ok(db, key["id"], f"https://video.sibnet.ru/shell.php?videoid={key['key']}")
+        db.execute("UPDATE player_urls SET score = CASE WHEN url LIKE '%bad%' THEN 7 ELSE 5 END")
 
         # Un compte (clé connue) qui réclame un client jumelé.
         self.seed = os.urandom(32)
@@ -130,9 +135,9 @@ class JobsEndToEndTest(ClientServerTest):
 
     def test_header_client_and_add_popup(self):
         cid = self.connection["client_id"]
-        self.db.execute("INSERT INTO planning (source_id, source_key, source_entry_id, weekday, lang, title, season_path, "
-                        "fetched_at, site_page_id) VALUES (1, 'fool-night', (SELECT id FROM source_entries), 0, 'vostfr', "
-                        "'Fool Night', '/catalogue/fool-night/saison1/vostfr', 0, (SELECT id FROM site_pages))")
+        self.db.execute("INSERT INTO planning (source_id, source_key, weekday, lang, title, season_path, fetched_at, "
+                        "site_page_id) VALUES (1, 'fool-night', 0, 'vostfr', 'Fool Night', "
+                        "'/catalogue/fool-night/saison1/vostfr', 0, (SELECT id FROM site_pages))")
         page = self.session.get(f"{self.base}/anime/{self.franchise}").text
         self.assertIn('id="add-dialog"', page)
         self.assertIn(f'data-client-id="{cid}"', page)                  # client choisi dans l'en-tête

@@ -82,12 +82,25 @@ def release(db: Database, key_id: int, delay: int = 0, now: int | None = None) -
 
 
 def progress(db: Database, source_id: int | None = None) -> dict:
-    where, params = "", ()
-    if source_id is not None:
-        where = ("WHERE q.link_key_id IN (SELECT lk.id FROM link_keys lk JOIN site_langs sl ON sl.id = lk.site_lang_id "
-                 "JOIN site_seasons ss ON ss.id = sl.site_season_id JOIN site_pages sp ON sp.id = ss.site_page_id "
-                 "WHERE sp.source_id = ?)")
-        params = (source_id,)
-    row = db.one(f"SELECT COUNT(*) AS queued, IFNULL(SUM(q.first_time), 0) AS new FROM resolve_queue q {where}",
-                 params)
-    return {"queued": row["queued"], "new": row["new"], "recheck": row["queued"] - row["new"]}
+    """Pour la page Crawlers : URL envoyables / mortes, file (nouveaux + revérifications), débit."""
+    now = int(time.time())
+    pages = ("SELECT sp.id FROM site_pages sp" + (" WHERE sp.source_id = ?" if source_id is not None else ""))
+    params = (source_id,) if source_id is not None else ()
+    keys = ("SELECT lk.id FROM link_keys lk JOIN site_langs sl ON sl.id = lk.site_lang_id "
+            f"JOIN site_seasons ss ON ss.id = sl.site_season_id WHERE ss.site_page_id IN ({pages})")
+    queue = db.one(f"SELECT COUNT(*) AS n, IFNULL(SUM(first_time), 0) AS new FROM resolve_queue "
+                   f"WHERE link_key_id IN ({keys})", params)
+    urls = {r["status"]: r["n"] for r in db.all(
+        f"SELECT pu.status, COUNT(DISTINCT pu.id) AS n FROM player_urls pu JOIN link_keys lk ON lk.url_id = pu.id "
+        f"WHERE lk.id IN ({keys}) GROUP BY pu.status", params)}
+    last_hour = db.one(f"SELECT COUNT(*) AS n FROM link_keys WHERE id IN ({keys}) AND resolved_at > ?",
+                       (*params, now - 3600))["n"]
+    last_5min = db.one(f"SELECT COUNT(*) AS n FROM link_keys WHERE id IN ({keys}) AND resolved_at > ?",
+                       (*params, now - 300))["n"]
+    last = db.one(f"SELECT host, resolved_at FROM link_keys WHERE id IN ({keys}) AND resolved_at IS NOT NULL "
+                  "ORDER BY resolved_at DESC LIMIT 1", params)
+    per_min = round(last_5min / 5, 1)
+    return {"ok": urls.get("ok", 0), "dead": urls.get("dead", 0), "pending": queue["n"], "new": queue["new"],
+            "recheck": queue["n"] - queue["new"], "last_hour": last_hour, "per_min": per_min,
+            "eta_hours": round(queue["n"] / per_min / 60, 1) if per_min else None,
+            "last_host": last["host"] if last else None, "last_at": last["resolved_at"] if last else None}

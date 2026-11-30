@@ -117,7 +117,10 @@ def parse_series(anime: dict) -> SeriesDetails:
         if not langs or (order[kind], number) in seasons:
             continue
         seasons[(order[kind], number)] = FranimeSeasonRef(
-            label=f"{LABELS[kind]} {number}", path=f"/anime/{slug}?s={number}", lang=LANGS[langs[0]], number=number,
+            # Le marqueur (« film », « ova »…) fait partie du chemin : « Film 1 » et « Saison 1 » ont
+            # le même ?s=1 chez FrAnime, mais ce sont deux saisons différentes.
+            label=f"{LABELS[kind]} {number}", path=f"/anime/{slug}?s={number}" + (f"&k={tag}" if tag else ""),
+            lang=LANGS[langs[0]], number=number,
             kind=kind, anime_id=anime_id, index=index, slug=slug, tag=tag)
     return SeriesDetails(key=str(anime_id), title=title, path=f"/anime/{slug}?anime_id={anime_id}",
                          seasons=[seasons[k] for k in sorted(seasons)], info=series_info(anime))

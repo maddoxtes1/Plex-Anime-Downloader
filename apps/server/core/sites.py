@@ -74,12 +74,8 @@ def episode_for(db: Database, site_season_id: int, site_episode: int) -> int | N
 
 # --- Langues et liens ----------------------------------------------------------------------------
 
-def store_lang(db: Database, site_season_id: int, page: SeasonLangPage, now: int | None = None,
-               known_url=None) -> dict:
-    """Une saison dans une langue et ses liens (règles du § 4 bis). Retourne des compteurs.
-
-    `known_url(link_key) -> url | None` : URL déjà résolue ailleurs (ancien catalogue, pendant la
-    transition) ; le lien est alors rangé comme déjà résolu (revérifié, pas « nouveau »)."""
+def store_lang(db: Database, site_season_id: int, page: SeasonLangPage, now: int | None = None) -> dict:
+    """Une saison dans une langue et ses liens (règles du § 4 bis). Retourne des compteurs."""
     now = now or int(time.time())
     stats = {"new": 0, "queued": 0, "gone": 0}
     with db.transaction():
@@ -104,14 +100,11 @@ def store_lang(db: Database, site_season_id: int, page: SeasonLangPage, now: int
                 existing = db.one("SELECT id FROM link_keys WHERE site_lang_id = ? AND key = ?", (lang_id, ref.link_key))
                 if existing is None:
                     stats["new"] += 1
-                    url = known_url(ref.link_key) if known_url else None
                     key_id = db.execute(
-                        "INSERT INTO link_keys (site_lang_id, key, site_episode, episode_id, host, url, resolved_at, "
-                        "first_seen, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                        (lang_id, ref.link_key, site_episode, episodes[site_episode], ref.host or None, url,
-                         now if url else None, now, now)).lastrowid
-                    if url:
-                        _attach_url(db, key_id, now)
+                        "INSERT INTO link_keys (site_lang_id, key, site_episode, episode_id, host, first_seen, "
+                        "last_seen) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                        (lang_id, ref.link_key, site_episode, episodes[site_episode], ref.host or None,
+                         now, now)).lastrowid
                 else:
                     key_id = existing["id"]
                     db.execute("UPDATE link_keys SET site_episode = ?, episode_id = COALESCE(?, episode_id), "

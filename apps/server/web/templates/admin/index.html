@@ -4,7 +4,7 @@
 <section class="stats">
   <div class="stat"><span class="stat-value">{{ stats.users }}</span><span class="muted">{{ t("admin.stat.users") }}</span></div>
   <div class="stat"><span class="stat-value">{{ stats.clients }}</span><span class="muted">{{ t("admin.stat.clients") }}</span></div>
-  <div class="stat"><span class="stat-value">{{ stats.series }}</span><span class="muted">{{ t("admin.stat.series") }}</span></div>
+  <div class="stat"><span class="stat-value">{{ stats.franchises }}</span><span class="muted">{{ t("admin.stat.franchises") }}</span></div>
   <div class="stat"><span class="stat-value">{{ stats.links_pending }}</span><span class="muted">{{ t("admin.stat.links_pending") }}</span></div>
   <div class="stat"><span class="stat-value">{{ usable_count }} / {{ egresses|length }}</span><span class="muted">{{ t("admin.stat.egresses") }}</span></div>
 </section>
@@ -12,8 +12,9 @@
 <h2>{{ t("admin.visibility") }}</h2>
 <section class="stats">
   <div class="stat"><span class="stat-value">{{ visibility.visible }}</span><span class="muted">{{ t("admin.visibility.visible") }}</span></div>
-  <a class="stat" href="{{ url_for('admin.anilist') }}"><span class="stat-value">{{ visibility.not_indexed }}</span><span class="muted">{{ t("admin.visibility.not_indexed") }}</span></a>
-  <a class="stat" href="{{ url_for('admin.series_list') }}"><span class="stat-value">{{ visibility.no_visible_season }}</span><span class="muted">{{ t("admin.visibility.no_visible_season") }}</span></a>
+  <a class="stat" href="{{ url_for('admin.recognize') }}"><span class="stat-value">{{ visibility.to_review }}</span><span class="muted">{{ t("admin.visibility.to_review") }}</span></a>
+  <a class="stat" href="{{ url_for('admin.recognize') }}"><span class="stat-value">{{ visibility.waiting }}</span><span class="muted">{{ t("admin.visibility.waiting") }}</span></a>
+  <div class="stat"><span class="stat-value">{{ visibility.hidden }}</span><span class="muted">{{ t("admin.visibility.hidden") }}</span></div>
 </section>
-<p class="muted small">{{ t("admin.visibility.help") }}</p>
+<p class="muted small">{{ t("admin.visibility.help_v3") }}</p>
 {% endblock %}

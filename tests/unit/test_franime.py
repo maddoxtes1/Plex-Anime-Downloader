@@ -103,6 +103,7 @@ class ParseTest(unittest.TestCase):
         film = fr.parse_season_lang(ANIMES[0], details.seasons[2], "vostfr")
         self.assertEqual(film.path, "/anime/black-clover?s=1&lang=vo&anime_id=13209&k=film")   # ≠ « Saison 1 »
         self.assertEqual(details.seasons[2].label, "Film 1")
+        self.assertEqual(len({s.path for s in details.seasons}), 3)   # Film 1 et Saison 1 : deux saisons de site
         page = fr.parse_season_lang(ANIMES[0], details.seasons[0], "vostfr")
         self.assertEqual(page.available_langs, ["vostfr", "vf"])
         self.assertEqual(page.path, "/anime/black-clover?s=1&lang=vo&anime_id=13209")
@@ -174,21 +175,23 @@ class CrawlTest(unittest.TestCase):
         # Le gros JSON n'est téléchargé qu'une fois pour tout le tour.
         self.assertEqual(sum(c.endswith("/api/animes") for c in self.fetcher.calls), 1)
 
-        series = self.db.all("SELECT * FROM source_entries WHERE source_id = ?", (self.source_id,))
-        self.assertEqual([r["source_key"] for r in series], ["13209", "99"])    # 99 : fiche OVA, gardée (D53)
-        series = series[:1]
-        pages = self.db.all("SELECT ss.path, ss.lang, s.number, s.kind, s.label FROM source_seasons ss "
-                            "JOIN seasons s ON s.id = ss.season_id WHERE ss.path LIKE '/anime/black-clover%' ORDER BY ss.path")
-        self.assertEqual([(p["kind"], p["number"], p["lang"]) for p in pages],
+        pages = self.db.all("SELECT * FROM site_pages WHERE source_id = ? ORDER BY id", (self.source_id,))
+        self.assertEqual([r["key"] for r in pages], ["13209", "99"])              # 99 : fiche OVA, gardée (D53)
+        self.assertEqual(pages[0]["title"], "Black Clover")
+        self.assertIn("Black Clover", json.loads(pages[0]["info"])["titles"])     # infos du site pour l'admin
+        langs = self.db.all("SELECT sl.path, sl.lang, ss.number, ss.kind, ss.label FROM site_langs sl "
+                            "JOIN site_seasons ss ON ss.id = sl.site_season_id WHERE sl.path LIKE '/anime/black-clover%' "
+                            "ORDER BY sl.path")
+        self.assertEqual([(p["kind"], p["number"], p["lang"]) for p in langs],
                          [("tv", 1, "vf"), ("tv", 1, "vostfr"), ("film", 1, "vostfr"), ("tv", 2, "vostfr")])
-        self.assertEqual(len({(p["kind"], p["number"]) for p in pages}), 3)   # VF et VOSTFR : même saison 1
-        self.assertEqual({p["label"] for p in pages}, {"Saison 1", "Saison 2", "Film 1"})
-        self.assertEqual(self.db.one("SELECT label FROM seasons s JOIN source_seasons ss ON ss.season_id = s.id "
-                                     "WHERE ss.path LIKE '/anime/devils-crest%'")["label"], "OAV 1")
-        self.assertEqual(self.db.one("SELECT COUNT(*) AS n FROM episode_links")["n"], 7)
-        series_id = series[0]["series_id"]
-        # Le planning (saison 2 en VF) est relié… mais la saison 2 n'existe qu'en VOSTFR ici.
-        self.assertEqual(catalog.airing_season_ids(self.db, series_id), set())
+        self.assertEqual(len({(p["kind"], p["number"]) for p in langs}), 3)   # VF et VOSTFR : même saison 1
+        self.assertEqual({p["label"] for p in langs}, {"Saison 1", "Saison 2", "Film 1"})
+        self.assertEqual(self.db.one("SELECT ss.label FROM site_seasons ss JOIN site_pages sp ON sp.id = ss.site_page_id "
+                                     "WHERE sp.key = '99'")["label"], "OAV 1")
+        self.assertEqual(self.db.one("SELECT COUNT(*) AS n FROM resolve_queue")["n"], 7)   # lecteurs lisibles à résoudre
+        # Le planning est relié à la page du site.
+        self.assertEqual(self.db.one("SELECT site_page_id FROM planning WHERE source_key = '13209'")["site_page_id"],
+                         pages[0]["id"])
         self.now[0] += 31 * 60
         self.assertNotEqual(self.crawler.step(), "lap_wait")
 

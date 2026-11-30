@@ -185,19 +185,15 @@ class CatalogCrawler:
         return "item"
 
     def _crawl_item(self, source: Source, row, item: CatalogItem) -> None:
+        """Une fiche du site : sa page, ses saisons, leurs langues et leurs liens (plan v3, sites.py).
+        Rien n'est jamais supprimé : une fiche retirée du site garde ses lignes (et sa reconnaissance)."""
         try:
             details: SeriesDetails = source.series(item)
         except NotFoundError:
-            catalog.mark_entry_gone(self.db, row["source_id"], item.key)
+            log.info("[%s] %s : fiche introuvable (gardée telle quelle)", row["source_name"], item.key)
             return
-        series_id, entry_id = catalog.upsert_series(self.db, row["source_id"], details)
-        catalog.link_planning_entries(self.db, row["source_id"], details.key, entry_id)
-        # Plan v3 : on range aussi la page dans les nouvelles tables (à côté de l'ancien catalogue).
         page_id = sites.store_page(self.db, row["source_id"], details)
-
-        offsets: dict[tuple[int, str], int] = {}   # (saison, langue) -> épisodes des parties précédentes
-        total_links = 0
-        kept_paths: set[str] = set()
+        new_links = 0
         for season in details.seasons:              # triées par (numéro, partie)
             try:
                 first = source.season_lang(season, season.lang)
@@ -215,24 +211,9 @@ class CatalogCrawler:
             for page in pages:
                 if page.episode_count == 0:
                     continue                         # langue annoncée mais vide
-                sites.store_lang(self.db, site_season_id, page,
-                                 known_url=catalog.old_url_finder(self.db, entry_id, page.path))
-                key = (season.number, page.lang)
-                offset = offsets.get(key, 0) if season.part > 1 else 0
-                stats = catalog.store_season_lang(self.db, series_id, entry_id, season, page, offset)
-                kept_paths.add(page.path)
-                offsets[key] = offset + page.episode_count
-                total_links += stats["new_links"]
-        removed = catalog.prune_seasons(self.db, entry_id, kept_paths)
-        if catalog.drop_if_empty(self.db, series_id):
-            log.info("[%s] %s : aucune saison (films/OAV seulement), pas ajouté au catalogue",
-                     row["source_name"], details.title)
-            return
-        if removed:
-            log.info("[%s] %s : %d saison(s)/langue(s) retirée(s) du site, supprimée(s)",
-                     row["source_name"], details.title, removed)
-        log.info("[%s] %s : %d saison(s), %d lien(s) à résoudre", row["source_name"], details.title,
-                 len(details.seasons), total_links)
+                new_links += sites.store_lang(self.db, site_season_id, page)["new"]
+        log.info("[%s] %s : %d saison(s), %d nouveau(x) lien(s)", row["source_name"], details.title,
+                 len(details.seasons), new_links)
 
     # --- boucle -------------------------------------------------------------------
     def run(self) -> None:

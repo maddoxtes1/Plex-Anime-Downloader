@@ -659,5 +659,10 @@
   "add.include_films": "Avec les films",
   "add.include_ova": "Avec les OAV et spéciaux",
   "add.auto_whole": "Suivre les nouveaux épisodes et les nouvelles saisons",
-  "add.whole_short": "tout l'anime"
+  "add.whole_short": "tout l'anime",
+  "admin.stat.franchises": "animes au catalogue",
+  "admin.visibility.to_review": "saisons à vérifier",
+  "admin.visibility.waiting": "fiches de site pas encore reconnues",
+  "admin.visibility.hidden": "animes cachés",
+  "admin.visibility.help_v3": "Un anime apparaît au catalogue dès qu'une saison d'un site est reliée à son œuvre AniList. Ce qui n'est pas sûr attend dans Reconnaissance."
 }

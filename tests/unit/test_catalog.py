@@ -21,17 +21,7 @@ except ImportError:
     READY = False
 
 
-def index_all(db, status="matched"):
-    """Associe chaque saison à une fausse œuvre AniList (comme le ferait l'indexation)."""
-    from apps.server.core.anilist import refresh_series_display
-    for season in db.all("SELECT id, series_id FROM seasons"):
-        media_id = 10000 + season["id"]
-        db.execute("INSERT OR IGNORE INTO anilist_media (id, title_romaji, updated_at, details_version) VALUES (?, ?, 0, 99)",
-                   (media_id, db.one("SELECT title FROM series WHERE id = ?", (season["series_id"],))["title"]))
-        db.execute("UPDATE seasons SET anilist_id = ?, anilist_status = ?, anilist_score = 99 WHERE id = ?",
-                   (media_id, status, season["id"]))
-    for series in db.all("SELECT id FROM series"):
-        refresh_series_display(db, series["id"])
+from tests.unit.v3_seed import recognize_all, resolve_all  # noqa: E402
 
 
 def fixture(name: str) -> str:
@@ -56,6 +46,7 @@ ROUTES = {
 
 
 class FakeFetcher:
+
     def __init__(self, routes=None, blocked=False):
         self.routes = dict(ROUTES if routes is None else routes)
         self.blocked = blocked
@@ -74,6 +65,7 @@ class FakeFetcher:
 
 @unittest.skipUnless(READY, "beautifulsoup4 absent (lancer dans Docker)")
 class ParserTest(unittest.TestCase):
+
     def test_catalog(self):
         page = asm.parse_catalog_page(fixture("catalogue.html"), 1)
         self.assertEqual([i.key for i in page.items], ["alpha-show", "gamma-tv"])  # les scans sont ignorés
@@ -132,6 +124,7 @@ class ParserTest(unittest.TestCase):
 
 @unittest.skipUnless(READY, "beautifulsoup4 absent (lancer dans Docker)")
 class CrawlerTest(unittest.TestCase):
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.db = open_server_db(Path(self.tmp.name) / "server.db")
@@ -170,34 +163,40 @@ class CrawlerTest(unittest.TestCase):
         self.assertEqual((cursor["page"], cursor["index"], cursor["last_page"]), (1, 2, 12))
         self.assertEqual(self.crawler.step(), "next_page")
 
-        self.assertEqual(catalog.search_series(self.db, "alpha")[1], 0)   # pas encore indexé : invisible (D37)
-        index_all(self.db)
-        series, total = catalog.search_series(self.db, "alpha")
+        from apps.server.core import browse
+        self.assertEqual(browse.search(self.db, "alpha")[1], 0)   # pas encore reconnu : invisible
+        franchises = recognize_all(self.db)
+        rows, total = browse.search(self.db, "alpha")
         self.assertEqual(total, 1)
-        detail = catalog.series_detail(self.db, series[0]["id"])
-        numbers = [(s["season"]["number"], s["episode_count"]) for s in detail["seasons"]]
-        self.assertEqual(numbers, [(1, 3), (2, 6)])  # saison 2 + partie 2 fusionnées, épisodes 1-6
-        links = self.db.one("SELECT COUNT(*) AS n FROM episode_links el JOIN episodes e ON e.id = el.episode_id "
-                            "JOIN seasons s ON s.id = e.season_id WHERE s.number = 2")["n"]
-        self.assertEqual(links, 10)  # 5 liens lisibles par partie (voe.sx filtré)
-        jeton = self.db.one("SELECT jeton FROM source_seasons LIMIT 1")["jeton"]
+        detail = browse.franchise_detail(self.db, franchises["alpha-show"])
+        numbers = [(s["season"]["label"], s["episode_count"]) for s in detail["seasons"]]
+        self.assertEqual(numbers, [("Saison 1", 3), ("Saison 2", 6)])  # saison 2 + partie 2 : épisodes 1-6
+        queued = self.db.one("SELECT COUNT(*) AS n FROM resolve_queue q JOIN link_keys lk ON lk.id = q.link_key_id "
+                             "JOIN site_langs sl ON sl.id = lk.site_lang_id JOIN site_seasons ss ON ss.id = sl.site_season_id "
+                             "WHERE ss.number = 2")["n"]
+        self.assertEqual(queued, 10)  # 5 liens lisibles par partie à résoudre (voe.sx gardé, pas résolu)
+        jeton = self.db.one("SELECT jeton FROM site_langs LIMIT 1")["jeton"]
         self.assertEqual(jeton, "jeton-de-test")
 
-    def test_recrawl_marks_missing_links_stale_and_keeps_scores(self):
+    def test_recrawl_keeps_missing_links_and_scores(self):
         self.add_ok_egress()
         self.crawler._queue = ["alpha-show"]
         self.crawler.step()
-        self.db.execute("UPDATE episode_links SET score = 8, url = 'https://video.sibnet.ru/shell.php?videoid=1', status = 'ok' "
-                        "WHERE link_key = '101'")
+        recognize_all(self.db)
+        resolve_all(self.db)
+        url_101 = "https://video.sibnet.ru/shell.php?videoid=101"
+        self.db.execute("UPDATE player_urls SET score = 8 WHERE url = ?", (url_101,))
         # Le lien 102 disparaît de la page.
         self.fetcher.routes["/catalogue/alpha-show/saison1/vostfr/"] = fixture("season.html").replace('"lien:102"', '""')
         self.crawler._queue = ["alpha-show"]
         self.crawler.step()
-        rows = {r["link_key"]: r for r in self.db.all(
-            "SELECT el.* FROM episode_links el JOIN source_seasons ss ON ss.id = el.source_season_id "
-            "WHERE ss.path = '/catalogue/alpha-show/saison1/vostfr'")}
-        self.assertEqual(rows["102"]["status"], "stale")
-        self.assertEqual((rows["101"]["score"], rows["101"]["status"]), (8, "ok"))
+        keys = {r["key"]: r for r in self.db.all(
+            "SELECT lk.* FROM link_keys lk JOIN site_langs sl ON sl.id = lk.site_lang_id "
+            "WHERE sl.path = '/catalogue/alpha-show/saison1/vostfr'")}
+        self.assertEqual(keys["102"]["on_site"], 0)                      # disparu : gardé
+        status = self.db.one("SELECT status FROM player_urls WHERE id = ?", (keys["102"]["url_id"],))["status"]
+        self.assertEqual(status, "ok")                                    # son URL reste envoyée
+        self.assertEqual(self.db.one("SELECT score FROM player_urls WHERE url = ?", (url_101,))["score"], 8)
 
     def test_blocked_pauses_egress(self):
         egress_id = self.add_ok_egress()
@@ -207,50 +206,62 @@ class CrawlerTest(unittest.TestCase):
         self.assertEqual(self.db.one("SELECT status FROM egresses")["status"], "paused")
         self.assertEqual(self.crawler.step(), "no_egress")
 
-    def test_season_removed_from_site_is_pruned(self):
+    def test_season_removed_from_site_is_kept(self):
+        """Plan v3 : rien n'est supprimé ; une saison retirée du site garde sa reconnaissance."""
         self.add_ok_egress()
         self.crawler._queue = ["alpha-show"]
         self.crawler.step()
-        self.assertEqual(self.db.one("SELECT COUNT(*) AS n FROM seasons")["n"], 2)
+        self.assertEqual(self.db.one("SELECT COUNT(*) AS n FROM site_seasons")["n"], 3)
+        recognize_all(self.db)
         # Anime-Sama masque la saison 2 (et sa partie 2) en commentaire.
         self.fetcher.routes["/catalogue/alpha-show/"] = fixture("anime.html").replace(
             '<a href="/catalogue/alpha-show/saison2/vostfr"', '<!-- <a href="/catalogue/alpha-show/saison2/vostfr"').replace(
             'Saison 2 Partie 2</span></a>', 'Saison 2 Partie 2</span></a> -->')
         self.crawler._queue = ["alpha-show"]
         self.crawler.step()
-        self.assertEqual([r["number"] for r in self.db.all("SELECT number FROM seasons")], [1])
-        self.assertEqual(self.db.one("SELECT COUNT(*) AS n FROM episodes")["n"], 3)
+        self.assertEqual(self.db.one("SELECT COUNT(*) AS n FROM site_seasons WHERE match_state = 'auto'")["n"], 3)
 
     def test_planning_keeps_unknown_animes_and_links_them_later(self):
+        from apps.server.core import browse
         self.add_ok_egress()
         self.assertEqual(self.crawler.step(), "planning")
-        self.assertEqual(catalog.planning_week(self.db)[0], [])          # rien d'indexé : rien d'affiché
-        week = catalog.planning_week(self.db, indexed_only=False)        # mais tout est gardé en base
-        self.assertEqual([p["source_key"] for p in week[0]], ["alpha-show"])
-        self.assertEqual(week[7][0]["source_key"], "gamma-tv")
+        self.assertEqual(browse.planning_week(self.db)[0], [])           # rien de reconnu : rien d'affiché
+        keys = [r["source_key"] for r in self.db.all("SELECT source_key FROM planning ORDER BY weekday")]
+        self.assertIn("alpha-show", keys)                                  # mais tout est gardé en base
+        self.assertIn("gamma-tv", keys)
         self.crawler._queue = ["alpha-show"]
         self.crawler.step()
-        self.assertEqual(catalog.planning_week(self.db)[0], [])          # crawlé mais pas indexé
-        index_all(self.db)
-        week = catalog.planning_week(self.db)
-        self.assertIsNotNone(week[0][0]["series_id"])         # lien vers la fiche dès qu'il est indexé
+        self.assertEqual(browse.planning_week(self.db)[0], [])           # crawlé mais pas reconnu
+        franchises = recognize_all(self.db)
+        from apps.server.scrapers.base import PlanningItem
+        catalog.store_planning(                                            # planning relu : lié à la page
+            self.db, 1, [PlanningItem(0, "alpha-show", "Alpha Show", "/catalogue/alpha-show/saison2/vostfr", "vostfr")])
+        week = browse.planning_week(self.db)
+        self.assertEqual(week[0][0]["franchise_id"], franchises["alpha-show"])   # lien vers la fiche
 
-    def test_film_only_anime_is_not_added(self):
+    def test_film_only_anime_is_kept(self):
+        """Plan v3 : une fiche qui n'a qu'un film est gardée (les films sont au catalogue)."""
         self.add_ok_egress()
         self.fetcher.routes["/catalogue/film-only/"] = (
             '<a href="/catalogue/film-only/film/vostfr" class="oe-panneau"><span class="oe-panneau-nom">Film</span></a>')
+        self.fetcher.routes["/catalogue/film-only/film/vostfr/"] = fixture("season.html")
         self.crawler._queue = ["film-only"]
         self.crawler.step()
-        self.assertIsNone(self.db.one("SELECT id FROM source_entries WHERE source_key = 'film-only'"))
+        row = self.db.one("SELECT ss.kind FROM site_seasons ss JOIN site_pages sp ON sp.id = ss.site_page_id "
+                          "WHERE sp.key = 'film-only'")
+        self.assertEqual(row["kind"], "film")
 
     def test_gone_anime(self):
+        """Une fiche retirée du site garde ses lignes et sa reconnaissance (elle peut revenir)."""
         self.add_ok_egress()
         self.crawler._queue = ["alpha-show"]
         self.crawler.step()
+        franchises = recognize_all(self.db)
         del self.fetcher.routes["/catalogue/alpha-show/"]
         self.crawler._queue = ["alpha-show"]
         self.crawler.step()
-        self.assertEqual(catalog.search_series(self.db, "alpha")[1], 0)
+        self.assertEqual(self.db.one("SELECT franchise_id FROM site_pages WHERE key = 'alpha-show'")["franchise_id"],
+                         franchises["alpha-show"])
 
 
 try:
@@ -264,6 +275,7 @@ except ImportError:
 
 @unittest.skipUnless(WEB_READY, "dépendances absentes (lancer dans Docker)")
 class CataloguePagesTest(unittest.TestCase):
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         env = load_env({"MODE": "server", "DATA_DIR": self.tmp.name, "ADMIN_SETUP_CODE": "TEST-CODE-0000"})
@@ -281,18 +293,17 @@ class CataloguePagesTest(unittest.TestCase):
         crawler._queue = ["alpha-show", "gamma-tv"]
         crawler.step()
         crawler.step()
-        index_all(db)
-        from tests.unit.v3_seed import mirror_old_catalogue
-        self.franchises = mirror_old_catalogue(db)          # plan v3 : les pages lisent les franchises
-        self.alpha = self.franchises[db.one("SELECT id FROM series WHERE title = 'Alpha Show'")["id"]]
+        self.franchises = recognize_all(db)                  # comme la reconnaissance AniList
+        self.alpha = self.franchises["alpha-show"]
 
     def tearDown(self):
         self.tmp.cleanup()
 
     def work(self, number):
         """Œuvre de la saison `number` d'Alpha Show."""
-        return self.app.config["DB"].one("SELECT s.anilist_id FROM seasons s JOIN series r ON r.id = s.series_id "
-                                         "WHERE r.title = 'Alpha Show' AND s.number = ?", (number,))["anilist_id"]
+        return self.app.config["DB"].one("SELECT ss.media_id FROM site_seasons ss JOIN site_pages sp "
+                                         "ON sp.id = ss.site_page_id WHERE sp.key = 'alpha-show' AND ss.number = ? "
+                                         "AND ss.part = 1", (number,))["media_id"]
 
     def test_catalogue_and_search(self):
         html = self.http.get("/catalogue").get_data(as_text=True)
@@ -360,7 +371,7 @@ class CataloguePagesTest(unittest.TestCase):
         """Plan v3 : une franchise sans saison de site reconnue n'est pas affichée (elle attend dans
         Admin -> Reconnaissance) ; une œuvre pas reconnue n'apparaît pas sur la fiche."""
         db = self.app.config["DB"]
-        gamma = self.franchises[db.one("SELECT id FROM series WHERE title LIKE 'Gamma%'")["id"]]
+        gamma = self.franchises["gamma-tv"]
         db.execute("UPDATE site_seasons SET match_state = 'pending', media_id = NULL WHERE site_page_id IN "
                    "(SELECT id FROM site_pages WHERE franchise_id = ?)", (gamma,))
         self.assertNotIn("Gamma", self.http.get("/catalogue").get_data(as_text=True))
@@ -370,13 +381,6 @@ class CataloguePagesTest(unittest.TestCase):
         self.assertNotIn("Saison 2", html)
         db.execute("UPDATE franchises SET hidden = 1 WHERE id = ?", (self.alpha,))
         self.assertNotIn("Alpha Show", self.http.get("/catalogue").get_data(as_text=True))
-
-    def test_old_series_link_redirects(self):
-        db = self.app.config["DB"]
-        old = db.one("SELECT id FROM series WHERE title = 'Alpha Show'")["id"]
-        response = self.http.get(f"/serie/{old}")
-        self.assertEqual(response.status_code, 302)
-        self.assertTrue(response.headers["Location"].endswith(f"/anime/{self.alpha}"))
 
     def test_anime_page(self):
         html = self.http.get(f"/anime/{self.alpha}").get_data(as_text=True)
@@ -395,8 +399,6 @@ class CataloguePagesTest(unittest.TestCase):
     def test_films_are_cards(self):
         db = self.app.config["DB"]
         db.execute("UPDATE works SET kind = 'film' WHERE media_id = ?", (self.work(2),))
-        old_season2 = db.one("SELECT s.id FROM seasons s JOIN series r ON r.id = s.series_id "
-                             "WHERE r.title = 'Alpha Show' AND s.number = 2")["id"]
         html = self.http.get(f"/anime/{self.alpha}").get_data(as_text=True)
         self.assertIn("film-card", html)                                # carte du film
         episodes = html[html.index('id="episodes"'):html.index('class="films"')]

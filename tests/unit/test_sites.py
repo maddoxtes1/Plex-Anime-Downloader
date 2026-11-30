@@ -172,14 +172,6 @@ class SitesTest(unittest.TestCase):
             "SELECT pu.url, we.media_id, we.number FROM player_urls pu JOIN work_episodes we ON we.id = pu.episode_id")}
         self.assertEqual(rows, {"embed-a.html": (15583, 1), "embed-b.html": (20741, 1)})
 
-    def test_known_url_skips_first_resolution(self):
-        self.recognize()
-        stats = sites.store_lang(self.db, self.season_id, lang_page([[("a", VIDMOLY)], [("b", VIDMOLY)]]), NOW,
-                                 known_url=lambda key: "https://vidmoly.to/embed-a.html" if key == "a" else None)
-        self.assertEqual(stats["new"], 2)
-        self.assertEqual(self.db.one("SELECT COUNT(*) AS n FROM player_urls")["n"], 1)
-        self.assertEqual(self.queue(), ["b", "a"])                          # « a » : simple revérification
-
     def test_failures_leave_the_queue(self):
         sites.store_lang(self.db, self.season_id, lang_page([[("a", VIDMOLY)]]), NOW)
         key = self.db.one("SELECT id FROM link_keys")["id"]

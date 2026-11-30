@@ -12,7 +12,7 @@ import time
 from typing import Callable
 
 from apps.server.core import egress as eg
-from apps.server.core import catalog, links, resolve
+from apps.server.core import links, resolve
 from apps.server.core import proxies
 from apps.shared.db import Database
 from apps.shared.log import get_logger
@@ -91,15 +91,10 @@ class LinkCrawler:
         if resolver is None:
             return "unsupported"
 
-        # Plan v3 : la nouvelle file d'abord ; l'ancienne seulement quand la nouvelle est vide
-        # (pendant la transition, chaque URL trouvée sert aussi à l'ancien catalogue).
-        link = resolve.claim(self.db, row["source_id"], self.crawler_id)
-        new_queue = link is not None
-        if link is None:
-            link = links.claim(self.db, row["source_id"], self.crawler_id)
+        link = resolve.claim(self.db, row["source_id"], self.crawler_id)     # file du plan v3
         if link is None:
             return "idle"
-        queue = _NewQueue(self.db, row["source_id"], link) if new_queue else _OldQueue(self.db, link)
+        queue = _Queue(self.db, link)
         try:
             url = resolver.resolve(link)
         except links.RateLimited as exc:
@@ -159,27 +154,11 @@ class LinkCrawler:
                 self._sleep(IDLE_WAIT)
 
 
-class _OldQueue:
-    """Ancienne file (`episode_links`), le temps de la transition vers le plan v3."""
+class _Queue:
+    """Un lien réservé dans la file de résolution (resolve.py)."""
 
     def __init__(self, db: Database, link):
-        self.db, self.id = db, link["id"]
-
-    def release(self, delay: int = 0) -> None:
-        links.release(self.db, self.id, delay=delay)
-
-    def failed(self, error: str) -> str:
-        return links.mark_failed(self.db, self.id, error)
-
-    def ok(self, url: str) -> str:
-        return links.mark_ok(self.db, self.id, url)
-
-
-class _NewQueue:
-    """File du plan v3 (`resolve_queue`). Une URL trouvée sert aussi à l'ancien catalogue."""
-
-    def __init__(self, db: Database, source_id: int, link):
-        self.db, self.source_id, self.link = db, source_id, link
+        self.db, self.link = db, link
 
     def release(self, delay: int = 0) -> None:
         resolve.release(self.db, self.link["id"], delay=delay)
@@ -188,6 +167,4 @@ class _NewQueue:
         return resolve.mark_failed(self.db, self.link["id"], error)
 
     def ok(self, url: str) -> str:
-        result = resolve.mark_ok(self.db, self.link["id"], url)
-        catalog.mark_old_links_resolved(self.db, self.source_id, self.link["season_path"], self.link["link_key"], url)
-        return result
+        return resolve.mark_ok(self.db, self.link["id"], url)
