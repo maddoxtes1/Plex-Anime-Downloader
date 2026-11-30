@@ -1,0 +1,206 @@
+"""Plan v3, étape 5 : reconnaissance des pages de site (ancre + franchise), sur de vraies fiches
+AniList (tests/fixtures/anilist/franchises.json). Cas Date A Live : Anime-Sama (5 saisons, film,
+OAV), FrAnime (fiche « Date A Live » et fiche séparée « Date A Bullet » rangée en saisons)."""
+import json
+import tempfile
+import unittest
+from difflib import SequenceMatcher
+from pathlib import Path
+
+from apps.server.core import recognize as rc
+from apps.server.core import sites
+from apps.server.core.anilist import normalize
+from apps.server.core.db import open_server_db
+from apps.server.scrapers.base import EpisodeLinkRef, SeasonLangPage, SeasonRef, SeriesDetails
+from tests.unit.test_franchises import MEDIA
+
+NOW = 1_800_000_000
+ANIME_SAMA, FRANIME = 1, 2
+DAL_TV = [15583, 19163, 100722, 116605, 151380]
+
+
+class FakeAniList:
+    """Recherche approximative sur les titres enregistrés (comme AniList : les plus proches d'abord)."""
+
+    def __init__(self):
+        self.searches = []
+
+    def search(self, text):
+        self.searches.append(text)
+        query = normalize(text)
+        ranked = []
+        for media in MEDIA.values():
+            titles = [normalize(t) for t in (media["title"].get("romaji"), media["title"].get("english")) if t]
+            ratio = max((SequenceMatcher(None, query, t).ratio() for t in titles), default=0)
+            if ratio >= 0.5:
+                ranked.append((ratio, media["id"]))
+        ranked.sort(key=lambda r: (-r[0], r[1]))
+        return [MEDIA[i] for _, i in ranked[:6]]
+
+    def media_batch(self, ids):
+        return [MEDIA[i] for i in ids if i in MEDIA]
+
+
+class RecognizeTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.db = open_server_db(Path(self.tmp.name) / "server.db")
+        self.client = FakeAniList()
+
+    def tearDown(self):
+        self.db.conn.close()
+        self.tmp.cleanup()
+
+    def page(self, source, key, title, seasons):
+        """seasons = [(label, path, kind, number, part, épisodes)]"""
+        page_id = sites.store_page(self.db, source, SeriesDetails(key=key, title=title, path=f"/{key}/", seasons=[]), NOW)
+        ids = {}
+        for label, path, kind, number, part, count in seasons:
+            season_id = sites.store_season(self.db, page_id, SeasonRef(label=label, path=path, lang="vostfr",
+                                                                       number=number, part=part, kind=kind), NOW)
+            sites.store_lang(self.db, season_id, SeasonLangPage(
+                lang="vostfr", path=f"{path}/vostfr", available_langs=["vostfr"], jeton=None,
+                episodes=[[EpisodeLinkRef(link_key=f"{path}#{n}", host="vidmoly.to")] for n in range(1, count + 1)]),
+                NOW)
+            ids[label] = season_id
+        return page_id, ids
+
+    def anime_sama_dal(self):
+        return self.page(ANIME_SAMA, "date-a-live", "Date A Live", [
+            ("Saison 1", "/date-a-live/saison1", "tv", 1, 1, 12),
+            ("Saison 2", "/date-a-live/saison2", "tv", 2, 1, 10),
+            ("Saison 3", "/date-a-live/saison3", "tv", 3, 1, 12),
+            ("Saison 4", "/date-a-live/saison4", "tv", 4, 1, 12),
+            ("Saison 5", "/date-a-live/saison5", "tv", 5, 1, 12),
+            ("Mayuri Judgment", "/date-a-live/film", "film", 1, 1, 1),
+            ("OAV", "/date-a-live/oav", "ova", 1, 1, 2),
+        ])
+
+    def state(self, season_id):
+        row = self.db.one("SELECT media_id, match_state, episode_offset FROM site_seasons WHERE id = ?", (season_id,))
+        return row["media_id"], row["match_state"]
+
+    # --- Anime-Sama : une ancre, le reste dans la franchise ---------------------------------------
+
+    def test_anime_sama_whole_page(self):
+        page_id, ids = self.anime_sama_dal()
+        done = rc.recognize_page(self.db, self.client, page_id, NOW)
+        self.assertEqual(done, 7)
+        self.assertEqual([self.state(ids[f"Saison {n}"]) for n in range(1, 6)], [(m, "auto") for m in DAL_TV])
+        self.assertEqual(self.state(ids["Mayuri Judgment"]), (20741, "auto"))      # par le nom du panneau
+        # Panneau « OAV » avec 2 épisodes = les 2 OAV de la franchise, un épisode chacun.
+        mapped = self.db.all("SELECT site_episode, media_id FROM episode_map WHERE site_season_id = ? "
+                             "ORDER BY site_episode", (ids["OAV"],))
+        self.assertEqual([(r["site_episode"], r["media_id"]) for r in mapped], [(1, 17641), (2, 20767)])
+        self.assertEqual(len(self.client.searches), 1)                             # une seule recherche (l'ancre)
+        page = self.db.one("SELECT franchise_id FROM site_pages WHERE id = ?", (page_id,))
+        self.assertEqual(self.db.one("SELECT title FROM franchises WHERE id = ?", (page["franchise_id"],))["title"],
+                         "Date A Live")
+        # Les liens de la saison 2 sont rangés sous Date A Live II, épisodes 1 à 10.
+        rows = self.db.all("SELECT we.media_id, we.number FROM link_keys lk JOIN work_episodes we "
+                           "ON we.id = lk.episode_id JOIN site_langs sl ON sl.id = lk.site_lang_id "
+                           "WHERE sl.site_season_id = ? ORDER BY we.number", (ids["Saison 2"],))
+        self.assertEqual([(r["media_id"], r["number"]) for r in rows], [(19163, n) for n in range(1, 11)])
+        # Rien à refaire ensuite.
+        self.assertEqual(rc.recognize_page(self.db, self.client, page_id, NOW + 10), 0)
+
+    def test_parts_are_the_same_work(self):
+        page_id, ids = self.page(ANIME_SAMA, "date-a-live", "Date A Live", [
+            ("Saison 1", "/dal/saison1", "tv", 1, 1, 12),
+            ("Saison 2", "/dal/saison2", "tv", 2, 1, 5),
+            ("Saison 2 partie 2", "/dal/saison2-2", "tv", 2, 2, 5),
+            ("Saison 3", "/dal/saison3", "tv", 3, 1, 12),
+        ])
+        rc.recognize_page(self.db, self.client, page_id, NOW)
+        part2 = self.db.one("SELECT media_id, episode_offset FROM site_seasons WHERE id = ?", (ids["Saison 2 partie 2"],))
+        self.assertEqual((part2["media_id"], part2["episode_offset"]), (19163, 5))  # épisodes 6 à 10 de DAL II
+        self.assertEqual(self.state(ids["Saison 3"]), (100722, "auto"))
+
+    def test_episode_count_mismatch_goes_to_admin(self):
+        page_id, ids = self.page(ANIME_SAMA, "date-a-live", "Date A Live", [
+            ("Saison 1", "/dal/saison1", "tv", 1, 1, 12),
+            ("Saison 2", "/dal/saison2", "tv", 2, 1, 25),          # 25 épisodes : ce n'est pas DAL II (10)
+        ])
+        rc.recognize_page(self.db, self.client, page_id, NOW)
+        season = self.db.one("SELECT * FROM site_seasons WHERE id = ?", (ids["Saison 2"],))
+        self.assertEqual(season["match_state"], "pending")
+        self.assertEqual(json.loads(season["candidates"])[0][0], 19163)   # proposée en premier à l'admin
+        queue = rc.review_queue(self.db)
+        self.assertEqual(queue[0]["page"]["id"], page_id)
+
+    # --- FrAnime : la deuxième fiche rejoint la même franchise -------------------------------------
+
+    def test_two_sites_one_franchise(self):
+        sama, _ = self.anime_sama_dal()
+        rc.recognize_page(self.db, self.client, sama, NOW)
+        fra, ids = self.page(FRANIME, "7839", "Date A Live", [
+            ("Saison 1", "/anime/date-a-live?s=1", "tv", 1, 1, 12),
+            ("Saison 2", "/anime/date-a-live?s=2", "tv", 2, 1, 10),
+        ])
+        rc.recognize_page(self.db, self.client, fra, NOW)
+        self.assertEqual([self.state(ids["Saison 1"]), self.state(ids["Saison 2"])],
+                         [(15583, "auto"), (19163, "auto")])
+        franchises = {r["franchise_id"] for r in self.db.all("SELECT franchise_id FROM site_pages")}
+        self.assertEqual(len(franchises), 1)
+        # Même épisode, deux sites : une seule liste d'épisodes pour l'œuvre.
+        self.assertEqual(self.db.one("SELECT COUNT(*) AS n FROM work_episodes WHERE media_id = 15583")["n"], 12)
+
+    def test_bullet_as_seasons_needs_admin_then_chains(self):
+        sama, _ = self.anime_sama_dal()
+        rc.recognize_page(self.db, self.client, sama, NOW)
+        bullet, ids = self.page(FRANIME, "9001", "Date A Bullet", [
+            ("Saison 1", "/anime/date-a-bullet?s=1", "tv", 1, 1, 1),
+            ("Saison 2", "/anime/date-a-bullet?s=2", "tv", 2, 1, 1),
+        ])
+        rc.recognize_page(self.db, self.client, bullet, NOW)
+        first = self.db.one("SELECT * FROM site_seasons WHERE id = ?", (ids["Saison 1"],))
+        self.assertEqual(first["match_state"], "pending")                         # deux films presque pareils
+        self.assertIn(111852, [c[0] for c in json.loads(first["candidates"])])
+        # L'admin choisit : la saison 2 suit toute seule (suite du film = 2e film).
+        rc.approve(self.db, self.client, ids["Saison 1"], 111852, user_id=None, now=NOW)
+        self.assertEqual(self.state(ids["Saison 1"]), (111852, "admin"))
+        self.assertEqual(self.state(ids["Saison 2"]), (121034, "auto"))
+        page = self.db.one("SELECT franchise_id FROM site_pages WHERE id = ?", (bullet,))
+        dal = self.db.one("SELECT franchise_id FROM site_pages WHERE id = ?", (sama,))
+        self.assertEqual(page["franchise_id"], dal["franchise_id"])               # même franchise que Date A Live
+
+    # --- Gestes et annulation -----------------------------------------------------------------------
+
+    def test_undo_keeps_it_for_the_admin(self):
+        page_id, ids = self.anime_sama_dal()
+        rc.recognize_page(self.db, self.client, page_id, NOW)
+        last = self.db.one("SELECT id FROM match_history WHERE site_season_id = ? ORDER BY id DESC LIMIT 1",
+                           (ids["Saison 3"],))["id"]
+        rc.undo(self.db, last, user_id=None, now=NOW + 1)
+        self.assertEqual(self.state(ids["Saison 3"]), (None, "pending"))
+        self.assertEqual(self.db.one("SELECT COUNT(*) AS n FROM link_keys lk JOIN site_langs sl ON sl.id = "
+                                     "lk.site_lang_id WHERE sl.site_season_id = ? AND lk.episode_id IS NOT NULL",
+                                     (ids["Saison 3"],))["n"], 0)
+        rc.recognize_page(self.db, self.client, page_id, NOW + 2)                  # pas refaite toute seule
+        self.assertEqual(self.state(ids["Saison 3"]), (None, "pending"))
+        self.assertIn(page_id, [p["page"]["id"] for p in rc.review_queue(self.db)])
+        later = NOW + rc.RETRY_AFTER + 10
+        self.assertEqual(rc.pages_to_check(self.db, now=later), [])               # jamais repris automatiquement
+
+    def test_unknown_ignored_offset(self):
+        page_id, ids = self.anime_sama_dal()
+        rc.recognize_page(self.db, self.client, page_id, NOW)
+        rc.set_state(self.db, ids["Mayuri Judgment"], "ignored", user_id=None, now=NOW)
+        self.assertEqual(self.state(ids["Mayuri Judgment"]), (None, "ignored"))
+        rc.set_offset(self.db, ids["Saison 2"], 2, user_id=None, now=NOW)
+        first = self.db.one("SELECT we.number FROM link_keys lk JOIN work_episodes we ON we.id = lk.episode_id "
+                            "WHERE lk.key = '/date-a-live/saison2#3'")
+        self.assertEqual(first["number"], 1)                                      # épisode 3 du site = épisode 1
+        self.assertEqual(self.state(ids["Saison 2"]), (19163, "admin"))
+
+    def test_anchor_not_found_waits(self):
+        page_id, ids = self.page(ANIME_SAMA, "zzz-inconnu", "Zzz", [("Saison 1", "/zzz/saison1", "tv", 1, 1, 12),
+                                                                    ("Saison 2", "/zzz/saison2", "tv", 2, 1, 12)])
+        self.assertEqual(rc.recognize_page(self.db, self.client, page_id, NOW), 0)
+        self.assertEqual(rc.pages_to_check(self.db, now=NOW), [])                  # pas repris en boucle
+        later = NOW + rc.RETRY_AFTER + 1
+        self.assertEqual([p["id"] for p in rc.pages_to_check(self.db, now=later)], [page_id])
+
+
+if __name__ == "__main__":
+    unittest.main()

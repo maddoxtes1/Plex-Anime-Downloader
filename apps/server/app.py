@@ -111,10 +111,17 @@ def create_app(env: Env | None = None, start_local_client: bool = True,
         crawlers = CatalogCrawlerManager(app.config["DB"])
         crawlers.start()
         app.config["CRAWLERS"] = crawlers
-        from apps.server.core.anilist import AniListMatcher
-        matcher = AniListMatcher(app.config["DB"])
+        from apps.server.core.anilist import AniListClient, AniListMatcher
+        # Un seul client AniList (un seul débit) pour l'ancienne indexation et la reconnaissance v3.
+        anilist_client = AniListClient()
+        app.config["ANILIST_CLIENT"] = anilist_client
+        matcher = AniListMatcher(app.config["DB"], anilist_client)
         matcher.start()
         app.config["ANILIST_MATCHER"] = matcher
+        from apps.server.core.recognize import Recognizer
+        recognizer = Recognizer(app.config["DB"], anilist_client)
+        recognizer.start()
+        app.config["RECOGNIZER"] = recognizer
         from apps.server.core.jobs import JobDispatcher
         dispatcher = JobDispatcher(app.config["DB"], app.config["HUB"])
         dispatcher.start()

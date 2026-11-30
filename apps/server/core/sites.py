@@ -158,6 +158,9 @@ def rebind_season(db: Database, site_season_id: int, now: int | None = None) -> 
     with db.transaction():
         keys = db.all("SELECT lk.id, lk.site_episode FROM link_keys lk JOIN site_langs sl ON sl.id = lk.site_lang_id "
                       "WHERE sl.site_season_id = ?", (site_season_id,))
+        old_urls = {r["url_id"] for r in db.all(
+            "SELECT lk.url_id FROM link_keys lk JOIN site_langs sl ON sl.id = lk.site_lang_id "
+            "WHERE sl.site_season_id = ? AND lk.url_id IS NOT NULL", (site_season_id,))}
         cache: dict[int, int | None] = {}
         for key in keys:
             if key["site_episode"] not in cache:
@@ -167,6 +170,10 @@ def rebind_season(db: Database, site_season_id: int, now: int | None = None) -> 
             if episode_id is not None:
                 count += 1
                 _attach_url(db, key["id"], now)
+        # URL rangées sous l'ancienne œuvre que plus aucun lien ne donne : retirées (mauvais épisode).
+        for url_id in old_urls:
+            if db.one("SELECT 1 FROM link_keys WHERE url_id = ?", (url_id,)) is None:
+                db.execute("DELETE FROM player_urls WHERE id = ?", (url_id,))
     return count
 
 

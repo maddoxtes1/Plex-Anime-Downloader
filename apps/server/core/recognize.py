@@ -1,0 +1,586 @@
+"""Plan v3, étape 5 : « cette saison du site, c'est quelle œuvre AniList ? » (plan v3 § 4).
+
+Pour une page de site :
+1. **Ancre** : si la page n'a pas encore de franchise, on cherche UNE saison sur AniList (la plus
+   sûre : la première saison TV), notée comme avant (titre, numéro, format, épisodes, rang).
+   Sûr -> reconnue (`auto`) ; pas sûr -> `pending` avec ses candidats, pour l'admin.
+2. **Franchise** : l'œuvre de l'ancre donne toute sa franchise (franchises.build).
+3. **Le reste de la page** se cherche **dans la franchise**, plus sur tout AniList :
+   - saisons TV : suite (SEQUEL) de la saison précédente du site, ou préquelle de la suivante ;
+     une « partie 2 » d'une même saison = même œuvre, avec un décalage d'épisodes ;
+   - films / OAV / spéciaux : par le nom du panneau (« Mayuri Judgment ») sinon par ordre de sortie,
+     un panneau qui contient plusieurs films est découpé épisode par épisode (`episode_map`) ;
+   - le nombre d'épisodes doit coller, sinon c'est l'admin qui tranche (avec les candidats de la
+     franchise en premier).
+4. Une décision `auto` ou `admin` n'est **jamais** refaite automatiquement. Tout va dans
+   `match_history` et s'annule.
+"""
+from __future__ import annotations
+
+import json
+import re
+import threading
+import time
+from difflib import SequenceMatcher
+
+from apps.server.core import franchises as fr
+from apps.server.core import sites
+from apps.server.core.anilist import (
+    AniListClient, AniListError, RateLimited, _thresholds, base_name, best_title, cached_search, media_titles,
+    normalize, query_for, score_candidate, strip_sequel,
+)
+from apps.shared.db import Database
+from apps.shared.log import get_logger
+
+log = get_logger("recognize")
+
+RETRY_AFTER = 3 * 24 * 3600        # une ancre introuvable est recherchée à nouveau après 3 jours
+MIN_MARGIN = 5
+SEARCHES_PER_PAGE = 3              # ancres essayées au plus, par passage
+CHAIN_SCORE = 90                   # suite / préquelle trouvée et épisodes cohérents
+LABEL_SCORE = 88                   # nom du panneau = titre d'un film / OAV de la franchise
+ORDER_SCORE = 80                   # même nombre de films (ou OAV) sur le site et dans la franchise
+GENERIC_LABEL = re.compile(r"^(saison|season|film|films|movie|movies|oav|oavs|ova|ovas|special|speciaux|"
+                           r"specials|kai|partie|part)\b[\s\d\-]*$")
+GROUPS = {"tv": ("tv",), "film": ("film",), "ova": ("ova", "special"), "special": ("ova", "special")}
+
+
+# --- Lecture ----------------------------------------------------------------------------------------
+
+def _page(db: Database, page_id: int):
+    return db.one("SELECT sp.*, s.name AS source_name FROM site_pages sp JOIN sources s ON s.id = sp.source_id "
+                  "WHERE sp.id = ?", (page_id,))
+
+
+def _seasons(db: Database, page_id: int):
+    return db.all(
+        "SELECT ss.*, IFNULL((SELECT MAX(sl.episode_count) FROM site_langs sl WHERE sl.site_season_id = ss.id), 0) "
+        "AS episode_count, EXISTS (SELECT 1 FROM match_history h WHERE h.site_season_id = ss.id "
+        "AND h.actor = 'undo') AS undone FROM site_seasons ss WHERE ss.site_page_id = ? "
+        "ORDER BY ss.number, ss.part, ss.id", (page_id,))
+
+
+def _auto_allowed(season, now: int) -> bool:
+    """L'automatique ne décide que pour une saison en attente, pas vérifiée récemment, et jamais
+    pour une saison dont une décision a été annulée (c'est l'admin qui tranche)."""
+    return (season["match_state"] == "pending" and not season["undone"]
+            and (season["checked_at"] is None or season["checked_at"] < now - RETRY_AFTER))
+
+
+def _media(db: Database, media_id: int):
+    return db.one("SELECT * FROM anilist_media WHERE id = ?", (media_id,))
+
+
+def _relations(db: Database, media_id: int) -> list[dict]:
+    row = db.one("SELECT relations FROM anilist_media WHERE id = ?", (media_id,))
+    try:
+        return json.loads(row["relations"] or "[]") if row else []
+    except ValueError:
+        return []
+
+
+def episodes_ok(site_count: int, anilist_count: int | None) -> bool:
+    """Le site peut avoir moins d'épisodes (en cours de sortie), jamais beaucoup plus."""
+    if not site_count or not anilist_count:
+        return True
+    return site_count <= anilist_count + max(1, anilist_count // 10)
+
+
+def search_name(page) -> str:
+    """Anime-Sama : le slug ; FrAnime (clé numérique) : le titre de l'API."""
+    return base_name(page["title"] if page["key"].isdigit() else page["key"])
+
+
+def pages_to_check(db: Database, limit: int = 20, now: int | None = None):
+    now = int(time.time()) if now is None else now
+    return db.all(
+        "SELECT DISTINCT ss.site_page_id AS id FROM site_seasons ss WHERE ss.match_state = 'pending' "
+        "AND (ss.checked_at IS NULL OR ss.checked_at < ?) "
+        "AND NOT EXISTS (SELECT 1 FROM match_history h WHERE h.site_season_id = ss.id AND h.actor = 'undo') "
+        "ORDER BY ss.checked_at IS NOT NULL, ss.site_page_id LIMIT ?",
+        (now - RETRY_AFTER, limit))
+
+
+# --- Décisions (avec historique) --------------------------------------------------------------------
+
+def _set(db: Database, season_id: int, media_id, state: str, score, actor: str, user_id=None,
+         candidates=None, offset: int | None = None, now: int | None = None) -> None:
+    now = int(time.time()) if now is None else now
+    old = db.one("SELECT media_id, match_state, episode_offset FROM site_seasons WHERE id = ?", (season_id,))
+    db.execute("UPDATE site_seasons SET media_id = ?, match_state = ?, match_score = ?, checked_at = ?, "
+               "candidates = COALESCE(?, candidates), episode_offset = COALESCE(?, episode_offset) WHERE id = ?",
+               (media_id, state, score, now, json.dumps(candidates) if candidates is not None else None, offset,
+                season_id))
+    db.execute("INSERT INTO match_history (site_season_id, actor, user_id, old_media_id, new_media_id, old_state, "
+               "new_state, score, ts) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+               (season_id, actor, user_id, old["media_id"], media_id, old["match_state"], state, score, now))
+
+
+def _pending(db: Database, season_id: int, candidates: list, now: int) -> None:
+    """Pas assez sûr : candidats gardés pour l'admin (pas d'historique, rien n'a été décidé)."""
+    db.execute("UPDATE site_seasons SET candidates = ?, checked_at = ?, match_score = ? WHERE id = ? "
+               "AND match_state = 'pending'",
+               (json.dumps(candidates[:8]), now, candidates[0][1] if candidates else None, season_id))
+
+
+def _recognized(db: Database, season_id: int, media_id: int, score, actor: str, user_id=None,
+                offset: int | None = None, candidates=None, now: int | None = None) -> None:
+    _set(db, season_id, media_id, "auto" if actor == "auto" else "admin", score, actor, user_id,
+         candidates=candidates, offset=offset, now=now)
+    page = db.one("SELECT site_page_id FROM site_seasons WHERE id = ?", (season_id,))
+    franchise = db.one("SELECT franchise_id FROM works WHERE media_id = ?", (media_id,))
+    if page and franchise:
+        db.execute("UPDATE site_pages SET franchise_id = ? WHERE id = ? AND franchise_id IS NULL",
+                   (franchise["franchise_id"], page["site_page_id"]))
+
+
+# --- 1. Ancre ---------------------------------------------------------------------------------------
+
+def _anchor_candidates(db: Database, client: AniListClient, page, season) -> list:
+    name = search_name(page)
+    kind = season["kind"]
+    alone = page["key"].isdigit()                   # FrAnime : une fiche par œuvre, son titre suffit
+    if kind == "tv":
+        queries = [query_for(name, season["number"])] + ([name] if season["number"] > 1 else [])
+    else:
+        word = {"ova": "OVA", "film": "movie", "special": "special"}[kind]
+        queries = [name] if alone else [f"{name} {word}", name]
+    label = normalize(season["label"])
+    if label and not GENERIC_LABEL.match(label):
+        queries.insert(0, f"{name} {label}" if normalize(name) not in label else label)
+    ids: list[int] = []
+    for text in queries:
+        for media_id in cached_search(db, client, text):
+            if media_id not in ids:
+                ids.append(media_id)
+    scored = []
+    for rank, media_id in enumerate(ids):
+        media = _media(db, media_id)
+        if media is None:
+            continue
+        score = score_candidate(name, season["number"], season["episode_count"], media, rank, kind)
+        if kind == "tv" and season["episode_count"] == 1:
+            # FrAnime range souvent les films en « saison » : un seul épisode, on essaie aussi « film ».
+            score = max(score, score_candidate(name, season["number"], 1, media, rank, "film"))
+        scored.append([media_id, score])
+    scored.sort(key=lambda c: c[1], reverse=True)
+    return scored
+
+
+def _try_anchor(db: Database, client: AniListClient, page, season, now: int) -> int | None:
+    candidates = _anchor_candidates(db, client, page, season)
+    auto, _review = _thresholds(db)
+    if candidates:
+        best_id, best = candidates[0]
+        margin = len(candidates) < 2 or best - candidates[1][1] >= MIN_MARGIN
+        media = _media(db, best_id)
+        if best >= auto and margin and episodes_ok(season["episode_count"], media["episodes"] if media else None):
+            franchise_id = fr.build(db, client, best_id, now)
+            with db.transaction():
+                _recognized(db, season["id"], best_id, best, "auto", candidates=candidates[:8], now=now)
+            sites.rebind_season(db, season["id"], now)
+            log.info("%s : %s -> AniList %s (%s)", page["title"], season["label"], best_id, best)
+            return franchise_id
+    with db.transaction():
+        _pending(db, season["id"], candidates, now)
+    return None
+
+
+# --- 3. Le reste de la page, dans la franchise -------------------------------------------------------
+
+def _neighbour(db: Database, media_id: int, relation: str, franchise_id: int, prefer_kind: str, used: set,
+               max_depth: int = 4):
+    """Prochaine œuvre de la franchise en suivant `relation` (SEQUEL / PREQUEL), du type voulu.
+
+    Sur AniList, la suite d'une saison est parfois un OAV ou un film (Date A Live -> « Date to
+    Date » -> Date A Live II) : on continue la chaîne à travers eux jusqu'à une œuvre du bon type.
+    Si la chaîne n'en a pas, on prend la suite directe."""
+    seen = {media_id}
+    frontier = [media_id]
+    first_any = None
+    for _depth in range(max_depth):
+        nxt = []
+        for current in frontier:
+            for rel in _relations(db, current):
+                other = rel.get("id")
+                if rel.get("type") != relation or other in seen:
+                    continue
+                seen.add(other)
+                work = db.one("SELECT media_id, kind, start_date FROM works WHERE media_id = ? AND franchise_id = ?",
+                              (other, franchise_id))
+                if work is None:
+                    continue
+                if first_any is None and other not in used:
+                    first_any = work
+                nxt.append(work)
+        found = sorted((w for w in nxt if w["kind"] == prefer_kind and w["media_id"] not in used),
+                       key=lambda w: (w["start_date"] or "9999", w["media_id"]))
+        if found:
+            return found[0]
+        frontier = [w["media_id"] for w in nxt]
+        if not frontier:
+            break
+    return first_any
+
+
+def _franchise_candidates(db: Database, franchise_id: int, kinds, label: str, first=None) -> list:
+    """Œuvres de la franchise à proposer à l'admin : le type du site d'abord, puis le reste."""
+    rows = fr.works_of(db, franchise_id)
+    label = normalize(label)
+    scored = []
+    for w in rows:
+        score = 50 if w["kind"] in kinds else 30
+        if label and not GENERIC_LABEL.match(label):
+            media = _media(db, w["media_id"])
+            if media:
+                score += round(25 * max((SequenceMatcher(None, label, strip_sequel(t)).ratio()
+                                         for t in media_titles(media)), default=0))
+        if first is not None and w["media_id"] == first:
+            score += 20
+        scored.append([w["media_id"], score])
+    scored.sort(key=lambda c: c[1], reverse=True)
+    return scored
+
+
+def partial_ratio(label: str, title: str) -> float:
+    """Ressemblance du nom du panneau avec le meilleur morceau du titre (même nombre de mots) :
+    « mayuri judgment » ~ « date a live movie mayuri judgement »."""
+    words, size = title.split(), max(1, len(label.split()))
+    windows = [" ".join(words[i:i + size]) for i in range(max(1, len(words) - size + 1))] or [title]
+    return max(SequenceMatcher(None, label, w).ratio() for w in windows)
+
+
+def _label_match(db: Database, label: str, works) -> tuple[int | None, float, float]:
+    """Œuvre dont le titre ressemble le plus au nom du panneau (« Mayuri Judgment »)."""
+    label = normalize(label)
+    if not label or GENERIC_LABEL.match(label):
+        return None, 0.0, 0.0
+    ranked = []
+    for w in works:
+        media = _media(db, w["media_id"])
+        if media is None:
+            continue
+        ratio = max((partial_ratio(label, normalize(t)) for t in media_titles(media)), default=0)
+        ranked.append((ratio, w["media_id"]))
+    ranked.sort(reverse=True)
+    if not ranked:
+        return None, 0.0, 0.0
+    return ranked[0][1], ranked[0][0], ranked[1][0] if len(ranked) > 1 else 0.0
+
+
+def _fill_tv(db: Database, franchise_id: int, seasons, used: set, now: int) -> int:
+    """Saisons TV du site, par suite / préquelle à partir des saisons déjà reconnues."""
+    tv = [s for s in seasons if s["kind"] == "tv"]
+    state = {s["id"]: (s["media_id"] if s["match_state"] in ("auto", "admin") else None) for s in tv}
+    offsets = {s["id"]: s["episode_offset"] for s in tv}
+    done = 0
+    progress = True
+    while progress:
+        progress = False
+        for i, season in enumerate(tv):
+            if state[season["id"]] is not None or not _auto_allowed(season, now):
+                continue
+            choice, offset = None, 0
+            prev = tv[i - 1] if i > 0 else None
+            nxt = tv[i + 1] if i + 1 < len(tv) else None
+            if prev is not None and state[prev["id"]] is not None:
+                prev_media = state[prev["id"]]
+                if season["number"] == prev["number"] and season["part"] > prev["part"]:
+                    # « Saison 3 partie 2 » : même œuvre, épisodes à la suite de la partie 1.
+                    media = _media(db, prev_media)
+                    offset = offsets[prev["id"]] + prev["episode_count"]
+                    total = media["episodes"] if media else None
+                    if not total or offset + season["episode_count"] <= total + 1:
+                        choice = db.one("SELECT media_id, kind FROM works WHERE media_id = ?", (prev_media,))
+                if choice is None:
+                    offset = 0
+                    prev_kind = db.one("SELECT kind FROM works WHERE media_id = ?", (prev_media,))
+                    choice = _neighbour(db, prev_media, "SEQUEL", franchise_id,
+                                        prev_kind["kind"] if prev_kind else "tv", used)
+            elif nxt is not None and state[nxt["id"]] is not None and nxt["part"] == 1:
+                next_kind = db.one("SELECT kind FROM works WHERE media_id = ?", (state[nxt["id"]],))
+                choice = _neighbour(db, state[nxt["id"]], "PREQUEL", franchise_id,
+                                    next_kind["kind"] if next_kind else "tv", used)
+            if choice is None:
+                continue
+            media = _media(db, choice["media_id"])
+            total = media["episodes"] if media else None
+            fits = episodes_ok(season["episode_count"] + offset, total) if offset else \
+                episodes_ok(season["episode_count"], total)
+            candidates = _franchise_candidates(db, franchise_id, ("tv",), season["label"], first=choice["media_id"])
+            with db.transaction():
+                if fits:
+                    _recognized(db, season["id"], choice["media_id"], CHAIN_SCORE, "auto", offset=offset,
+                                candidates=candidates, now=now)
+                else:
+                    _pending(db, season["id"], candidates, now)
+            if fits:
+                sites.rebind_season(db, season["id"], now)
+                state[season["id"]] = choice["media_id"]
+                offsets[season["id"]] = offset
+                if offset == 0:
+                    used.add(choice["media_id"])
+                done += 1
+                progress = True
+    return done
+
+
+def _fill_others(db: Database, franchise_id: int, seasons, used: set, now: int) -> int:
+    """Films, OAV et spéciaux du site : par le nom du panneau, sinon par ordre de sortie."""
+    done = 0
+    for group in ("film", "ova"):
+        kinds = GROUPS[group]
+        site = [s for s in seasons if s["kind"] in kinds]
+        pending = [s for s in site if _auto_allowed(s, now)]
+        if not pending:
+            continue
+        works = [w for w in fr.works_of(db, franchise_id) if w["kind"] in kinds and w["media_id"] not in used]
+        free = list(works)
+        decisions: dict[int, tuple] = {}
+        # a) Le nom du panneau désigne l'œuvre.
+        for season in pending:
+            best, ratio, second = _label_match(db, season["label"], free)
+            if best is not None and ratio >= 0.6 and ratio - second >= 0.1:
+                decisions[season["id"]] = ("one", best, LABEL_SCORE)
+                free = [w for w in free if w["media_id"] != best]
+        rest = [s for s in pending if s["id"] not in decisions]
+        # b) Un seul panneau « Films » avec autant d'épisodes que de films : un épisode = un film.
+        if len(site) == 1 and len(rest) == 1 and rest[0]["episode_count"] > 1 \
+                and rest[0]["episode_count"] == len(free):
+            decisions[rest[0]["id"]] = ("split", [w["media_id"] for w in free], ORDER_SCORE)
+            rest = []
+        # c) Autant de panneaux que d'œuvres libres : par ordre (numéro du site / date de sortie).
+        elif rest and len(rest) == len(free):
+            for season, work in zip(sorted(rest, key=lambda s: (s["number"], s["part"])), free):
+                decisions[season["id"]] = ("one", work["media_id"], ORDER_SCORE)
+            rest = []
+        for season in pending:
+            candidates = _franchise_candidates(db, franchise_id, kinds, season["label"])
+            decision = decisions.get(season["id"])
+            if decision is None:
+                with db.transaction():
+                    _pending(db, season["id"], candidates, now)
+                continue
+            with db.transaction():
+                if decision[0] == "split":
+                    films = decision[1]
+                    db.execute("DELETE FROM episode_map WHERE site_season_id = ?", (season["id"],))
+                    for number, media_id in enumerate(films, start=1):
+                        db.execute("INSERT INTO episode_map (site_season_id, site_episode, media_id, episode) "
+                                   "VALUES (?, ?, ?, 1)", (season["id"], number, media_id))
+                    _recognized(db, season["id"], films[0], decision[2], "auto", candidates=candidates, now=now)
+                    used.update(films)
+                else:
+                    _recognized(db, season["id"], decision[1], decision[2], "auto", candidates=candidates, now=now)
+                    used.add(decision[1])
+            sites.rebind_season(db, season["id"], now)
+            done += 1
+    return done
+
+
+# --- Point d'entrée ----------------------------------------------------------------------------------
+
+def recognize_page(db: Database, client: AniListClient | None, page_id: int, now: int | None = None) -> int:
+    """Reconnaît ce qui peut l'être sur une page. Retourne le nombre de saisons reconnues."""
+    now = int(time.time()) if now is None else now
+    page = _page(db, page_id)
+    if page is None:
+        return 0
+    seasons = _seasons(db, page_id)
+    if not any(_auto_allowed(s, now) for s in seasons):
+        return 0
+    franchise_id = page["franchise_id"]
+    known = [s for s in seasons if s["match_state"] in ("auto", "admin") and s["media_id"]]
+    if franchise_id is None and known:
+        row = db.one("SELECT franchise_id FROM works WHERE media_id = ?", (known[0]["media_id"],))
+        franchise_id = row["franchise_id"] if row else None
+    done = 0
+    if franchise_id is None:
+        if client is None:
+            return 0
+        anchors = sorted((s for s in seasons if _auto_allowed(s, now)),
+                         key=lambda s: (s["kind"] != "tv", s["number"], s["part"]))[:SEARCHES_PER_PAGE]
+        for season in anchors:
+            franchise_id = _try_anchor(db, client, page, season, now)
+            if franchise_id is not None:
+                done += 1
+                break
+        if franchise_id is None:
+            # Pas d'ancre : toute la page attend (l'admin, ou un nouvel essai dans RETRY_AFTER).
+            with db.transaction():
+                db.execute("UPDATE site_seasons SET checked_at = ? WHERE site_page_id = ? AND match_state = 'pending' "
+                           "AND checked_at IS NULL", (now, page_id))
+            return 0
+        seasons = _seasons(db, page_id)
+    elif client is not None:
+        fr.build(db, client, known[0]["media_id"] if known else _first_work(db, franchise_id), now)
+    used = {s["media_id"] for s in seasons if s["match_state"] in ("auto", "admin") and s["media_id"]
+            and s["episode_offset"] == 0}
+    used.update(r["media_id"] for r in db.all("SELECT em.media_id FROM episode_map em JOIN site_seasons ss "
+                                              "ON ss.id = em.site_season_id WHERE ss.site_page_id = ?", (page_id,)))
+    done += _fill_tv(db, franchise_id, seasons, used, now)
+    done += _fill_others(db, franchise_id, _seasons(db, page_id), used, now)
+    # Ce qui reste : candidats de la franchise, pour l'admin.
+    with db.transaction():
+        for season in _seasons(db, page_id):
+            if season["match_state"] == "pending" and (season["checked_at"] or 0) < now:
+                _pending(db, season["id"], _franchise_candidates(db, franchise_id, GROUPS.get(season["kind"], ("tv",)),
+                                                                 season["label"]), now)
+    return done
+
+
+def _first_work(db: Database, franchise_id: int) -> int:
+    return db.one("SELECT media_id FROM works WHERE franchise_id = ? ORDER BY media_id LIMIT 1",
+                  (franchise_id,))["media_id"]
+
+
+# --- Gestes de l'admin -------------------------------------------------------------------------------
+
+def approve(db: Database, client: AniListClient | None, season_id: int, media_id: int, user_id: int | None,
+            offset: int | None = None, now: int | None = None) -> None:
+    """« Cette saison du site, c'est cette fiche AniList » : jamais écrasé ensuite. La franchise de
+    l'œuvre est construite, et les autres saisons de la page sont recherchées dedans."""
+    now = int(time.time()) if now is None else now
+    season = db.one("SELECT site_page_id FROM site_seasons WHERE id = ?", (season_id,))
+    if season is None:
+        raise ValueError("saison inconnue")
+    fr.build(db, client, media_id, now)
+    if db.one("SELECT 1 FROM works WHERE media_id = ?", (media_id,)) is None:
+        raise ValueError("fiche AniList inconnue")
+    with db.transaction():
+        _recognized(db, season_id, media_id, None, "admin", user_id, offset=offset, now=now)
+        # Les autres saisons en attente de la page repartent tout de suite (dans la franchise).
+        db.execute("UPDATE site_seasons SET checked_at = NULL WHERE site_page_id = ? AND match_state = 'pending'",
+                   (season["site_page_id"],))
+    sites.rebind_season(db, season_id, now)
+    recognize_page(db, client, season["site_page_id"], now)
+
+
+def set_state(db: Database, season_id: int, state: str, user_id: int | None, now: int | None = None) -> None:
+    """`unknown` (pas sur AniList), `ignored`, ou `pending` (à refaire)."""
+    if state not in ("unknown", "ignored", "pending"):
+        raise ValueError("état inconnu")
+    with db.transaction():
+        _set(db, season_id, None, state, None, "admin", user_id, now=now)
+        if state == "pending":
+            db.execute("UPDATE site_seasons SET checked_at = NULL WHERE id = ?", (season_id,))
+    sites.rebind_season(db, season_id, now)
+
+
+def set_offset(db: Database, season_id: int, offset: int, user_id: int | None, now: int | None = None) -> None:
+    """Décalage d'épisodes (épisode offset+1 du site = épisode 1 de l'œuvre)."""
+    with db.transaction():
+        season = db.one("SELECT media_id, match_state FROM site_seasons WHERE id = ?", (season_id,))
+        if season is None or season["media_id"] is None:
+            raise ValueError("saison pas reconnue")
+        _set(db, season_id, season["media_id"], "admin", None, "admin", user_id, offset=max(0, int(offset)), now=now)
+    sites.rebind_season(db, season_id, now)
+
+
+def undo(db: Database, history_id: int, user_id: int | None, now: int | None = None) -> None:
+    """Remet la saison comme avant cette décision."""
+    with db.transaction():
+        row = db.one("SELECT * FROM match_history WHERE id = ?", (history_id,))
+        if row is None or row["actor"] == "undo":
+            raise ValueError("rien à annuler")
+        state = row["old_state"] or "pending"
+        media_id = row["old_media_id"] if state in ("auto", "admin") else None
+        _set(db, row["site_season_id"], media_id, state, None, "undo", user_id, now=now)
+        # Revenue « à vérifier » : elle reste pour l'admin (pas refaite automatiquement).
+    sites.rebind_season(db, row["site_season_id"], now)
+
+
+# --- Admin : listes -----------------------------------------------------------------------------------
+
+def review_queue(db: Database, limit: int = 40):
+    """Pages qui ont des saisons à vérifier, avec leurs candidats."""
+    pages = db.all(
+        "SELECT DISTINCT sp.id FROM site_seasons ss JOIN site_pages sp ON sp.id = ss.site_page_id "
+        "WHERE ss.match_state = 'pending' AND ss.checked_at IS NOT NULL ORDER BY sp.franchise_id IS NULL, sp.id "
+        "LIMIT ?", (limit,))
+    out = []
+    for p in pages:
+        page = _page(db, p["id"])
+        seasons = []
+        for s in _seasons(db, p["id"]):
+            candidates = []
+            for media_id, score in json.loads(s["candidates"] or "[]")[:6]:
+                media = _media(db, media_id)
+                if media:
+                    candidates.append({"media": media, "score": score, "title": best_title(media)})
+            seasons.append({"season": s, "candidates": candidates,
+                            "work_title": _work_title(db, s["media_id"]) if s["media_id"] else None})
+        franchise = db.one("SELECT * FROM franchises WHERE id = ?", (page["franchise_id"],)) \
+            if page["franchise_id"] else None
+        out.append({"page": page, "franchise": franchise, "seasons": seasons})
+    return out
+
+
+def _work_title(db: Database, media_id: int) -> str | None:
+    media = _media(db, media_id)
+    return best_title(media) if media else None
+
+
+def recent_decisions(db: Database, limit: int = 30):
+    return db.all(
+        "SELECT h.*, ss.label, sp.title AS page_title, s.name AS source_name, "
+        "COALESCE(m.title_english, m.title_romaji) AS new_title FROM match_history h "
+        "JOIN site_seasons ss ON ss.id = h.site_season_id JOIN site_pages sp ON sp.id = ss.site_page_id "
+        "JOIN sources s ON s.id = sp.source_id LEFT JOIN anilist_media m ON m.id = h.new_media_id "
+        "ORDER BY h.id DESC LIMIT ?", (limit,))
+
+
+def stats(db: Database) -> dict:
+    rows = db.all("SELECT match_state, COUNT(*) AS n FROM site_seasons GROUP BY match_state")
+    counts = {r["match_state"]: r["n"] for r in rows}
+    counts["franchises"] = db.one("SELECT COUNT(*) AS n FROM franchises")["n"]
+    counts["to_review"] = db.one("SELECT COUNT(*) AS n FROM site_seasons WHERE match_state = 'pending' "
+                                 "AND checked_at IS NOT NULL")["n"]
+    return counts
+
+
+# --- Arrière-plan ---------------------------------------------------------------------------------------
+
+class Recognizer:
+    """Thread unique : reconnaît les pages en attente, et relit les franchises de temps en temps."""
+
+    FRANCHISE_REFRESH_EVERY = 3600
+
+    def __init__(self, db: Database, client: AniListClient | None = None, idle: float = 30):
+        self.db = db
+        self.client = client or AniListClient()
+        self.idle = idle
+        self.stop = threading.Event()
+        self._last_refresh = 0.0
+
+    def run_once(self) -> int:
+        done = 0
+        try:
+            if time.time() - self._last_refresh > self.FRANCHISE_REFRESH_EVERY:
+                self._last_refresh = time.time()
+                done += fr.refresh_some(self.db, self.client)
+            for page in pages_to_check(self.db):
+                if self.stop.is_set():
+                    break
+                recognize_page(self.db, self.client, page["id"])
+                done += 1
+        except RateLimited as exc:
+            log.warning("AniList : %s", exc)
+            self.stop.wait(exc.retry_after)
+        except AniListError as exc:
+            log.warning("AniList : %s", exc)
+            self.stop.wait(60)
+        return done
+
+    def run(self) -> None:
+        while not self.stop.is_set():
+            try:
+                done = self.run_once()
+            except Exception:
+                log.exception("Erreur inattendue dans la reconnaissance")
+                done = 0
+            if done == 0:
+                self.stop.wait(self.idle)
+
+    def start(self) -> None:
+        threading.Thread(target=self.run, name="recognizer", daemon=True).start()

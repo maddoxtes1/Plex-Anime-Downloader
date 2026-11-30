@@ -275,6 +275,63 @@ def anilist_decide(season_id: int):
     return redirect(url_for("admin.anilist"))
 
 
+# --- Plan v3 : reconnaissance des pages de site ----------------------------------------------
+
+@bp.get("/recognize")
+@admin_required
+def recognize():
+    from apps.server.core import recognize as rc
+    db = _db()
+    return render_template("admin/recognize.html", queue=rc.review_queue(db), stats=rc.stats(db),
+                           recent=rc.recent_decisions(db))
+
+
+@bp.post("/recognize/<int:season_id>")
+@admin_required
+def recognize_decide(season_id: int):
+    import re
+
+    from flask import g
+
+    from apps.server.core import recognize as rc
+    db = _db()
+    client = current_app.config.get("ANILIST_CLIENT")
+    action = request.form.get("action")
+    try:
+        if action in ("choose", "manual"):
+            raw = request.form.get("media_id") if action == "choose" else request.form.get("manual_id")
+            match = re.search(r"(\d+)", raw or "")
+            if not match:
+                raise ValueError("id")
+            if client is None:
+                from apps.server.core.anilist import AniListClient
+                client = AniListClient()
+            rc.approve(db, client, season_id, int(match.group(1)), g.user["id"])
+        elif action in ("unknown", "ignored", "pending"):
+            rc.set_state(db, season_id, action, g.user["id"])
+        else:
+            raise ValueError(action)
+        flash("recognize.saved")
+    except Exception:  # AniList injoignable, ID inconnu, saison disparue…
+        current_app.logger.exception("Reconnaissance : choix refusé")
+        flash("recognize.error")
+    return redirect(url_for("admin.recognize"))
+
+
+@bp.post("/recognize/undo/<int:history_id>")
+@admin_required
+def recognize_undo(history_id: int):
+    from flask import g
+
+    from apps.server.core import recognize as rc
+    try:
+        rc.undo(_db(), history_id, g.user["id"])
+        flash("recognize.undone")
+    except ValueError:
+        flash("recognize.error")
+    return redirect(url_for("admin.recognize"))
+
+
 @bp.post("/merges/<int:merge_id>")
 @admin_required
 def merge_decide(merge_id: int):

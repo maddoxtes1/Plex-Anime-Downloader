@@ -1,0 +1,91 @@
+{% extends "admin/_layout.html" %}
+{% from "_media_links.html" import media_links, source_logo %}
+{% block title %}{{ t("admin.tab.recognize") }}{% endblock %}
+{% block admin_content %}
+<p class="muted">{{ t("recognize.intro") }}</p>
+<section class="stats">
+  {% for key in ("auto", "admin", "pending", "unknown", "ignored") %}
+  <div class="stat"><span class="stat-value">{{ stats.get(key, 0) }}</span><span class="muted">{{ t("recognize.state." ~ key) }}</span></div>
+  {% endfor %}
+  <div class="stat"><span class="stat-value">{{ stats.to_review }}</span><span class="muted">{{ t("recognize.to_review") }}</span></div>
+  <div class="stat"><span class="stat-value">{{ stats.franchises }}</span><span class="muted">{{ t("recognize.franchises") }}</span></div>
+</section>
+
+<h2>{{ t("recognize.title") }}</h2>
+{% if not queue %}<p class="muted">{{ t("recognize.nothing") }}</p>{% endif %}
+<div class="table">
+  {% for item in queue %}{% set p = item.page %}
+  <article class="row review">
+    <div class="row-main">
+      {{ source_logo(p.source_name) }}
+      <strong>{{ p.title }}</strong>
+      <code class="small">{{ p.key }}</code>
+      {% if item.franchise %}<span class="badge">{{ item.franchise.title }}</span>
+      {% else %}<span class="badge status-offline">{{ t("recognize.no_franchise") }}</span>{% endif %}
+    </div>
+    {% for entry in item.seasons %}{% set s = entry.season %}
+    <div class="recognize-season">
+      <div class="row-meta small">
+        <strong>{{ s.label }}</strong> · {{ s.kind }} · {{ t("recognize.episodes", n=s.episode_count) }}
+        <span class="badge status-{{ 'ok' if s.match_state in ('auto', 'admin') else 'paused' if s.match_state == 'pending' else 'offline' }}">{{ t("recognize.state." ~ s.match_state) }}</span>
+        {% if entry.work_title %}→ {{ entry.work_title }}{% if s.episode_offset %} ({{ t("recognize.offset", n=s.episode_offset) }}){% endif %}{% endif %}
+      </div>
+      {% if s.match_state == "pending" %}
+      <div class="candidates">
+        {% for c in entry.candidates %}
+        <form method="post" action="{{ url_for('admin.recognize_decide', season_id=s.id) }}" class="candidate {% if loop.first %}proposed{% endif %}">
+          {% if c.media.cover_url %}<img src="{{ c.media.cover_url }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% endif %}
+          <span class="small"><strong>{{ c.title }}</strong><br>{{ c.media.format or "?" }} · {{ c.media.year or "?" }} · {{ c.media.episodes or "?" }} ép.</span>
+          <span class="badge">{{ t("anilist.score", n=c.score) }}</span>
+          {{ media_links(c.media) }}
+          <input type="hidden" name="action" value="choose">
+          <input type="hidden" name="media_id" value="{{ c.media.id }}">
+          <button type="submit" class="small-button">{{ t("recognize.choose") }}</button>
+        </form>
+        {% endfor %}
+      </div>
+      <div class="row-actions">
+        <form method="post" action="{{ url_for('admin.recognize_decide', season_id=s.id) }}" class="inline-form">
+          <input type="hidden" name="action" value="manual">
+          <input name="manual_id" placeholder="{{ t('recognize.manual_placeholder') }}" required>
+          <button type="submit" class="small-button">{{ t("recognize.manual") }}</button>
+        </form>
+        <form method="post" action="{{ url_for('admin.recognize_decide', season_id=s.id) }}">
+          <input type="hidden" name="action" value="unknown">
+          <button type="submit" class="small-button">{{ t("recognize.unknown") }}</button>
+        </form>
+        <form method="post" action="{{ url_for('admin.recognize_decide', season_id=s.id) }}">
+          <input type="hidden" name="action" value="ignored">
+          <button type="submit" class="small-button danger">{{ t("recognize.ignore") }}</button>
+        </form>
+      </div>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </article>
+  {% endfor %}
+</div>
+
+{% if recent %}
+<h2>{{ t("recognize.recent") }}</h2>
+<div class="table">
+  {% for h in recent %}
+  <article class="row">
+    <div class="row-main small">
+      {{ source_logo(h.source_name) }} <strong>{{ h.page_title }}</strong> · {{ h.label }}
+      → {{ h.new_title or t("recognize.state." ~ h.new_state) }}
+      <span class="badge">{{ t("recognize.actor." ~ h.actor) }}</span>
+      <span class="muted">{{ h.ts|datetime }}</span>
+    </div>
+    {% if h.actor != "undo" %}
+    <div class="row-actions">
+      <form method="post" action="{{ url_for('admin.recognize_undo', history_id=h.id) }}">
+        <button type="submit" class="small-button">{{ t("recognize.undo") }}</button>
+      </form>
+    </div>
+    {% endif %}
+  </article>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

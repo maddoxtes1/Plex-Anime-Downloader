@@ -432,6 +432,31 @@ class CataloguePagesTest(unittest.TestCase):
         self.assertIn("S2 · Ép. 9", html)
         self.assertIn("<b>VOSTFR</b>", html)
 
+    def test_admin_recognize_page(self):
+        """Plan v3 : page « Reconnaissance », choix d'une œuvre et annulation."""
+        from apps.server.core import sites
+        from apps.server.scrapers.base import SeasonRef, SeriesDetails
+        db = self.app.config["DB"]
+        page_id = sites.store_page(db, 1, SeriesDetails(key="zeta", title="Zeta", path="/catalogue/zeta/", seasons=[]))
+        season_id = sites.store_season(db, page_id, SeasonRef(label="Saison 1", path="/catalogue/zeta/saison1",
+                                                              lang="vostfr", number=1))
+        db.execute("INSERT INTO anilist_media (id, title_romaji, format, episodes, updated_at, relations, "
+                   "details_version) VALUES (4242, 'Zeta Show', 'TV', 12, 9999999999, '[]', 99)")
+        db.execute("UPDATE site_seasons SET checked_at = 1, candidates = '[[4242, 70]]' WHERE id = ?", (season_id,))
+        html = self.http.get("/admin/recognize").get_data(as_text=True)
+        self.assertIn("Zeta Show", html)
+        self.assertIn("À reconnaître", html)
+        response = self.http.post(f"/admin/recognize/{season_id}", data={"action": "choose", "media_id": "4242"},
+                                  headers=HEADERS, base_url=f"http://{HOST}")
+        self.assertEqual(response.status_code, 302)
+        row = db.one("SELECT media_id, match_state FROM site_seasons WHERE id = ?", (season_id,))
+        self.assertEqual((row["media_id"], row["match_state"]), (4242, "admin"))
+        self.assertEqual(db.one("SELECT title FROM franchises")["title"], "Zeta Show")
+        history = db.one("SELECT id FROM match_history ORDER BY id DESC LIMIT 1")["id"]
+        self.http.post(f"/admin/recognize/undo/{history}", headers=HEADERS, base_url=f"http://{HOST}")
+        self.assertEqual(db.one("SELECT match_state FROM site_seasons WHERE id = ?", (season_id,))["match_state"],
+                         "pending")
+
     def test_admin_crawlers(self):
         self.assertEqual(self.http.get("/admin/crawlers").status_code, 200)
         db = self.app.config["DB"]
