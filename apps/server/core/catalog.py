@@ -307,21 +307,31 @@ def planning_week(db: Database, indexed_only: bool = True, langs=(), series_ids:
 
 # --- Catalogue et planning : filtres (refonte de l'interface) ---------------------------------
 
-TYPES = {"tv": ("tv",), "ova": ("ova", "special"), "film": ("film",)}   # tag du site -> catégories de saison
+TYPES = {"tv": ("tv", "ova", "special"), "film": ("film",)}   # tag du site -> catégories de saison
 SORTS = ("title", "recent", "added")
-MAX_GENRES = 6
+STATUSES = {"releasing": ("RELEASING",), "finished": ("FINISHED",), "upcoming": ("NOT_YET_RELEASED",)}
+DECADES = {"2020": (2020, 2029), "2010": (2010, 2019), "2000": (2000, 2009), "1990": (1990, 1999),
+           "older": (0, 1989)}
+MAX_GENRES = 8
+_LANG = re.compile(r"^[a-z0-9]{1,8}$")
 
 
 def clean_filters(args) -> dict:
-    """Filtres lus dans l'URL (`type=tv&type=film&lang=vf&genre=Action&airing=1&sort=recent`)."""
+    """Filtres lus dans l'URL (`type=film&lang=vf&genre=Action&status=releasing&decade=2010&source=franime`).
+    Les valeurs inconnues sont ignorées."""
     def many(name, allowed=None, limit=10):
-        values = [v for v in args.getlist(name) if isinstance(v, str) and v][:limit] if hasattr(args, "getlist")             else list(args.get(name) or [])[:limit]
+        values = [v for v in args.getlist(name) if isinstance(v, str) and v][:limit]
         return tuple(dict.fromkeys(v for v in values if allowed is None or v in allowed))
-    from apps.shared.config_schema import LANGS
     sort = args.get("sort") or "title"
-    return {"types": many("type", TYPES), "langs": many("lang", LANGS),
+    return {"types": many("type", TYPES), "langs": tuple(v for v in many("lang") if _LANG.match(v)),
             "genres": tuple(g[:40] for g in many("genre", limit=MAX_GENRES)),
+            "statuses": many("status", STATUSES), "decades": many("decade", DECADES),
+            "sources": tuple(v[:40] for v in many("source", limit=5)),
             "airing": args.get("airing") == "1", "sort": sort if sort in SORTS else "title"}
+
+
+def has_filters(filters: dict) -> bool:
+    return any(filters.get(k) for k in ("types", "langs", "genres", "statuses", "decades", "sources", "airing"))
 
 
 def _series_filter(filters: dict, query: str = "") -> tuple[str, list]:
@@ -347,6 +357,20 @@ def _series_filter(filters: dict, query: str = "") -> tuple[str, list]:
         where += (" AND EXISTS (SELECT 1 FROM seasons fg JOIN anilist_media fm ON fm.id = fg.anilist_id, "
                   "json_each(fm.genres) fj WHERE fg.series_id = s.id AND fj.value = ?)")
         params.append(genre)
+    statuses = [v for key in filters.get("statuses", ()) for v in STATUSES[key]]
+    if statuses:
+        where += (" AND EXISTS (SELECT 1 FROM seasons fs JOIN anilist_media fsm ON fsm.id = fs.anilist_id "
+                  f"WHERE fs.series_id = s.id AND fsm.status IN ({','.join('?' * len(statuses))}))")
+        params.extend(statuses)
+    if filters.get("decades"):
+        where += " AND (" + " OR ".join("s.year BETWEEN ? AND ?" for _ in filters["decades"]) + ")"
+        for key in filters["decades"]:
+            params.extend(DECADES[key])
+    if filters.get("sources"):
+        where += (" AND EXISTS (SELECT 1 FROM source_entries fe JOIN sources fso ON fso.id = fe.source_id "
+                  f"WHERE fe.series_id = s.id AND fe.crawl_status != 'gone' "
+                  f"AND fso.name IN ({','.join('?' * len(filters['sources']))}))")
+        params.extend(filters["sources"])
     if filters.get("airing"):
         where += (" AND EXISTS (SELECT 1 FROM planning fp JOIN source_entries fe ON fe.id = fp.source_entry_id "
                   "WHERE fe.series_id = s.id)")
@@ -375,27 +399,40 @@ def search_series(db: Database, query: str = "", limit: int = 48, offset: int = 
 
 def filtered_series_ids(db: Database, filters: dict, query: str = "") -> set[int] | None:
     """Séries qui passent les filtres (pour le planning). None = aucun filtre de série."""
-    if not (query.strip() or filters.get("types") or filters.get("genres")):
+    series_filters = {**filters, "langs": (), "airing": False}
+    if not (query.strip() or has_filters(series_filters)):
         return None
-    where, params = _series_filter({**filters, "langs": (), "airing": False}, query)
+    where, params = _series_filter(series_filters, query)
     return {r["id"] for r in db.all(f"SELECT s.id FROM series s WHERE {where}", params)}
 
 
-_genres_cache: dict = {"at": 0.0, "value": []}
+_tags_cache: dict = {"at": 0.0, "value": None}
 
 
-def genre_counts(db: Database, ttl: int = 600) -> list[tuple[str, int]]:
-    """Genres AniList des séries affichables, les plus fréquents d'abord (en cache 10 min)."""
+def tag_counts(db: Database, ttl: int = 600) -> dict:
+    """Choix proposés dans la colonne des tags, avec le nombre de séries (en cache 10 min) :
+    langues et sources présentes, genres AniList (sans Hentai)."""
     import time as _time
-    if _time.monotonic() - _genres_cache["at"] < ttl and _genres_cache["value"]:
-        return _genres_cache["value"]
-    rows = db.all(
-        "SELECT j.value AS genre, COUNT(DISTINCT g.series_id) AS n FROM seasons g "
+    if _tags_cache["value"] is not None and _time.monotonic() - _tags_cache["at"] < ttl:
+        return _tags_cache["value"]
+    visible = f"SELECT s.id FROM series s WHERE {visible_series('s')}"
+    genres = db.all(
+        "SELECT j.value AS name, COUNT(DISTINCT g.series_id) AS n FROM seasons g "
         "JOIN anilist_media m ON m.id = g.anilist_id, json_each(m.genres) j "
-        f"WHERE {visible_season('g')} AND g.series_id IN (SELECT s.id FROM series s WHERE {visible_series('s')}) "
-        "GROUP BY j.value ORDER BY n DESC, j.value")
-    _genres_cache.update(at=_time.monotonic(), value=[(r["genre"], r["n"]) for r in rows if r["genre"] != "Hentai"])
-    return _genres_cache["value"]
+        f"WHERE {visible_season('g')} AND g.series_id IN ({visible}) GROUP BY j.value ORDER BY n DESC, j.value")
+    langs = db.all(
+        "SELECT ss.lang AS name, COUNT(DISTINCT k.series_id) AS n FROM seasons k "
+        f"JOIN source_seasons ss ON ss.season_id = k.id WHERE {visible_season('k')} AND k.series_id IN ({visible}) "
+        "GROUP BY ss.lang ORDER BY n DESC")
+    sources = db.all(
+        "SELECT so.name AS name, COUNT(DISTINCT se.series_id) AS n FROM source_entries se "
+        f"JOIN sources so ON so.id = se.source_id WHERE se.crawl_status != 'gone' AND se.series_id IN ({visible}) "
+        "GROUP BY so.name ORDER BY n DESC")
+    value = {"genres": [(r["name"], r["n"]) for r in genres if r["name"] != "Hentai"],
+             "langs": [(r["name"], r["n"]) for r in langs],
+             "sources": [(r["name"], r["n"]) for r in sources]}
+    _tags_cache.update(at=_time.monotonic(), value=value)
+    return value
 
 
 def airing_season_ids(db: Database, series_id: int) -> set[int]:

@@ -448,3 +448,4 @@ code.break { word-break: break-all; }
 .switch input:checked + .switch-track { background: var(--accent); border-color: var(--accent); }
 .switch input:checked + .switch-track::after { transform: translateX(1.02rem); background: var(--accent-text); }
 .switch input:focus-visible + .switch-track { outline: 2px solid var(--focus); outline-offset: 2px; }
+.tag-extra { margin-top: -.55rem; }

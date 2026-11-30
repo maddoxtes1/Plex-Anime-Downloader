@@ -7,7 +7,7 @@
    seulement les résultats (HTMX) ; sans JavaScript, le bouton « Appliquer » fait la même chose. #}
 <form class="browse" id="browse" action="{{ url_for('pages.catalogue') }}" method="get" role="search"
       hx-get="{{ url_for('pages.catalogue') }}" hx-target="#browse-results" hx-swap="outerHTML" hx-push-url="true"
-      hx-trigger="change, submit, keyup changed delay:300ms from:#browse-q">
+      hx-trigger="change, submit, keyup changed delay:300ms from:#browse-q" hx-sync="this:replace">
 
   <aside class="browse-side" aria-label="{{ t('browse.filters') }}">
     <div class="segmented" role="radiogroup" aria-label="{{ t('browse.view') }}">
@@ -22,45 +22,42 @@
     </button>
 
     <div class="browse-tags" id="browse-tags">
-      <fieldset class="tag-group">
-        <legend>{{ icon("tag") }}{{ t("browse.type") }}</legend>
+      {# Un groupe de tags : name = paramètre de l'URL, items = (valeur, nombre, libellé, icône). #}
+      {% macro group(name, title, ico, items, selected, cls="") %}
+      <fieldset class="tag-group {{ cls }}">
+        <legend>{{ icon(ico) }}{{ title }}</legend>
         <div class="tag-chips">
-          {% for key, ico in (("tv", "tv"), ("ova", "ova"), ("film", "film")) %}
-          <label class="tag-chip"><input type="checkbox" name="type" value="{{ key }}" {% if key in filters.types %}checked{% endif %}>
-            <span>{{ icon(ico) }}{{ t("browse.type." ~ key) }}</span></label>
+          {% for value, n, label, item_icon in items %}
+          <label class="tag-chip"><input type="checkbox" name="{{ name }}" value="{{ value }}" {% if value in selected %}checked{% endif %}>
+            <span>{% if item_icon %}{{ icon(item_icon) }}{% endif %}{{ label }}{% if n is not none %} <small class="chip-count">{{ n }}</small>{% endif %}</span></label>
           {% endfor %}
         </div>
       </fieldset>
+      {% endmacro %}
 
-      <fieldset class="tag-group">
-        <legend>{{ icon("lang") }}{{ t("browse.lang") }}</legend>
-        <div class="tag-chips">
-          {% for lang in ("vostfr", "vf") %}
-          <label class="tag-chip"><input type="checkbox" name="lang" value="{{ lang }}" {% if lang in filters.langs %}checked{% endif %}>
-            <span>{{ lang|upper }}</span></label>
-          {% endfor %}
-        </div>
-      </fieldset>
+      {{ group("type", t("browse.type"), "tag",
+               [("tv", none, t("browse.type.tv"), "tv"), ("film", none, t("browse.type.film"), "film")], filters.types) }}
 
-      <fieldset class="tag-group only-catalogue">
-        <legend>{{ icon("broadcast") }}{{ t("browse.status") }}</legend>
-        <div class="tag-chips">
-          <label class="tag-chip"><input type="checkbox" name="airing" value="1" {% if filters.airing %}checked{% endif %}>
-            <span>{{ t("browse.airing") }}</span></label>
-        </div>
-      </fieldset>
+      {% set langs = [] %}{% for v, n, label in tags.langs %}{% set _ = langs.append((v, n, label, "")) %}{% endfor %}
+      {% if langs %}{{ group("lang", t("browse.lang"), "lang", langs, filters.langs) }}{% endif %}
 
-      {% if genres %}
-      <fieldset class="tag-group">
-        <legend>{{ icon("tag") }}{{ t("browse.genres") }}</legend>
-        <div class="tag-chips">
-          {% for genre, n, label in genres %}
-          <label class="tag-chip"><input type="checkbox" name="genre" value="{{ genre }}" {% if genre in filters.genres %}checked{% endif %}>
-            <span>{{ label }} <small class="chip-count">{{ n }}</small></span></label>
-          {% endfor %}
-        </div>
-      </fieldset>
-      {% endif %}
+      {{ group("status", t("browse.status"), "broadcast",
+               [("releasing", none, t("browse.status.releasing"), ""), ("finished", none, t("browse.status.finished"), ""),
+                ("upcoming", none, t("browse.status.upcoming"), "")], filters.statuses) }}
+      <div class="tag-chips only-catalogue tag-extra">
+        <label class="tag-chip"><input type="checkbox" name="airing" value="1" {% if filters.airing %}checked{% endif %}>
+          <span>{{ icon("calendar") }}{{ t("browse.airing") }}</span></label>
+      </div>
+
+      {% set genres = [] %}{% for v, n, label in tags.genres %}{% set _ = genres.append((v, n, label, "")) %}{% endfor %}
+      {% if genres %}{{ group("genre", t("browse.genres"), "tag", genres, filters.genres) }}{% endif %}
+
+      {{ group("decade", t("browse.decade"), "calendar",
+               [("2020", none, "2020 – …", ""), ("2010", none, "2010 – 2019", ""), ("2000", none, "2000 – 2009", ""),
+                ("1990", none, "1990 – 1999", ""), ("older", none, t("browse.decade.older"), "")], filters.decades) }}
+
+      {% set sources = [] %}{% for v, n, label in tags.sources %}{% set _ = sources.append((v, n, label, "")) %}{% endfor %}
+      {% if sources|length > 1 %}{{ group("source", t("browse.source"), "grid", sources, filters.sources) }}{% endif %}
 
       <fieldset class="tag-group only-catalogue">
         <legend>{{ icon("sort") }}{{ t("browse.sort") }}</legend>

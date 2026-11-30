@@ -71,14 +71,14 @@ PAGE_SIZE = 48
 def catalogue():
     """Catalogue et planning sur la même page : colonne de gauche (vue + tags), recherche, résultats."""
     from apps.server.core.catalog import (
-        WEEKDAYS, clean_filters, filtered_series_ids, genre_counts, planning_week, search_series,
+        WEEKDAYS, clean_filters, filtered_series_ids, has_filters, planning_week, search_series, tag_counts,
     )
     db = current_app.config["DB"]
     view = "planning" if request.args.get("view") == "planning" else "catalogue"
     query = (request.args.get("q") or "").strip()[:100]
     filters = clean_filters(request.args)
     context = {"view": view, "query": query, "filters": filters,
-               "active": bool(query or filters["types"] or filters["langs"] or filters["genres"] or filters["airing"])}
+               "active": bool(query) or has_filters(filters)}
     if view == "planning":
         week = planning_week(db, langs=filters["langs"], series_ids=filtered_series_ids(db, filters, query))
         context.update(week=week, days=list(range(8)), weekdays=WEEKDAYS, today=time.localtime().tm_wday,
@@ -94,8 +94,11 @@ def catalogue():
         return render_template(partial, **context)
     from apps.server.web import i18n
     labels = i18n.messages()
-    genres = [(g, n, labels.get(f"genre.{g}", g)) for g, n in genre_counts(db)[:24]]
-    return render_template("browse.html", partial=partial, genres=genres, **context)
+    tags = tag_counts(db)
+    label = lambda prefix, name: labels.get(f"{prefix}.{name}", name.upper() if prefix == "lang" else name)
+    choices = {key: [(name, n, label(prefix, name)) for name, n in tags[key]]
+               for key, prefix in (("genres", "genre"), ("langs", "lang"), ("sources", "source"))}
+    return render_template("browse.html", partial=partial, tags=choices, **context)
 
 
 @bp.get("/planning")

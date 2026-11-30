@@ -306,7 +306,26 @@ class CataloguePagesTest(unittest.TestCase):
         self.assertIn("Alpha Show", text)
         self.assertIn("poster adult", text)
         self.assertNotIn("Alpha Show", get("genre=Action&genre=Drama"))
-        self.assertIn("Alpha Show", get("type=bogus&lang=xx&sort=zzz"))      # valeurs inconnues ignorées
+        self.assertIn("Alpha Show", get("type=bogus&sort=zzz&status=x&decade=1800"))   # valeurs inconnues ignorées
+        self.assertNotIn("Alpha Show", get("lang=va"))                       # langue absente
+        # Statut AniList, années, source.
+        db.execute("UPDATE anilist_media SET status = 'RELEASING' WHERE id = ?", (media,))
+        self.assertIn("Alpha Show", get("status=releasing"))
+        self.assertNotIn("Alpha Show", get("status=finished&status=upcoming"))
+        year = db.one("SELECT year FROM series WHERE id = ?", (alpha,))["year"]
+        db.execute("UPDATE series SET year = 2015 WHERE id = ?", (alpha,))
+        self.assertIn("Alpha Show", get("decade=2010&decade=1990"))
+        self.assertNotIn("Alpha Show", get("decade=2020"))
+        db.execute("UPDATE series SET year = ? WHERE id = ?", (year, alpha))
+        self.assertIn("Alpha Show", get("source=anime-sama"))
+        self.assertNotIn("Alpha Show", get("source=franime"))
+        # Colonne des tags : langues présentes dans le catalogue, pas d'OAV.
+        from apps.server.core import catalog as cat
+        cat._tags_cache["value"] = None
+        html = self.http.get("/catalogue").get_data(as_text=True)
+        self.assertIn('name="lang" value="vostfr"', html)
+        self.assertNotIn('value="ova"', html)
+        self.assertIn('name="decade"', html)
 
     def test_unindexed_is_hidden(self):
         db = self.app.config["DB"]
