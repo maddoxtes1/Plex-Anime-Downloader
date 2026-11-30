@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ t("nav.planning") if view == "planning" else t("catalogue.title") }}{% endblock %}
+{% block body_class %}wide{% endblock %}
+{% block content %}
+{# Catalogue et planning : même page, même colonne de tags. Les tags et la recherche rechargent
+   seulement les résultats (HTMX) ; sans JavaScript, le bouton « Appliquer » fait la même chose. #}
+<form class="browse" id="browse" action="{{ url_for('pages.catalogue') }}" method="get" role="search"
+      hx-get="{{ url_for('pages.catalogue') }}" hx-target="#browse-results" hx-swap="outerHTML" hx-push-url="true"
+      hx-trigger="change, submit, keyup changed delay:300ms from:#browse-q">
+
+  <aside class="browse-side" aria-label="{{ t('browse.filters') }}">
+    <div class="segmented" role="radiogroup" aria-label="{{ t('browse.view') }}">
+      <label><input type="radio" name="view" value="catalogue" {% if view == "catalogue" %}checked{% endif %}>
+        <span>{{ icon("grid") }}{{ t("catalogue.title") }}</span></label>
+      <label><input type="radio" name="view" value="planning" {% if view == "planning" %}checked{% endif %}>
+        <span>{{ icon("calendar") }}{{ t("nav.planning") }}</span></label>
+    </div>
+
+    <button type="button" class="filters-toggle" aria-expanded="false" aria-controls="browse-tags">
+      {{ icon("sliders") }}{{ t("browse.filters") }}<span class="count-badge" data-active-count {% if not active %}hidden{% endif %}></span>
+    </button>
+
+    <div class="browse-tags" id="browse-tags">
+      <fieldset class="tag-group">
+        <legend>{{ icon("tag") }}{{ t("browse.type") }}</legend>
+        <div class="tag-chips">
+          {% for key, ico in (("tv", "tv"), ("ova", "ova"), ("film", "film")) %}
+          <label class="tag-chip"><input type="checkbox" name="type" value="{{ key }}" {% if key in filters.types %}checked{% endif %}>
+            <span>{{ icon(ico) }}{{ t("browse.type." ~ key) }}</span></label>
+          {% endfor %}
+        </div>
+      </fieldset>
+
+      <fieldset class="tag-group">
+        <legend>{{ icon("lang") }}{{ t("browse.lang") }}</legend>
+        <div class="tag-chips">
+          {% for lang in ("vostfr", "vf") %}
+          <label class="tag-chip"><input type="checkbox" name="lang" value="{{ lang }}" {% if lang in filters.langs %}checked{% endif %}>
+            <span>{{ lang|upper }}</span></label>
+          {% endfor %}
+        </div>
+      </fieldset>
+
+      <fieldset class="tag-group only-catalogue">
+        <legend>{{ icon("broadcast") }}{{ t("browse.status") }}</legend>
+        <div class="tag-chips">
+          <label class="tag-chip"><input type="checkbox" name="airing" value="1" {% if filters.airing %}checked{% endif %}>
+            <span>{{ t("browse.airing") }}</span></label>
+        </div>
+      </fieldset>
+
+      {% if genres %}
+      <fieldset class="tag-group">
+        <legend>{{ icon("tag") }}{{ t("browse.genres") }}</legend>
+        <div class="tag-chips">
+          {% for genre, n, label in genres %}
+          <label class="tag-chip"><input type="checkbox" name="genre" value="{{ genre }}" {% if genre in filters.genres %}checked{% endif %}>
+            <span>{{ label }} <small class="chip-count">{{ n }}</small></span></label>
+          {% endfor %}
+        </div>
+      </fieldset>
+      {% endif %}
+
+      <fieldset class="tag-group only-catalogue">
+        <legend>{{ icon("sort") }}{{ t("browse.sort") }}</legend>
+        <select name="sort" aria-label="{{ t('browse.sort') }}">
+          {% for key in ("title", "recent", "added") %}
+          <option value="{{ key }}" {% if filters.sort == key %}selected{% endif %}>{{ t("browse.sort." ~ key) }}</option>
+          {% endfor %}
+        </select>
+      </fieldset>
+
+      <label class="switch">
+        <input type="checkbox" data-blur-toggle checked>
+        <span class="switch-track" aria-hidden="true"></span>
+        <span>{{ t("browse.blur_adult") }}</span>
+      </label>
+
+      <div class="tag-actions">
+        <a class="button small-button" href="{{ url_for('pages.catalogue', view='planning' if view == 'planning' else None) }}">{{ icon("close") }}{{ t("browse.reset") }}</a>
+        <noscript><button type="submit" class="small-button primary">{{ t("browse.apply") }}</button></noscript>
+      </div>
+    </div>
+  </aside>
+
+  <section class="browse-main">
+    <div class="searchbar">
+      {{ icon("search", "searchbar-icon") }}
+      <input type="search" id="browse-q" name="q" value="{{ query }}" placeholder="{{ t('catalogue.search') }}"
+             aria-label="{{ t('catalogue.search') }}" autocomplete="off">
+    </div>
+    {% include partial %}
+  </section>
+</form>
+{% endblock %}

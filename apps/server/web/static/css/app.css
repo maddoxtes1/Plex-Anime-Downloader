@@ -362,3 +362,89 @@ code.break { word-break: break-all; }
 .library-group { margin-bottom: 1rem; }
 .library-group > summary { cursor: pointer; list-style-position: inside; }
 .library-group > summary h2 { display: inline; font-size: 1.15rem; }
+
+/* --- Icônes (static/img/icons.svg) ------------------------------------------ */
+.icon { width: 1.15em; height: 1.15em; flex: none; vertical-align: -.2em; }
+.brand { display: inline-flex; align-items: center; gap: .5rem; }
+.brand-logo { width: 1.6rem; height: 1.6rem; color: var(--accent); --logo-fg: var(--accent-text); }
+
+/* --- Catalogue / planning : colonne de tags + résultats ----------------------- */
+.browse { display: grid; gap: 1rem; }
+.browse-side { display: flex; flex-direction: column; gap: .9rem; background: var(--surface);
+  border: 1px solid var(--border); border-radius: 14px; padding: .9rem; }
+.browse-main { min-width: 0; display: flex; flex-direction: column; gap: .75rem; }
+
+.segmented { display: grid; grid-template-columns: 1fr 1fr; gap: .25rem; padding: .25rem;
+  background: var(--bg); border: 1px solid var(--border); border-radius: 11px; }
+.segmented label { position: relative; }
+.segmented input { position: absolute; opacity: 0; pointer-events: none; }
+.segmented span { display: flex; align-items: center; justify-content: center; gap: .45rem; padding: .5rem .4rem;
+  border-radius: 8px; font-weight: 600; font-size: .92rem; cursor: pointer; color: var(--muted); }
+.segmented span:hover { color: var(--text); }
+.segmented input:checked + span { background: var(--accent); color: var(--accent-text); }
+.segmented input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+.filters-toggle { display: none; align-items: center; gap: .5rem; justify-content: center; }
+.browse-tags { display: flex; flex-direction: column; gap: 1rem; }
+.tag-group { border: 0; margin: 0; padding: 0; min-width: 0; }
+.tag-group legend { display: flex; align-items: center; gap: .4rem; padding: 0; margin-bottom: .45rem;
+  font-size: .78rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.tag-group select { width: 100%; }
+.tag-chips { display: flex; flex-wrap: wrap; gap: .35rem; }
+.tag-chip { position: relative; }
+.tag-chip input { position: absolute; opacity: 0; pointer-events: none; }
+.tag-chip span { display: inline-flex; align-items: center; gap: .35rem; padding: .3rem .7rem; font-size: .86rem;
+  border: 1px solid var(--border); border-radius: 999px; background: var(--bg); cursor: pointer; user-select: none; }
+.tag-chip span:hover { border-color: var(--muted); }
+.tag-chip input:checked + span { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.tag-chip input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 2px; }
+.chip-count { font-size: .72rem; opacity: .65; }
+.tag-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+.tag-actions .button { display: inline-flex; align-items: center; gap: .35rem; text-decoration: none; }
+/* Le tri et « en cours de diffusion » ne servent qu'au catalogue. */
+.browse:has(input[name="view"][value="planning"]:checked) .only-catalogue { display: none; }
+
+.searchbar { position: relative; }
+.searchbar input { width: 100%; padding: .8rem 1rem .8rem 2.9rem; font-size: 1.05rem; border-radius: 14px;
+  background: var(--surface); border: 1px solid var(--border); }
+.searchbar input:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px rgb(127 127 127 / .25); }
+.searchbar-icon { position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); width: 1.25rem; height: 1.25rem;
+  color: var(--muted); pointer-events: none; }
+.results-count { margin: 0; }
+.browse-results.htmx-request { opacity: .55; transition: opacity .15s; }
+
+.poster-frame { position: relative; display: block; }
+.poster-frame img { transition: transform .2s ease, box-shadow .2s ease; }
+.poster:hover .poster-frame img { transform: translateY(-3px); box-shadow: 0 10px 24px rgb(0 0 0 / .35); }
+.poster-langs { position: absolute; left: .35rem; bottom: .35rem; display: flex; gap: .2rem; }
+.poster-langs span { font-size: .62rem; font-weight: 700; padding: .05rem .35rem; border-radius: 5px;
+  background: rgb(0 0 0 / .72); color: #fff; letter-spacing: .03em; }
+.empty-state { display: flex; flex-direction: column; align-items: center; gap: .75rem; padding: 3rem 1rem; text-align: center; }
+.empty-icon { width: 4.5rem; height: 4.5rem; color: var(--muted); opacity: .7; }
+
+@media (min-width: 900px) {
+  .browse { grid-template-columns: 17rem minmax(0, 1fr); align-items: start; gap: 1.5rem; }
+  .browse-side { position: sticky; top: 4.5rem; max-height: calc(100vh - 5.5rem); overflow-y: auto; }
+}
+/* Petit écran avec JS : les tags sont repliés derrière le bouton « Filtres ». */
+@media (max-width: 899px) {
+  .js .filters-toggle { display: inline-flex; }
+  .js .browse-tags:not(.open) { display: none; }
+}
+
+/* --- Contenu 18+ : affiches floutées (interrupteur dans la colonne des tags) ---- */
+.adult .poster-frame img, .adult .plan-cover img { filter: blur(18px) saturate(.6); transform: scale(1.04); }
+.adult .poster-frame { overflow: hidden; border-radius: 10px; }
+.adult .plan-cover { overflow: hidden; border-radius: 6px; }
+.no-blur .adult .poster-frame img, .no-blur .adult .plan-cover img { filter: none; transform: none; }
+.adult-badge { position: absolute; top: .4rem; left: .4rem; font-size: .65rem; font-weight: 800; padding: .05rem .4rem;
+  border-radius: 5px; background: var(--danger); color: #fff; }
+.switch { display: flex; align-items: center; gap: .6rem; font-size: .9rem; cursor: pointer; position: relative; }
+.switch input { position: absolute; opacity: 0; pointer-events: none; }
+.switch-track { width: 2.4rem; height: 1.35rem; border-radius: 999px; background: var(--surface-2);
+  border: 1px solid var(--border); position: relative; flex: none; transition: background .15s; }
+.switch-track::after { content: ""; position: absolute; top: .12rem; left: .14rem; width: .95rem; height: .95rem;
+  border-radius: 50%; background: var(--muted); transition: transform .15s, background .15s; }
+.switch input:checked + .switch-track { background: var(--accent); border-color: var(--accent); }
+.switch input:checked + .switch-track::after { transform: translateX(1.02rem); background: var(--accent-text); }
+.switch input:focus-visible + .switch-track { outline: 2px solid var(--focus); outline-offset: 2px; }

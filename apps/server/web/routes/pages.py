@@ -69,29 +69,40 @@ PAGE_SIZE = 48
 @bp.get("/catalogue")
 @login_required
 def catalogue():
-    from apps.server.core.catalog import search_series
+    """Catalogue et planning sur la même page : colonne de gauche (vue + tags), recherche, résultats."""
+    from apps.server.core.catalog import (
+        WEEKDAYS, clean_filters, filtered_series_ids, genre_counts, planning_week, search_series,
+    )
+    db = current_app.config["DB"]
+    view = "planning" if request.args.get("view") == "planning" else "catalogue"
     query = (request.args.get("q") or "").strip()[:100]
-    page = max(request.args.get("page", 1, type=int) or 1, 1)
-    rows, total = search_series(current_app.config["DB"], query, PAGE_SIZE, (page - 1) * PAGE_SIZE)
-    context = {"series": rows, "total": total, "query": query, "page": page,
-               "pages": max((total + PAGE_SIZE - 1) // PAGE_SIZE, 1)}
-    # HTMX (recherche ou pagination) : seulement la grille.
-    if request.headers.get("HX-Request") and request.headers.get("HX-Target") == "catalogue-results":
-        return render_template("_catalogue_results.html", **context)
-    from apps.server.core.catalog import planning_week
-    today = time.localtime().tm_wday
-    week = planning_week(current_app.config["DB"])
-    return render_template("catalogue.html", today=today, today_items=week[today], **context)
+    filters = clean_filters(request.args)
+    context = {"view": view, "query": query, "filters": filters,
+               "active": bool(query or filters["types"] or filters["langs"] or filters["genres"] or filters["airing"])}
+    if view == "planning":
+        week = planning_week(db, langs=filters["langs"], series_ids=filtered_series_ids(db, filters, query))
+        context.update(week=week, days=list(range(8)), weekdays=WEEKDAYS, today=time.localtime().tm_wday,
+                       total=sum(len(v) for v in week.values()))
+        partial = "_browse_planning.html"
+    else:
+        page = max(request.args.get("page", 1, type=int) or 1, 1)
+        rows, total = search_series(db, query, PAGE_SIZE, (page - 1) * PAGE_SIZE, filters)
+        context.update(series=rows, total=total, page=page, pages=max((total + PAGE_SIZE - 1) // PAGE_SIZE, 1))
+        partial = "_browse_catalogue.html"
+    # HTMX (tags, recherche, pagination) : seulement les résultats.
+    if request.headers.get("HX-Request") and request.headers.get("HX-Target") == "browse-results":
+        return render_template(partial, **context)
+    from apps.server.web import i18n
+    labels = i18n.messages()
+    genres = [(g, n, labels.get(f"genre.{g}", g)) for g, n in genre_counts(db)[:24]]
+    return render_template("browse.html", partial=partial, genres=genres, **context)
 
 
 @bp.get("/planning")
 @login_required
 def planning():
-    from apps.server.core.catalog import WEEKDAYS, planning_week
-    week = planning_week(current_app.config["DB"])
-    order = list(range(8))
-    return render_template("planning.html", week=week, days=order, weekdays=WEEKDAYS,
-                           today=time.localtime().tm_wday)
+    """Ancienne adresse : le planning est une vue du catalogue."""
+    return redirect(url_for("pages.catalogue", view="planning", **request.args.to_dict(flat=False)))
 
 
 def _episode_context(detail: dict, season_id: int | None, lang: str | None) -> dict:

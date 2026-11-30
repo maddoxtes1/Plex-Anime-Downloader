@@ -49,13 +49,14 @@ MEDIA_FIELDS = """
   episodes
   status
   genres
+  isAdult
   siteUrl
   averageScore
   studios(isMain: true) { nodes { name } }
   streamingEpisodes { title thumbnail }
   relations { edges { relationType(version: 2) node { id type format } } }
 """
-DETAILS_VERSION = 5          # à augmenter quand MEDIA_FIELDS change : les fiches seront rafraîchies
+DETAILS_VERSION = 6          # à augmenter quand MEDIA_FIELDS change : les fiches seront rafraîchies
 
 
 class AniListClient(_BaseClient):
@@ -83,8 +84,8 @@ def save_media(db: Database, media: dict) -> int:
     db.execute(
         "INSERT INTO anilist_media (id, title_romaji, title_english, title_native, synonyms, cover_url, banner_url, "
         "description, year, format, episodes, status, genres, site_url, average_score, studio, streaming_episodes, "
-        "details_version, mal_id, updated_at, relations) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET "
+        "details_version, mal_id, updated_at, relations, is_adult) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET "
         "title_romaji = excluded.title_romaji, title_english = excluded.title_english, "
         "title_native = excluded.title_native, synonyms = excluded.synonyms, cover_url = excluded.cover_url, "
         "banner_url = excluded.banner_url, description = excluded.description, year = excluded.year, "
@@ -92,7 +93,7 @@ def save_media(db: Database, media: dict) -> int:
         "genres = excluded.genres, site_url = excluded.site_url, average_score = excluded.average_score, "
         "studio = excluded.studio, streaming_episodes = excluded.streaming_episodes, "
         "details_version = excluded.details_version, mal_id = excluded.mal_id, updated_at = excluded.updated_at, "
-        "relations = excluded.relations",
+        "relations = excluded.relations, is_adult = excluded.is_adult",
         (media["id"], title.get("romaji"), title.get("english"), title.get("native"),
          json.dumps(media.get("synonyms") or [], ensure_ascii=False),
          cover.get("extraLarge") or cover.get("large"), media.get("bannerImage"), description, year,
@@ -100,7 +101,8 @@ def save_media(db: Database, media: dict) -> int:
          json.dumps(media.get("genres") or [], ensure_ascii=False), media.get("siteUrl"),
          media.get("averageScore"), ", ".join(studios) or None, json.dumps(streaming, ensure_ascii=False),
          DETAILS_VERSION, None, int(time.time()),   # mal_id : plus utilisé (AniList seulement)
-         json.dumps(relations) if "relations" in media else None),
+         json.dumps(relations) if "relations" in media else None,
+         1 if media.get("isAdult") or "Hentai" in (media.get("genres") or []) else 0),
     )
     return media["id"]
 

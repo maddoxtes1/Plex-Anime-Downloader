@@ -1,0 +1,35 @@
+{% from "_icons.html" import icon %}
+{% set args = request.args.to_dict(flat=False) %}
+<div id="browse-results" class="browse-results" data-view="catalogue">
+  <p class="results-count muted small">{{ t("catalogue.count", n=total) }}</p>
+  {% if series %}
+  <div class="grid">
+    {% for s in series %}
+    <a class="poster{% if s.adult %} adult{% endif %}" href="{{ url_for('pages.anime', series_id=s.id) }}" data-series-id="{{ s.id }}">
+      <span class="poster-frame">
+        {% if s.cover_url %}<img src="{{ s.cover_url }}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">{% else %}<span class="poster-empty"></span>{% endif %}
+        <span class="poster-badge" data-series-state hidden></span>
+        {% if s.adult %}<span class="adult-badge">18+</span>{% endif %}
+        {% if s.langs %}<span class="poster-langs">{% for l in s.langs.split(",")|sort|reverse %}<span>{{ l|upper }}</span>{% endfor %}</span>{% endif %}
+      </span>
+      <span class="poster-title">{{ s.title }}</span>
+      {% if s.year %}<span class="poster-year muted small">{{ s.year }}</span>{% endif %}
+    </a>
+    {% endfor %}
+  </div>
+  {% if pages > 1 %}
+  <nav class="pager" aria-label="Pages">
+    {% if page > 1 %}{% set u = url_for('pages.catalogue', **dict(args, page=page - 1)) %}
+    <a class="button" href="{{ u }}" hx-get="{{ u }}" hx-target="#browse-results" hx-swap="outerHTML" hx-push-url="true">←</a>{% endif %}
+    <span class="muted">{{ page }} / {{ pages }}</span>
+    {% if page < pages %}{% set u = url_for('pages.catalogue', **dict(args, page=page + 1)) %}
+    <a class="button" href="{{ u }}" hx-get="{{ u }}" hx-target="#browse-results" hx-swap="outerHTML" hx-push-url="true">→</a>{% endif %}
+  </nav>
+  {% endif %}
+  {% else %}
+  <div class="empty-state">
+    {{ icon("empty", "empty-icon") }}
+    <p class="muted">{{ t("catalogue.no_result") if active else t("catalogue.empty") }}</p>
+  </div>
+  {% endif %}
+</div>

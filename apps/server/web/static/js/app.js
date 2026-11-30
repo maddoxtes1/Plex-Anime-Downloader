@@ -13,6 +13,66 @@
     toggle.setAttribute("aria-expanded", String(open));
   });
 
+  // Catalogue (petit écran) : bouton « Filtres » qui ouvre la colonne des tags.
+  document.addEventListener("click", (event) => {
+    const toggle = event.target.closest && event.target.closest(".filters-toggle");
+    if (!toggle) return;
+    const tags = document.getElementById(toggle.getAttribute("aria-controls"));
+    toggle.setAttribute("aria-expanded", String(tags.classList.toggle("open")));
+  });
+
+  // Catalogue : nombre de tags actifs sur le bouton « Filtres ».
+  function countTags() {
+    const form = document.getElementById("browse");
+    const badge = form && form.querySelector("[data-active-count]");
+    if (!badge) return;
+    const n = form.querySelectorAll(".browse-tags input:checked:not([data-blur-toggle])").length;
+    badge.hidden = !n;
+    badge.textContent = String(n);
+  }
+  countTags();
+  document.addEventListener("change", countTags);
+
+  // Affiches 18+ floutées par défaut ; l'interrupteur est gardé dans ce navigateur.
+  const BLUR_KEY = "pad.blur_adult";
+  function applyBlur() {
+    const off = localStorage.getItem(BLUR_KEY) === "0";
+    document.documentElement.classList.toggle("no-blur", off);
+    document.querySelectorAll("[data-blur-toggle]").forEach((box) => { box.checked = !off; });
+  }
+  applyBlur();
+  document.addEventListener("change", (event) => {
+    if (!event.target.matches || !event.target.matches("[data-blur-toggle]")) return;
+    event.stopPropagation();                      // pas un tag : ne recharge pas les résultats
+    localStorage.setItem(BLUR_KEY, event.target.checked ? "1" : "0");
+    applyBlur();
+  }, true);
+
+  // Catalogue : adresse propre (pas de « q= » vide ni de tri par défaut) et menu du haut à jour.
+  document.addEventListener("htmx:configRequest", (event) => {
+    if (!event.detail.elt || !event.detail.elt.closest || !event.detail.elt.closest("#browse")) return;
+    const params = event.detail.parameters;
+    const drop = (key, value) => {
+      if (params instanceof FormData) {
+        if (params.get(key) === value) params.delete(key);
+      } else if (params[key] === value) delete params[key];
+    };
+    drop("q", ""); drop("sort", "title"); drop("view", "catalogue");
+  });
+  document.addEventListener("htmx:afterSwap", (event) => {
+    const results = event.target.id === "browse-results" ? event.target : null;
+    if (!results) return;
+    const planning = results.dataset.view === "planning";
+    document.querySelectorAll("#main-nav a").forEach((a) => {
+      const url = new URL(a.href, location.href);
+      if (url.pathname !== "/catalogue") return;
+      const isPlanning = url.searchParams.get("view") === "planning";
+      if (isPlanning === planning) a.setAttribute("aria-current", "page");
+      else a.removeAttribute("aria-current");
+    });
+    document.title = document.title.replace(/^[^·]+/, (planning ? "Planning" : "Catalogue") + " ");
+  });
+
   // Un <select data-autosubmit> envoie son formulaire dès qu'on change la valeur.
   document.addEventListener("change", (event) => {
     const el = event.target;
@@ -38,13 +98,16 @@
   localTimes(document);
   document.addEventListener("htmx:afterSwap", (event) => localTimes(event.target));
 
-  // Planning : amener la colonne du jour à l'écran.
+  // Planning : amener la colonne du jour à l'écran (aussi après un changement de vue / de tags).
   // (défilement horizontal seulement : la page ne doit pas descendre)
-  const today = document.querySelector(".week .day.today");
-  if (today) {
+  function showToday(root) {
+    const today = root.querySelector(".week .day.today");
+    if (!today) return;
     const week = today.parentElement;
     if (week.scrollWidth > week.clientWidth) week.scrollLeft = today.offsetLeft - week.offsetLeft;
   }
+  showToday(document);
+  document.addEventListener("htmx:afterSwap", (event) => showToday(event.target));
 
   // Formulaire à confirmer (pas de JS inline à cause de la CSP).
   document.addEventListener("submit", (event) => {

@@ -1,5 +1,6 @@
 """Phase 4 : parseurs Anime-Sama, enregistrement du catalogue, crawler, pages du site."""
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -129,8 +130,11 @@ class CrawlerTest(unittest.TestCase):
         self.crawler_id = self.db.one("SELECT id FROM crawlers WHERE kind = 'catalog'")["id"]
         self.fetcher = FakeFetcher()
         self.sleeps = []
+        # Heure fixe (mercredi 3 h) : à l'heure réelle, une sortie du planning de test peut tomber
+        # dans la fenêtre de revérification et passer avant le catalogue.
+        fixed = time.mktime((2026, 11, 25, 3, 0, 0, 0, 0, -1))
         self.crawler = CatalogCrawler(self.db, self.crawler_id, sleep=self.sleeps.append,
-                                      fetcher_factory=lambda row: self.fetcher)
+                                      fetcher_factory=lambda row: self.fetcher, now=lambda: fixed)
         self.db.execute("UPDATE crawlers SET delay_ms = 0")
 
     def tearDown(self):
@@ -277,11 +281,32 @@ class CataloguePagesTest(unittest.TestCase):
         html = self.http.get("/catalogue").get_data(as_text=True)
         self.assertIn("Alpha Show", html)
         self.assertIn("Gamma Tv", html)  # nom provisoire tiré du slug
-        fragment = self.http.get("/catalogue?q=gam", headers={"HX-Request": "true", "HX-Target": "catalogue-results"})
+        self.assertIn('name="view" value="planning"', html)                 # catalogue et planning : même page
+        self.assertIn('img/icons.svg', html)
+        fragment = self.http.get("/catalogue?q=gam", headers={"HX-Request": "true", "HX-Target": "browse-results"})
         text = fragment.get_data(as_text=True)
-        self.assertTrue(text.lstrip().startswith('<section id="catalogue-results">'))
+        self.assertTrue(text.lstrip().startswith('<div id="browse-results"'))
         self.assertIn("Gamma Tv", text)
         self.assertNotIn("Alpha Show", text)
+
+    def test_tags(self):
+        db = self.app.config["DB"]
+        alpha = db.one("SELECT id FROM series WHERE title = 'Alpha Show'")["id"]
+        get = lambda q: self.http.get(f"/catalogue?{q}", headers={"HX-Request": "true", "HX-Target": "browse-results"}
+                                      ).get_data(as_text=True)
+        self.assertIn("Alpha Show", get("type=tv&lang=vostfr"))
+        self.assertNotIn("Alpha Show", get("type=film"))                     # pas de film
+        db.execute("UPDATE seasons SET kind = 'film' WHERE series_id = ? AND number = 2", (alpha,))
+        self.assertIn("Alpha Show", get("type=film"))
+        self.assertNotIn("Gamma Tv", get("type=film"))
+        # Genres AniList (ET entre eux) et 18+ (affiche floutée).
+        media = db.one("SELECT anilist_id FROM seasons WHERE series_id = ? AND anilist_id IS NOT NULL", (alpha,))["anilist_id"]
+        db.execute("UPDATE anilist_media SET genres = '[\"Action\", \"Comedy\"]', is_adult = 1 WHERE id = ?", (media,))
+        text = get("genre=Action&genre=Comedy")
+        self.assertIn("Alpha Show", text)
+        self.assertIn("poster adult", text)
+        self.assertNotIn("Alpha Show", get("genre=Action&genre=Drama"))
+        self.assertIn("Alpha Show", get("type=bogus&lang=xx&sort=zzz"))      # valeurs inconnues ignorées
 
     def test_unindexed_is_hidden(self):
         db = self.app.config["DB"]
@@ -328,8 +353,10 @@ class CataloguePagesTest(unittest.TestCase):
         from apps.server.scrapers.base import PlanningItem
         catalog.store_planning(db, 1, [PlanningItem(0, "alpha-show", "Alpha Show", "/catalogue/alpha-show/saison2/vostfr", "vostfr", 1795438200),
                                        PlanningItem(2, "inconnu", "Inconnu", "/catalogue/inconnu/saison1/vf", "vf")])
-        html = self.http.get("/planning").get_data(as_text=True)
+        self.assertEqual(self.http.get("/planning").status_code, 302)        # ancienne adresse
+        html = self.http.get("/catalogue?view=planning").get_data(as_text=True)
         self.assertIn("Lundi", html)
+        self.assertNotIn("Alpha Show", self.http.get("/catalogue?view=planning&lang=vf").get_data(as_text=True))
         self.assertIn('data-local-time', html)
         self.assertNotIn("Inconnu", html)                                # pas indexé : pas affiché
         catalog.store_planning(db, 1, [PlanningItem(0, "alpha-show", "Alpha Show", "/catalogue/alpha-show/saison2/vostfr", "vostfr"),

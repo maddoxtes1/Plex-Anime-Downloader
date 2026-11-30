@@ -8,13 +8,14 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/themes/noir.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/themes/blanc.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/favicon.svg') }}">
   <script src="{{ url_for('static', filename='vendor/htmx-2.0.4.min.js') }}" defer></script>
   <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
   {% block head %}{% endblock %}
 </head>
-<body{% if g.user %} data-user-id="{{ g.user.id }}" data-username="{{ g.user.username }}" data-sign-pk="{{ g.user.sign_pk|b64 }}" data-box-pk="{{ g.user.box_pk|b64 }}" data-recovery-pk="{{ g.user.recovery_pk|b64 }}"{% if current_client %} data-client-id="{{ current_client.id }}" data-client-name="{{ current_client.name }}"{% endif %}{% endif %}>
+<body class="{% block body_class %}{% endblock %}"{% if g.user %} data-user-id="{{ g.user.id }}" data-username="{{ g.user.username }}" data-sign-pk="{{ g.user.sign_pk|b64 }}" data-box-pk="{{ g.user.box_pk|b64 }}" data-recovery-pk="{{ g.user.recovery_pk|b64 }}"{% if current_client %} data-client-id="{{ current_client.id }}" data-client-name="{{ current_client.name }}"{% endif %}{% endif %}>
   <header class="topbar">
-    <a class="brand" href="{{ url_for('pages.home') }}">{{ server_name }}</a>
+    <a class="brand" href="{{ url_for('pages.home') }}"><svg class="brand-logo" aria-hidden="true"><use href="{{ url_for('static', filename='img/icons.svg') }}#logo"></use></svg>{{ server_name }}</a>
     {% if g.user %}
     <form method="post" action="{{ url_for('pages.set_client') }}" class="client-picker">
       <input type="hidden" name="next" value="{{ request.full_path if request.query_string else request.path }}">
@@ -31,8 +32,9 @@
     </form>
     <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="main-nav" aria-label="{{ t('nav.menu') }}">☰</button>
       <nav class="nav" id="main-nav">
-        <a href="{{ url_for('pages.catalogue') }}" {% if request.endpoint == 'pages.catalogue' %}aria-current="page"{% endif %}>{{ t("nav.catalogue") }}</a>
-        <a href="{{ url_for('pages.planning') }}" {% if request.endpoint == 'pages.planning' %}aria-current="page"{% endif %}>{{ t("nav.planning") }}</a>
+        {% set on_planning = request.endpoint == 'pages.catalogue' and request.args.get('view') == 'planning' %}
+        <a href="{{ url_for('pages.catalogue') }}" {% if request.endpoint == 'pages.catalogue' and not on_planning %}aria-current="page"{% endif %}>{{ t("nav.catalogue") }}</a>
+        <a href="{{ url_for('pages.catalogue', view='planning') }}" {% if on_planning %}aria-current="page"{% endif %}>{{ t("nav.planning") }}</a>
         {% if current_client %}
         <a href="{{ url_for('pages.client_page', client_id=current_client.id) }}" {% if request.endpoint == 'pages.client_page' %}aria-current="page"{% endif %}>{{ t("nav.downloads") }}</a>
         <a href="{{ url_for('pages.client_settings', client_id=current_client.id) }}" {% if request.endpoint == 'pages.client_settings' %}aria-current="page"{% endif %}>{{ t("nav.settings") }}</a>

@@ -266,13 +266,16 @@ def link_planning_entries(db: Database, source_id: int, key: str, entry_id: int)
 WEEKDAYS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche", "sans_jour"]
 
 
-def planning_week(db: Database, indexed_only: bool = True) -> dict[int, list]:
+def planning_week(db: Database, indexed_only: bool = True, langs=(), series_ids: set[int] | None = None
+                  ) -> dict[int, list]:
     """Planning groupé par jour (0 = lundi … 6 = dimanche, 7 = sans jour), trié par heure.
     Un même anime (même série, même langue, même jour) n'apparaît qu'une fois, toutes sources confondues."""
     rows = db.all(
         "SELECT p.*, so.name AS source_name, so.base_url, "
         f"CASE WHEN {visible_series('s')} THEN se.series_id END AS series_id, "   # seulement si affichable (D38)
-        f"CASE WHEN {visible_series('s')} THEN s.title END AS series_title, s.cover_url "
+        f"CASE WHEN {visible_series('s')} THEN s.title END AS series_title, s.cover_url, "
+        "(SELECT COUNT(*) > 0 FROM seasons ak JOIN anilist_media am ON am.id = ak.anilist_id "
+        " WHERE ak.series_id = s.id AND am.is_adult = 1) AS adult "
         "FROM planning p JOIN sources so ON so.id = p.source_id "
         "LEFT JOIN source_entries se ON se.id = p.source_entry_id LEFT JOIN series s ON s.id = se.series_id "
         "ORDER BY p.weekday, p.release_ts IS NULL, p.release_ts, p.title")
@@ -281,6 +284,10 @@ def planning_week(db: Database, indexed_only: bool = True) -> dict[int, list]:
     for r in rows:
         if indexed_only and r["series_id"] is None:
             continue          # pas encore indexé : gardé en base, affiché dès qu'il l'est (D37)
+        if langs and r["lang"] not in langs:
+            continue
+        if series_ids is not None and r["series_id"] not in series_ids:
+            continue
         # Une carte par anime et par jour : VF et VOSTFR (et les sources) regroupées.
         key = (r["weekday"], r["series_id"] or f"{r['source_name']}:{r['source_key']}")
         card = cards.get(key)
@@ -298,22 +305,97 @@ def planning_week(db: Database, indexed_only: bool = True) -> dict[int, list]:
 
 # --- Lecture (site) -------------------------------------------------------------------
 
-def search_series(db: Database, query: str = "", limit: int = 48, offset: int = 0):
+# --- Catalogue et planning : filtres (refonte de l'interface) ---------------------------------
+
+TYPES = {"tv": ("tv",), "ova": ("ova", "special"), "film": ("film",)}   # tag du site -> catégories de saison
+SORTS = ("title", "recent", "added")
+MAX_GENRES = 6
+
+
+def clean_filters(args) -> dict:
+    """Filtres lus dans l'URL (`type=tv&type=film&lang=vf&genre=Action&airing=1&sort=recent`)."""
+    def many(name, allowed=None, limit=10):
+        values = [v for v in args.getlist(name) if isinstance(v, str) and v][:limit] if hasattr(args, "getlist")             else list(args.get(name) or [])[:limit]
+        return tuple(dict.fromkeys(v for v in values if allowed is None or v in allowed))
+    from apps.shared.config_schema import LANGS
+    sort = args.get("sort") or "title"
+    return {"types": many("type", TYPES), "langs": many("lang", LANGS),
+            "genres": tuple(g[:40] for g in many("genre", limit=MAX_GENRES)),
+            "airing": args.get("airing") == "1", "sort": sort if sort in SORTS else "title"}
+
+
+def _series_filter(filters: dict, query: str = "") -> tuple[str, list]:
+    where, params = visible_series("s"), []
     norm = normalize_title(query)
-    params: list = []
-    # Seulement les séries indexées : au moins une saison associée à AniList (D37).
-    # Le reste attend dans Admin -> Indexation AniList (« à vérifier »).
-    where = visible_series("s")
     if norm:
         where += " AND s.title_norm LIKE ?"
         params.append(f"%{norm}%")
+    kinds = [k for t in filters.get("types", ()) for k in TYPES[t]]
+    langs = list(filters.get("langs", ()))
+    if kinds or langs:
+        # Une même saison qui a la catégorie ET la langue (« un film en VF »).
+        cond = [visible_season("fk")]
+        if kinds:
+            cond.append(f"fk.kind IN ({','.join('?' * len(kinds))})")
+            params.extend(kinds)
+        if langs:
+            cond.append(f"EXISTS (SELECT 1 FROM source_seasons fl WHERE fl.season_id = fk.id "
+                        f"AND fl.lang IN ({','.join('?' * len(langs))}))")
+            params.extend(langs)
+        where += f" AND EXISTS (SELECT 1 FROM seasons fk WHERE fk.series_id = s.id AND {' AND '.join(cond)})"
+    for genre in filters.get("genres", ()):
+        where += (" AND EXISTS (SELECT 1 FROM seasons fg JOIN anilist_media fm ON fm.id = fg.anilist_id, "
+                  "json_each(fm.genres) fj WHERE fg.series_id = s.id AND fj.value = ?)")
+        params.append(genre)
+    if filters.get("airing"):
+        where += (" AND EXISTS (SELECT 1 FROM planning fp JOIN source_entries fe ON fe.id = fp.source_entry_id "
+                  "WHERE fe.series_id = s.id)")
+    return where, params
+
+
+def search_series(db: Database, query: str = "", limit: int = 48, offset: int = 0, filters: dict | None = None):
+    # Seulement les séries indexées : au moins une saison associée à AniList (D37).
+    # Le reste attend dans Admin -> Indexation AniList (« à vérifier »).
+    filters = filters or {}
+    where, params = _series_filter(filters, query)
+    order = {"recent": "s.year IS NULL, s.year DESC, s.title_norm", "added": "s.id DESC"}.get(
+        filters.get("sort"), "s.title_norm")
     rows = db.all(
-        f"SELECT s.id, s.title, s.cover_url, s.year FROM series s WHERE {where} "
-        "ORDER BY s.title_norm LIMIT ? OFFSET ?",
+        f"SELECT s.id, s.title, s.cover_url, s.year, "
+        f"(SELECT GROUP_CONCAT(DISTINCT ll.lang) FROM seasons lk JOIN source_seasons ll ON ll.season_id = lk.id "
+        f" WHERE lk.series_id = s.id AND {visible_season('lk')}) AS langs, "
+        "(SELECT COUNT(*) > 0 FROM seasons ak JOIN anilist_media am ON am.id = ak.anilist_id "
+        " WHERE ak.series_id = s.id AND am.is_adult = 1) AS adult "
+        f"FROM series s WHERE {where} ORDER BY {order} LIMIT ? OFFSET ?",
         (*params, limit, offset),
     )
     total = db.one(f"SELECT COUNT(*) AS n FROM series s WHERE {where}", params)["n"]
     return rows, total
+
+
+def filtered_series_ids(db: Database, filters: dict, query: str = "") -> set[int] | None:
+    """Séries qui passent les filtres (pour le planning). None = aucun filtre de série."""
+    if not (query.strip() or filters.get("types") or filters.get("genres")):
+        return None
+    where, params = _series_filter({**filters, "langs": (), "airing": False}, query)
+    return {r["id"] for r in db.all(f"SELECT s.id FROM series s WHERE {where}", params)}
+
+
+_genres_cache: dict = {"at": 0.0, "value": []}
+
+
+def genre_counts(db: Database, ttl: int = 600) -> list[tuple[str, int]]:
+    """Genres AniList des séries affichables, les plus fréquents d'abord (en cache 10 min)."""
+    import time as _time
+    if _time.monotonic() - _genres_cache["at"] < ttl and _genres_cache["value"]:
+        return _genres_cache["value"]
+    rows = db.all(
+        "SELECT j.value AS genre, COUNT(DISTINCT g.series_id) AS n FROM seasons g "
+        "JOIN anilist_media m ON m.id = g.anilist_id, json_each(m.genres) j "
+        f"WHERE {visible_season('g')} AND g.series_id IN (SELECT s.id FROM series s WHERE {visible_series('s')}) "
+        "GROUP BY j.value ORDER BY n DESC, j.value")
+    _genres_cache.update(at=_time.monotonic(), value=[(r["genre"], r["n"]) for r in rows if r["genre"] != "Hentai"])
+    return _genres_cache["value"]
 
 
 def airing_season_ids(db: Database, series_id: int) -> set[int]:

@@ -1,0 +1,21 @@
+{% from "_icons.html" import icon %}
+<div id="browse-results" class="browse-results" data-view="planning">
+  <p class="results-count muted small">{{ t("planning.intro") }}</p>
+  {% if total %}
+  <div class="week">
+    {% for d in days %}{% set items = week[d] %}
+    {% if d < 7 or items %}
+    <section class="day {% if d == today %}today{% endif %}" {% if d == today %}id="today"{% endif %}>
+      <h2>{{ t("planning.day." ~ weekdays[d]) }} <span class="muted small">{{ items|length }}</span></h2>
+      {% for p in items %}{% include "_planning_card.html" %}{% else %}<p class="muted small">{{ t("planning.nothing") }}</p>{% endfor %}
+    </section>
+    {% endif %}
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty-state">
+    {{ icon("empty", "empty-icon") }}
+    <p class="muted">{{ t("catalogue.no_result") if active else t("planning.nothing") }}</p>
+  </div>
+  {% endif %}
+</div>
