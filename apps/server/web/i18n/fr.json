@@ -599,5 +599,9 @@
   "lang.desc.vkr": "Version coréenne",
   "lang.desc.vcn": "Version chinoise",
   "lang.desc.vqc": "Version québécoise",
-  "lang.desc.var": "Version arabe"
+  "lang.desc.var": "Version arabe",
+  "anime.films": "Films",
+  "anime.film_count": "{n} film(s)",
+  "anime.films_in_panel": "{n} films",
+  "add.film_once": "Le film est téléchargé une fois, dans la langue choisie."
 }

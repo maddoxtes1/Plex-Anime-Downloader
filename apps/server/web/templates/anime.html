@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_media_links.html" import media_links %}
+{% from "_media_links.html" import media_links, site_button, source_logo %}
 {% from "_hero_images.html" import hero_bg, hero_cover %}
 {% block title %}{{ series.title }}{% endblock %}
 {% block content %}
@@ -13,7 +13,8 @@
         {% if main_media and main_media.average_score %}<span class="score">★ {{ "%.1f"|format(main_media.average_score / 10) }}</span>{% endif %}
         {% if series.year %}<span>{{ series.year }}</span>{% endif %}
         {% if main_media and main_media.studio %}<span>{{ main_media.studio }}</span>{% endif %}
-        <span>{{ t("anime.season_count", n=seasons|length) }}</span>
+        {% if seasons %}<span>{{ t("anime.season_count", n=seasons|length) }}</span>{% endif %}
+        {% if films %}<span>{{ t("anime.film_count", n=films|length) }}</span>{% endif %}
         {% if main_media and main_media.format %}<span class="tag">{{ main_media.format }}</span>{% endif %}
         {% for g in genres[:4] %}<span>{{ g }}</span>{% endfor %}
       </p>
@@ -24,19 +25,44 @@
         {% else %}
         <a class="button primary" href="{{ url_for('pages.my_clients') }}">＋ {{ t("anime.add") }}</a>
         {% endif %}
-        {% if main_media and main_media.site_url %}
-        <a class="button ghost" href="{{ main_media.site_url }}" target="_blank" rel="noopener noreferrer">AniList ↗</a>
-        {% endif %}
-        {% for s in sources %}
-        <a class="button ghost" href="{{ s.base_url }}{{ s.path }}" target="_blank" rel="noopener noreferrer">{{ s.source_name }} ↗</a>
-        {% endfor %}
+        {% if main_media and main_media.site_url %}{{ site_button("anilist", main_media.site_url) }}{% endif %}
+        {# Un bouton par site (FrAnime a une fiche par film : on garde la première). #}
+        {% for s in sources|unique(attribute="source_name") %}{{ site_button(s.source_name, s.base_url ~ s.path) }}{% endfor %}
       </div>
       {% if series.description %}<p class="hero-description">{{ series.description }}</p>{% endif %}
     </div>
   </div>
 </article>
 
-{% include "_anime_episodes.html" %}
+{% if seasons %}{% include "_anime_episodes.html" %}{% endif %}
+
+{% if films %}
+{# Films : des cartes comme au catalogue (pas un « épisode 1 »). Un clic ouvre « Ajouter » pour ce film. #}
+<section class="films" aria-labelledby="films-title">
+  <h2 id="films-title">{{ t("anime.films") }} <span class="muted small">{{ films|length }}</span></h2>
+  <div class="grid">
+    {% for f in films %}
+    {% set cover = (f.media.cover_url if f.media else None) or series.cover_url %}
+    <article class="poster film-card" data-film="{{ f.season.id }}">
+      <button type="button" class="film-open" data-open-film="{{ f.season.id }}" {% if not current_client %}disabled{% endif %}
+              title="{{ t('add.to_client', name=current_client.name) if current_client else t('anime.add') }}">
+        <span class="poster-frame">
+          {% if cover %}<img src="{{ cover }}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">{% else %}<span class="poster-empty"></span>{% endif %}
+          <span class="poster-langs">{% for l in f.langs|map(attribute="lang")|langsort %}<span>{{ l|upper }}</span>{% endfor %}</span>
+          {% if current_client %}<span class="film-add" aria-hidden="true">＋</span>{% endif %}
+        </span>
+      </button>
+      <span class="poster-title">{{ f.media_title or f.season.label }}</span>
+      <span class="poster-year muted small">
+        {% if f.media and f.media.year %}{{ f.media.year }}{% endif %}
+        {% if f.episode_count > 1 %} · {{ t("anime.films_in_panel", n=f.episode_count) }}{% endif %}
+        {% if f.media %}{{ media_links(f.media) }}{% endif %}
+      </span>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
 
 {% if current_client %}
 <dialog id="add-dialog" class="add-dialog" aria-labelledby="add-title"
@@ -46,25 +72,25 @@
       <h2 id="add-title">{{ t("add.to_client", name=current_client.name) }}</h2>
       <button type="button" class="link" data-close aria-label="{{ t('add.close') }}">✕</button>
     </header>
-    <p class="muted small">{{ series.title }}</p>
+    <p class="muted small" data-add-subtitle>{{ series.title }}</p>
 
-    <fieldset class="add-seasons">
+    <fieldset class="add-seasons" data-season-picks>
       <legend class="small">{{ t("anime.seasons") }}</legend>
       {% for s in add_seasons %}
-      <label class="chip"><input type="checkbox" data-season-pick="{{ s.id }}"> {{ s.label }}</label>
+      <label class="chip" data-pick-kind="{{ s.kind }}"><input type="checkbox" data-season-pick="{{ s.id }}"> {{ s.label }}</label>
       {% endfor %}
     </fieldset>
 
     {% for s in add_seasons %}
     <section class="add-season" data-season="{{ s.id }}" data-kind="{{ s.kind }}" hidden>
-      <h3>{{ s.label }}</h3>
+      <h3>{{ s.title if s.kind == "film" else s.label }}</h3>
       <div class="add-langs">
         {% for l in s.langs %}<label class="checkbox"><input type="checkbox" data-lang="{{ l }}"> {{ l|upper }}</label>{% endfor %}
       </div>
       {% if s.airing %}
       <label class="checkbox small"><input type="checkbox" data-auto checked> {{ t("add.auto") }}</label>
       {% else %}
-      <p class="muted small">{{ t("add.finished") }}</p>
+      <p class="muted small">{{ t("add.film_once") if s.kind == "film" else t("add.finished") }}</p>
       {% endif %}
       <p class="small add-existing" data-existing hidden></p>
     </section>

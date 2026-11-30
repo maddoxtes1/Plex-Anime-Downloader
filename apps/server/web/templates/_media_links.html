@@ -1,6 +1,18 @@
-{# Liens externes d'une œuvre AniList : page AniList. #}
+{# Logos des sites (static/img/sources) et liens externes. #}
+{% macro source_logo(name, cls="site-logo") -%}
+<img class="{{ cls }}" src="{{ url_for('static', filename='img/sources/' ~ name ~ ('.svg' if name == 'anilist' else '.png')) }}" alt="" loading="lazy">
+{%- endmacro %}
+
+{% set SITE_NAMES = {"anilist": "AniList", "anime-sama": "Anime-Sama", "franime": "FrAnime"} %}
+
+{# Bouton vers un site, avec son logo. #}
+{% macro site_button(name, url, cls="button ghost site-button") -%}
+<a class="{{ cls }}" href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ source_logo(name) }}{{ SITE_NAMES.get(name, name) }} ↗</a>
+{%- endmacro %}
+
+{# Liens externes d'une œuvre AniList : page AniList (logo). #}
 {% macro media_links(media, cls="ext-links") -%}
 <span class="{{ cls }}">
-  {%- if media.site_url %}<a href="{{ media.site_url }}" target="_blank" rel="noopener noreferrer">AniList ↗</a>{% endif -%}
+  {%- if media.site_url %}<a class="site-link" href="{{ media.site_url }}" target="_blank" rel="noopener noreferrer" title="AniList">{{ source_logo("anilist") }}AniList ↗</a>{% endif -%}
 </span>
 {%- endmacro %}

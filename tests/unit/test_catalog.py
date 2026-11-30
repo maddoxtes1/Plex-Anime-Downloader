@@ -385,6 +385,24 @@ class CataloguePagesTest(unittest.TestCase):
         self.assertIn("6 épisode(s)", fragment)              # parties 1 et 2 fusionnées
         self.assertIn("<strong>6.</strong>", fragment)
         self.assertEqual(self.http.get("/anime/9999").status_code, 404)
+        self.assertIn("img/sources/anime-sama.png", html)              # logos des sites
+        self.app.config["DB"].execute("UPDATE anilist_media SET site_url = 'https://anilist.co/anime/1'")
+        self.assertIn("img/sources/anilist.svg", self.http.get(f"/anime/{series_id}").get_data(as_text=True))
+
+    def test_films_are_cards(self):
+        db = self.app.config["DB"]
+        series_id = db.one("SELECT id FROM series WHERE title = 'Alpha Show'")["id"]
+        season2 = db.one("SELECT id FROM seasons WHERE series_id = ? AND number = 2", (series_id,))["id"]
+        db.execute("UPDATE seasons SET kind = 'film', label = 'Film 1' WHERE id = ?", (season2,))
+        html = self.http.get(f"/anime/{series_id}").get_data(as_text=True)
+        self.assertIn('data-open-film="%d"' % season2, html)            # carte du film
+        episodes = html[html.index('id="episodes"'):html.index('class="films"')]
+        self.assertNotIn("Film 1", episodes)                            # pas dans le choix des saisons
+        # Une série qui n'a que des films : pas de rangée d'épisodes.
+        db.execute("UPDATE seasons SET kind = 'film' WHERE series_id = ?", (series_id,))
+        html = self.http.get(f"/anime/{series_id}").get_data(as_text=True)
+        self.assertNotIn('id="episodes"', html)
+        self.assertIn("film-card", html)
 
     def test_planning_page(self):
         db = self.app.config["DB"]

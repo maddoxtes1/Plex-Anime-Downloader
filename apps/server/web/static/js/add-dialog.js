@@ -10,7 +10,7 @@
   const A = window.PadActions;
   const dialog = document.getElementById("add-dialog");
   const opener = document.querySelector("[data-open-add]");
-  if (!A || !dialog || !opener) return;
+  if (!A || !dialog) return;
   const t = A.t;
   const form = dialog.querySelector("form");
   const submit = dialog.querySelector("[data-submit]");
@@ -57,19 +57,39 @@
     });
   }
 
-  opener.hidden = false;
-  opener.addEventListener("click", () => {
+  /* Ouvre le popup. `film` = id d'une saison « film » : seulement ce film (clic sur sa carte).
+     Sinon : les saisons / OAV / spéciaux (les films ont leurs cartes), ou tout s'il n'y a que des films. */
+  const picksBox = dialog.querySelector("[data-season-picks]");
+  const subtitle = dialog.querySelector("[data-add-subtitle]");
+  function open(film) {
     status.hidden = true;
-    // Une seule saison : cochée d'office. Une seule langue dans une saison : cochée d'office.
-    const picks = dialog.querySelectorAll("[data-season-pick]");
-    if (picks.length === 1) picks[0].checked = true;
-    dialog.querySelectorAll(".add-season").forEach((section) => {
-      const langs = section.querySelectorAll("[data-lang]");
-      if (langs.length === 1) langs[0].checked = true;
+    const all = [...dialog.querySelectorAll("[data-season-pick]")];
+    const series = all.filter((p) => p.closest("[data-pick-kind]").dataset.pickKind !== "film");
+    const shown = film ? all.filter((p) => p.dataset.seasonPick === String(film)) : (series.length ? series : all);
+    all.forEach((pick) => {
+      pick.closest("[data-pick-kind]").hidden = !shown.includes(pick);
+      if (!shown.includes(pick)) pick.checked = false;
+    });
+    if (film) shown.forEach((pick) => { pick.checked = true; });
+    else if (shown.length === 1) shown[0].checked = true;          // une seule saison : cochée d'office
+    picksBox.hidden = Boolean(film);
+    const section = film && block(film);
+    subtitle.textContent = section ? `${title} · ${section.querySelector("h3").textContent}` : title;
+    dialog.querySelectorAll(".add-season").forEach((s) => {
+      const langs = s.querySelectorAll("[data-lang]");
+      if (langs.length === 1) langs[0].checked = true;            // une seule langue : cochée d'office
     });
     update();
     dialog.showModal();
     if (window.PadClientState) window.PadClientState.get().then(showExisting);
+  }
+
+  if (opener) {
+    opener.hidden = false;
+    opener.addEventListener("click", () => open(null));
+  }
+  document.querySelectorAll("[data-open-film]").forEach((button) => {
+    button.addEventListener("click", () => open(button.dataset.openFilm));
   });
   dialog.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => dialog.close()));
   dialog.addEventListener("click", (event) => { if (event.target === dialog) dialog.close(); });   // clic à côté

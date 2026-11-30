@@ -463,3 +463,17 @@ code.break { word-break: break-all; }
 .adult .plan-cover img { filter: blur(18px) saturate(.6); transform: scale(1.04); }
 .no-blur .adult .plan-cover img { filter: none; transform: none; }
 
+
+/* --- Fiche d'un anime : logos des sites, films en cartes ---------------------------- */
+.site-logo { width: 1.15em; height: 1.15em; object-fit: contain; border-radius: 3px; flex: none; }
+.site-button { display: inline-flex; align-items: center; gap: .45rem; }
+.site-link { display: inline-flex; align-items: center; gap: .3rem; }
+.ext-links .site-logo { width: 1em; height: 1em; }
+.films { margin-top: 2rem; }
+.films h2 { display: flex; align-items: baseline; gap: .5rem; }
+.film-open { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; text-align: inherit; }
+.film-open:disabled { cursor: default; }
+.film-add { position: absolute; inset: 0; display: grid; place-items: center; font-size: 2.6rem; font-weight: 300;
+  color: #fff; background: rgb(0 0 0 / .45); opacity: 0; transition: opacity .15s; }
+.film-open:hover .film-add, .film-open:focus-visible .film-add { opacity: 1; }
+.film-card .poster-year { display: flex; flex-wrap: wrap; gap: .2rem .5rem; align-items: center; }

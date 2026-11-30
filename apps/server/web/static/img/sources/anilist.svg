@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Repère AniList (simplifié) : « A » bleu, « L » blanc sur fond sombre. -->
+  <rect width="32" height="32" rx="7" fill="#0b1622"/>
+  <path d="M11.2 7h4.1l6.3 18h-4.3l-1.2-3.6h-6.2L8.7 25H4.9zm-.3 11h4.1l-2-6.2z" fill="#02a9ff"/>
+  <path d="M19.6 7h3.9v14.6h4.6V25h-5.2z" fill="#fff"/>
+</svg>

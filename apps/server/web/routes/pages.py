@@ -123,6 +123,13 @@ def _episode_context(detail: dict, season_id: int | None, lang: str | None) -> d
     return {"current": current, "lang": lang, "episodes": episodes}
 
 
+def _split_films(detail: dict) -> dict:
+    """Refonte de la fiche : les films à part (cartes), les saisons / OAV / spéciaux en épisodes."""
+    films = [s for s in detail["seasons"] if s["season"]["kind"] == "film"]
+    return {**detail, "seasons": [s for s in detail["seasons"] if s["season"]["kind"] != "film"],
+            "films": films, "all_seasons": detail["seasons"]}
+
+
 @bp.get("/anime/<int:series_id>")
 @login_required
 def anime(series_id: int):
@@ -132,14 +139,16 @@ def anime(series_id: int):
     detail = series_detail(current_app.config["DB"], series_id)
     if detail is None or detail["series"]["anilist_id"] is None or not detail["seasons"]:   # D38
         abort(404)
+    detail = _split_films(detail)
     context = _episode_context(detail, request.args.get("season", type=int), request.args.get("lang"))
     from apps.server.core.catalog import airing_season_ids
     from apps.shared.config_schema import LANGS
     airing = airing_season_ids(current_app.config["DB"], series_id)
     # Popup « Ajouter » : saisons, leurs langues, et « suivre » seulement pour une saison au planning.
     add_seasons = [{"id": s["season"]["id"], "label": s["season"]["label"], "kind": s["season"]["kind"],
+                    "title": s["media_title"] or s["season"]["label"],
                     "airing": s["season"]["id"] in airing,
-                    "langs": [l["lang"] for l in s["langs"] if l["lang"] in LANGS]} for s in detail["seasons"]]
+                    "langs": [l["lang"] for l in s["langs"] if l["lang"] in LANGS]} for s in detail["all_seasons"]]
     return render_template("anime.html", **detail, **context, add_seasons=[s for s in add_seasons if s["langs"]],
                            js_messages=("action.", "error."))
 
@@ -152,6 +161,7 @@ def anime_episodes(series_id: int):
     detail = series_detail(current_app.config["DB"], series_id)
     if detail is None or detail["series"]["anilist_id"] is None or not detail["seasons"]:   # D38
         abort(404)
+    detail = _split_films(detail)
     context = _episode_context(detail, request.args.get("season", type=int), request.args.get("lang"))
     # Changement de saison : les images du haut suivent (remplacées hors du fragment, HTMX « oob »).
     return render_template("_anime_episodes.html", **detail, **context, oob_hero=True)
