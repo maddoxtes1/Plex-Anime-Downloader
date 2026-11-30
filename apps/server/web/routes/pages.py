@@ -206,6 +206,15 @@ def client_requests(client_id: int):
     return render_template("client_requests.html", client=client, js_messages=("requests.", "cs.", "request."))
 
 
+@bp.get("/clients/<int:client_id>/library")
+@login_required
+def client_library(client_id: int):
+    """D55 : animes déjà présents dans les bibliothèques du client (liste dans sa copie chiffrée)."""
+    client = _member_client(client_id)
+    return render_template("client_library.html", client=client,
+                           js_messages=("library.", "cs.", "anilist.score", "anilist.choose"))
+
+
 @bp.get("/invite/<int:client_id>")
 def invite(client_id: int):
     """Rejoindre un client par invitation : le secret est après « # » (jamais envoyé au serveur)."""

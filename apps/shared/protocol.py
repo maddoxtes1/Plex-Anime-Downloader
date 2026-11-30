@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 
 PROTOCOL_VERSION = 1
-MAX_MESSAGE_BYTES = 1024 * 1024  # 1 Mo (copies chiffrées et lots de logs compris)
+MAX_MESSAGE_BYTES = 4 * 1024 * 1024  # 4 Mo (copies chiffrées avec la bibliothèque scannée, D55)
 APP_VERSION = "2.0.0-dev"
 
 

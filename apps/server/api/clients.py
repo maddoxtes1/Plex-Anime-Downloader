@@ -51,6 +51,20 @@ def client_me():
     return jsonify(client_id=client["id"], name=client["name"], claimed=bool(client["claimed"]))
 
 
+@bp.post("/api/v1/client/library/lookup")
+def library_lookup():
+    """D55 : le client a reconnu des animes de ses bibliothèques sur AniList ; il demande la série du
+    catalogue de chaque ID (rien n'est gardé côté serveur)."""
+    db = current_app.config["DB"]
+    client = clients.authenticate(db, _bearer())
+    if client is None:
+        return jsonify(error="auth.bad_token"), 401
+    ids = (request.get_json(silent=True) or {}).get("anilist_ids")
+    if not isinstance(ids, list):
+        return jsonify(error="bad_request"), 400
+    return jsonify(series=jobs.library_lookup(db, ids))
+
+
 def check_ws_auth():
     """Avant la poignée de main WebSocket : 401 si le token est inconnu ou révoqué."""
     if request.path != "/ws/client":

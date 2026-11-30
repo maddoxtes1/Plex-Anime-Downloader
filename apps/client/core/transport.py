@@ -85,7 +85,19 @@ class ClientLink:
         """Copie chiffrée pour les membres (le serveur la garde sans pouvoir la lire)."""
         packed = snapshot_mod.sealed(self.db, self.plex_dir)
         if packed is not None:
-            self.send(ws, "snapshot", version=packed[0], sealed=packed[1])
+            try:
+                self.send(ws, "snapshot", version=packed[0], sealed=packed[1])
+            except protocol.ProtocolError as exc:      # trop gros : le site garde l'ancienne copie
+                log.warning("Copie chiffrée non envoyée (%s)", exc)
+
+    def refresh_state(self) -> None:
+        """Depuis un autre fil (scan des bibliothèques) : nouvelle copie chiffrée si connecté."""
+        ws = self._ws
+        if ws is not None and self.connected.is_set():
+            try:
+                self.send_snapshot(ws)
+            except Exception:
+                pass
 
     def send_members(self, ws) -> None:
         """Copie de la liste des membres pour le serveur (qui voit le client dans « Mes clients »)."""

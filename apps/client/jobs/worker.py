@@ -83,6 +83,8 @@ class JobQueue:
                 library = other["folder"]
         if self.db.one("SELECT 1 FROM downloads WHERE episode_id = ? AND library_folder = ?", (episode["id"], library)):
             return None                                     # déjà dans cette bibliothèque
+        if self.db.one("SELECT 1 FROM library_files WHERE episode_id = ?", (episode["id"],)):
+            return None                                     # D55 : déjà dans une bibliothèque (trouvé au scan)
         now = int(time.time())
         job = self.db.one("SELECT id, status FROM jobs WHERE episode_id = ? AND library_folder = ? "
                           f"AND status IN {ACTIVE}", (episode["id"], library))

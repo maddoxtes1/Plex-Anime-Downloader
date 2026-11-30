@@ -86,6 +86,8 @@ def run_client(env: Env | None = None, stop: threading.Event | None = None) -> N
     queue.stop = stop
     link.jobs = queue
     queue.start()
+    from apps.client.core.library import LibraryScanner, http_lookup
+    LibraryScanner(db, env.plex_dir, http_lookup(connections[0]), on_change=link.refresh_state, stop=stop).start()
     link.run()
     while not stop.wait(3600):     # révoqué / protocole incompatible : on reste en vie sans insister
         pass

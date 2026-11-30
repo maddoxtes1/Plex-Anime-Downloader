@@ -355,3 +355,10 @@ a.stat { text-decoration: none; } a.stat:hover { border-color: var(--accent); }
 fieldset.perm-boxes { flex-direction: column; }
 .row-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
 code.break { word-break: break-all; }
+
+/* --- Bibliothèque d'un client (D55) ----------------------------------------- */
+.library-tools { align-items: center; margin-bottom: 1rem; }
+.library-tools input[type="search"] { width: auto; flex: 1 1 14rem; margin-left: auto; }
+.library-group { margin-bottom: 1rem; }
+.library-group > summary { cursor: pointer; list-style-position: inside; }
+.library-group > summary h2 { display: inline; font-size: 1.15rem; }

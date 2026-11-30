@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}{{ t("library.title") }} · {{ client.name }}{% endblock %}
+{% block content %}
+<h1>{{ client.name }}</h1>
+{% set tab = "library" %}{% include "_client_tabs.html" %}
+<p class="muted small">{{ t("library.intro") }}</p>
+
+<div id="library" data-client-page="library" data-client-id="{{ client.id }}">
+  <p class="alert" data-status role="status">{{ t("cs.loading") }}</p>
+  <label hidden data-password>{{ t("login.password") }}
+    <input type="password" autocomplete="current-password">
+    <span class="muted small">{{ t("add.password_why") }}</span>
+  </label>
+
+  <div data-body hidden>
+    <section class="stats" data-stats></section>
+    <div class="row-actions library-tools">
+      <span class="muted small" data-scanned></span>
+      <button type="button" class="small-button" data-scan hidden>{{ t("library.scan") }}</button>
+      <input type="search" data-filter placeholder="{{ t('library.filter') }}" aria-label="{{ t('library.filter') }}">
+    </div>
+    <p class="alert" data-action-status role="status" hidden></p>
+    {% for group in ("review", "not_found", "new", "matched", "ignored") %}
+    <details class="library-group" data-group="{{ group }}" {% if group in ("review", "not_found") %}open{% endif %} hidden>
+      <summary><h2>{{ t("library.group." ~ group) }} <span class="count-badge" data-count></span></h2></summary>
+      <div class="table" data-rows></div>
+    </details>
+    {% endfor %}
+  </div>
+</div>
+
+<template id="library-row">
+  <article class="row review">
+    <div class="row-main">
+      <strong data-folder></strong>
+      <span class="badge" data-lib></span>
+      <span class="muted small" data-files></span>
+    </div>
+    <div class="row-meta small" data-match hidden>
+      <span class="season-anilist"><img data-cover alt="" loading="lazy" referrerpolicy="no-referrer" hidden>
+        <span><a data-anilist target="_blank" rel="noopener noreferrer"></a><br><span class="muted" data-catalog></span></span></span>
+    </div>
+    <div class="candidates" data-candidates></div>
+    <div class="row-actions" data-actions hidden>
+      <form class="inline-form" data-manual novalidate>
+        <input name="anilist_id" inputmode="numeric" placeholder="{{ t('library.manual_ph') }}" aria-label="{{ t('library.manual_ph') }}">
+        <button type="submit" class="small-button">{{ t("library.manual") }}</button>
+      </form>
+      <button type="button" class="small-button" data-reset>{{ t("library.reset") }}</button>
+      <button type="button" class="small-button danger" data-ignore>{{ t("library.ignore") }}</button>
+    </div>
+  </article>
+</template>
+
+<template id="library-candidate">
+  <div class="candidate">
+    <img data-cover alt="" loading="lazy" referrerpolicy="no-referrer">
+    <span class="small"><a data-title target="_blank" rel="noopener noreferrer"></a><br><span data-info></span></span>
+    <span class="badge" data-score></span>
+    <button type="button" class="small-button" data-choose hidden>{{ t("anilist.choose") }}</button>
+  </div>
+</template>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/client-library.js') }}" defer></script>
+{% endblock %}

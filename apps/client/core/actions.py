@@ -31,6 +31,10 @@ PERMISSIONS = {
     "invite.revoke": ("manage_client",),
     "member.set": ("manage_client",),
     "member.remove": ("manage_client",),     # ou soi-même (quitter le client)
+    "library.scan": ("manage_client",),      # D55 : animes déjà présents dans les bibliothèques
+    "library.choose": ("manage_client",),
+    "library.ignore": ("manage_client",),
+    "library.reset": ("manage_client",),
 }
 
 
@@ -218,13 +222,28 @@ def _invite_create(db: Database, data: dict, member: dict, config: dict) -> None
     members_mod.create_invite(db, member, data)
 
 
+def _library(fn):
+    def apply(db: Database, data: dict, member: dict, config: dict) -> None:
+        from apps.client.core import library
+        try:
+            fn(library, db, data)
+        except ValueError as exc:
+            raise ActionError(str(exc)) from exc
+        library.wake()
+    return apply
+
+
 APPLY = {"watchlist.add": _watchlist_add, "watchlist.remove": _watchlist_remove, "job.retry": _job_retry,
          "config.set": _config_set,
          "request.approve": _request_approve, "request.refuse": _request_refuse,
          "invite.create": _invite_create,
          "invite.revoke": lambda db, d, m, c: members_mod.revoke_invite(db, d.get("id")),
          "member.set": lambda db, d, m, c: members_mod.set_permissions(db, m, d.get("user_id"), d.get("permissions")),
-         "member.remove": lambda db, d, m, c: members_mod.remove(db, m, d.get("user_id"))}
+         "member.remove": lambda db, d, m, c: members_mod.remove(db, m, d.get("user_id")),
+         "library.scan": _library(lambda lib, db, d: lib.request_scan()),
+         "library.choose": _library(lambda lib, db, d: lib.choose(db, d.get("item_id"), d.get("anilist_id"))),
+         "library.ignore": _library(lambda lib, db, d: lib.set_status(db, d.get("item_id"), "ignored")),
+         "library.reset": _library(lambda lib, db, d: lib.set_status(db, d.get("item_id"), "new"))}
 
 
 def subscriptions(db: Database) -> list[dict]:

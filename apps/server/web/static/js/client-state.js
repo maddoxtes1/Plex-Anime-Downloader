@@ -57,6 +57,7 @@
     return {
       raw, downloads, active,
       series: new Set(raw.series || []),
+      library: new Set(raw.library_episodes || []),       // D55 : trouvés au scan des bibliothèques
       followed: new Set((raw.watchlist || []).map((w) => w.series_id)),
     };
   }
@@ -113,6 +114,8 @@
       } else if (langs) {
         text = "✓ " + [...langs].join("/").toUpperCase(); kind = "done";
         label = t("cstate.done_other").replace("{langs}", [...langs].join(", ").toUpperCase());
+      } else if (state.library.has(id)) {
+        text = "✓"; kind = "done"; label = t("cstate.in_library");
       }
       card.classList.toggle("is-done", kind === "done");
       if (badge) {

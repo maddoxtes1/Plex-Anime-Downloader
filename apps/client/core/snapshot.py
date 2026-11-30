@@ -10,6 +10,7 @@ import json
 import time
 from pathlib import Path
 
+from apps.client.core import library as library_mod
 from apps.client.core import members as members_mod
 from apps.client.core.db import load_config
 from apps.shared import crypto
@@ -44,9 +45,11 @@ def state(db: Database, plex_dir: Path | None) -> tuple[int, dict]:
     active = [[r["episode_id"], r["status"]] for r in db.all(
         "SELECT episode_id, status FROM jobs WHERE status IN ('queued', 'running', 'waiting_links', 'failed') "
         "AND id IN (SELECT MAX(id) FROM jobs GROUP BY episode_id, library_folder) ORDER BY episode_id")]
+    library = library_mod.state(db)                 # D55 : animes déjà présents dans les bibliothèques
+    series = sorted(set(series) | set(library["library_series"]))
     return version, {"config_version": version, "config": config, "folders": plex_folders(plex_dir),
                      "watchlist": watchlist, "downloads": downloads, "series": series, "active": active,
-                     **members_mod.state(db),
+                     **members_mod.state(db), **library,
                      "ts": int(time.time())}
 
 

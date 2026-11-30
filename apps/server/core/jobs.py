@@ -73,6 +73,34 @@ def set_subscriptions(db: Database, client_id: int, items: list) -> int:
 
 # --- Jobs ------------------------------------------------------------------------------------
 
+MAX_LOOKUP = 200
+
+
+def library_lookup(db: Database, anilist_ids) -> dict:
+    """D55 : ID AniList trouvés dans les bibliothèques d'un client -> série du catalogue, saison reconnue
+    et épisodes de la série ({ID: {...}} ; un ID absent du catalogue n'est pas dans la réponse).
+    Le client n'envoie que des ID : les noms de ses dossiers ne quittent pas sa machine."""
+    out, by_series = {}, {}
+    for anilist_id in [i for i in anilist_ids if isinstance(i, int) and not isinstance(i, bool)][:MAX_LOOKUP]:
+        row = db.one("SELECT s.series_id, s.kind, s.number FROM seasons s WHERE s.anilist_id = ? "
+                     "AND s.anilist_status IN ('matched', 'manual') AND s.hidden = 0 "
+                     "ORDER BY s.kind != 'tv', s.number LIMIT 1", (anilist_id,))
+        if row is None:
+            continue
+        series_id = row["series_id"]
+        if series_id not in by_series:
+            seasons = []
+            for season in db.all("SELECT id, kind, number FROM seasons WHERE series_id = ? AND hidden = 0 "
+                                 "ORDER BY kind, number", (series_id,)):
+                episodes = [[e["number"], e["id"]] for e in db.all(
+                    "SELECT id, number FROM episodes WHERE season_id = ? ORDER BY number", (season["id"],))]
+                seasons.append({"kind": season["kind"], "number": season["number"], "episodes": episodes})
+            by_series[series_id] = seasons
+        out[str(anilist_id)] = {"series_id": series_id, "matched": {"kind": row["kind"], "number": row["number"]},
+                                "seasons": by_series[series_id]}
+    return out
+
+
 def _episode_payload(db: Database, episode) -> dict:
     return {
         "id": episode["id"], "series_id": episode["series_id"], "season_id": episode["season_id"],
