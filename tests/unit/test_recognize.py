@@ -172,6 +172,20 @@ class RecognizeTest(unittest.TestCase):
         # Même épisode, deux sites : une seule liste d'épisodes pour l'œuvre.
         self.assertEqual(self.db.one("SELECT COUNT(*) AS n FROM work_episodes WHERE media_id = 15583")["n"], 12)
 
+    def test_alternate_titles_from_the_site(self):
+        """FrAnime appelle toute la fiche Date A Live « Date A Live: Date to Date » (nom de l'OAV) ;
+        ses autres titres permettent quand même de reconnaître la saison 1."""
+        page_id, ids = self.page(FRANIME, "7839", "Date A Live: Date to Date", [
+            ("Saison 1", "/anime/dal?s=1", "tv", 1, 1, 12), ("Saison 2", "/anime/dal?s=2", "tv", 2, 1, 10)])
+        rc.recognize_page(self.db, self.client, page_id, NOW)
+        self.assertEqual(self.state(ids["Saison 1"])[1], "pending")               # sans autres titres : pas sûr
+        self.db.execute("UPDATE site_pages SET info = ? WHERE id = ?",
+                        (json.dumps({"titles": ["Date A Live: Date to Date", "Date A Live"]}), page_id))
+        self.db.execute("UPDATE site_seasons SET checked_at = NULL")
+        rc.recognize_page(self.db, self.client, page_id, NOW + 1)
+        self.assertEqual([self.state(ids["Saison 1"]), self.state(ids["Saison 2"])],
+                         [(15583, "auto"), (19163, "auto")])
+
     def test_bullet_as_seasons_needs_admin_then_chains(self):
         sama, _ = self.anime_sama_dal()
         rc.recognize_page(self.db, self.client, sama, NOW)

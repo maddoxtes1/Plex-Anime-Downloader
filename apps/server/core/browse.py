@@ -207,10 +207,18 @@ def franchise_detail(db: Database, franchise_id: int) -> dict | None:
         "w.start_date IS NULL, w.start_date, w.media_id", (franchise_id,))
     counters: dict[str, int] = {}
     entries = []
+    # Deux œuvres avec le même titre anglais (Date A Bullet : « Dead or Bullet & Nightmare or Queen »
+    # pour les deux films) : on prend leur titre romaji pour les distinguer.
+    english = [w["title_english"] for w in works if w["title_english"]]
     for w in works:
         media = db.one("SELECT * FROM anilist_media WHERE id = ?", (w["media_id"],))
         counters[w["kind"]] = counters.get(w["kind"], 0) + 1
-        title = (media["title_english"] or media["title_romaji"]) if media else w["manual_title"]
+        if media is None:
+            title = w["manual_title"]
+        elif media["title_english"] and english.count(media["title_english"]) == 1:
+            title = media["title_english"]
+        else:
+            title = media["title_romaji"] or media["title_english"]
         label = title if w["kind"] == "film" else f"{KIND_LABELS[w['kind']]} {counters[w['kind']]}"
         langs = _work_langs(db, w["media_id"])
         entries.append({"season": {"id": w["media_id"], "label": label, "kind": w["kind"]},

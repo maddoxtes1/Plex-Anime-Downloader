@@ -153,15 +153,27 @@ def _anchor_candidates(db: Database, client: AniListClient, page, season) -> lis
         for media_id in cached_search(db, client, text):
             if media_id not in ids:
                 ids.append(media_id)
+    # Autres titres donnés par le site (FrAnime : titre anglais, romaji…). Ils servent à noter les
+    # candidats déjà trouvés, sans requête de plus : FrAnime appelle par exemple toute la fiche
+    # Date A Live « Date A Live: Date to Date » (le nom de son OAV).
+    names = [name]
+    try:
+        alternates = json.loads(page["info"] or "{}").get("titles") or []
+    except (ValueError, KeyError, IndexError):
+        alternates = []
+    for title in alternates[:6]:
+        alt = base_name(title) if title else ""
+        if alt and alt not in names and alt.isascii():
+            names.append(alt)
     scored = []
     for rank, media_id in enumerate(ids):
         media = _media(db, media_id)
         if media is None:
             continue
-        score = score_candidate(name, season["number"], season["episode_count"], media, rank, kind)
+        score = max(score_candidate(n, season["number"], season["episode_count"], media, rank, kind) for n in names)
         if kind == "tv" and season["episode_count"] == 1:
             # FrAnime range souvent les films en « saison » : un seul épisode, on essaie aussi « film ».
-            score = max(score, score_candidate(name, season["number"], 1, media, rank, "film"))
+            score = max([score] + [score_candidate(n, season["number"], 1, media, rank, "film") for n in names])
         scored.append([media_id, score])
     scored.sort(key=lambda c: c[1], reverse=True)
     return scored

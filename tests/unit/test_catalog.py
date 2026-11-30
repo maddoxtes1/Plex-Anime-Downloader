@@ -403,6 +403,10 @@ class CataloguePagesTest(unittest.TestCase):
         self.assertNotIn(f'value="{self.work(2)}"', episodes)           # pas dans le choix des saisons
         self.assertIn(f'data-film="{self.work(2)}"', html)
         self.assertIn(f'data-open-film="{old_season2}"', html)          # transition : ajout par l'ancien catalogue
+        # Même titre anglais pour deux œuvres : titre romaji pour les distinguer.
+        db.execute("UPDATE anilist_media SET title_english = 'Same', title_romaji = 'Romaji ' || id")
+        html = self.http.get(f"/anime/{self.alpha}").get_data(as_text=True)
+        self.assertIn(f"Romaji {self.work(2)}", html)
         # Une franchise qui n'a que des films : pas de rangée d'épisodes.
         db.execute("UPDATE works SET kind = 'film' WHERE franchise_id = ?", (self.alpha,))
         html = self.http.get(f"/anime/{self.alpha}").get_data(as_text=True)
