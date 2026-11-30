@@ -7,7 +7,7 @@ Adapté de dev_stuff/anime_indexation_system.md :
 - un choix de l'admin (`manual`) n'est **jamais** écrasé ; une note élevée ne remplace jamais
   une association existante ;
 - chaque décision va dans `anilist_history`.
-Pas encore repris : franchises et groupes, analyse des relations, prévisualisation.
+Franchises (plan v3) : voir apps/server/core/franchises.py.
 
 Débit : AniList limite à ≈ 30-90 requêtes/min. Une requête toutes les 2,5 s, Retry-After
 respecté, recherches en cache.
@@ -44,7 +44,7 @@ MEDIA_FIELDS = """
   bannerImage
   description(asHtml: false)
   seasonYear
-  startDate { year }
+  startDate { year month day }
   format
   episodes
   status
@@ -56,7 +56,7 @@ MEDIA_FIELDS = """
   streamingEpisodes { title thumbnail }
   relations { edges { relationType(version: 2) node { id type format } } }
 """
-DETAILS_VERSION = 6          # à augmenter quand MEDIA_FIELDS change : les fiches seront rafraîchies
+DETAILS_VERSION = 7          # à augmenter quand MEDIA_FIELDS change : les fiches seront rafraîchies
 
 
 class AniListClient(_BaseClient):
@@ -66,7 +66,7 @@ class AniListClient(_BaseClient):
 
 # --- Base ------------------------------------------------------------------------
 
-def save_media(db: Database, media: dict) -> int:
+def save_media(db: Database, media: dict, now: int | None = None) -> int:
     title = media.get("title") or {}
     cover = media.get("coverImage") or {}
     year = media.get("seasonYear") or (media.get("startDate") or {}).get("year")
@@ -84,8 +84,8 @@ def save_media(db: Database, media: dict) -> int:
     db.execute(
         "INSERT INTO anilist_media (id, title_romaji, title_english, title_native, synonyms, cover_url, banner_url, "
         "description, year, format, episodes, status, genres, site_url, average_score, studio, streaming_episodes, "
-        "details_version, mal_id, updated_at, relations, is_adult) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET "
+        "details_version, mal_id, updated_at, relations, is_adult, start_date) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET "
         "title_romaji = excluded.title_romaji, title_english = excluded.title_english, "
         "title_native = excluded.title_native, synonyms = excluded.synonyms, cover_url = excluded.cover_url, "
         "banner_url = excluded.banner_url, description = excluded.description, year = excluded.year, "
@@ -93,18 +93,33 @@ def save_media(db: Database, media: dict) -> int:
         "genres = excluded.genres, site_url = excluded.site_url, average_score = excluded.average_score, "
         "studio = excluded.studio, streaming_episodes = excluded.streaming_episodes, "
         "details_version = excluded.details_version, mal_id = excluded.mal_id, updated_at = excluded.updated_at, "
-        "relations = excluded.relations, is_adult = excluded.is_adult",
+        "relations = excluded.relations, is_adult = excluded.is_adult, "
+        "start_date = COALESCE(excluded.start_date, start_date)",
         (media["id"], title.get("romaji"), title.get("english"), title.get("native"),
          json.dumps(media.get("synonyms") or [], ensure_ascii=False),
          cover.get("extraLarge") or cover.get("large"), media.get("bannerImage"), description, year,
          media.get("format"), media.get("episodes"), media.get("status"),
          json.dumps(media.get("genres") or [], ensure_ascii=False), media.get("siteUrl"),
          media.get("averageScore"), ", ".join(studios) or None, json.dumps(streaming, ensure_ascii=False),
-         DETAILS_VERSION, None, int(time.time()),   # mal_id : plus utilisé (AniList seulement)
+         DETAILS_VERSION, None, now or int(time.time()),   # mal_id : plus utilisé (AniList seulement)
          json.dumps(relations) if "relations" in media else None,
-         1 if media.get("isAdult") or "Hentai" in (media.get("genres") or []) else 0),
+         1 if media.get("isAdult") or "Hentai" in (media.get("genres") or []) else 0,
+         start_date(media.get("startDate"))),
     )
     return media["id"]
+
+
+def start_date(date: dict | None) -> str | None:
+    """startDate AniList -> « 2013-04-06 », « 2013-04 » ou « 2013 » (trie bien comme du texte)."""
+    date = date or {}
+    if not date.get("year"):
+        return None
+    text = f"{date['year']:04d}"
+    if date.get("month"):
+        text += f"-{date['month']:02d}"
+        if date.get("day"):
+            text += f"-{date['day']:02d}"
+    return text
 
 
 def cached_search(db: Database, client: AniListClient, text: str) -> list[int]:

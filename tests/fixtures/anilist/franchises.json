@@ -1,0 +1,6965 @@
+{
+ "seeds": {
+  "15583": "Date A Live (Date A Bullet, films, OAV)",
+  "104454": "Isekai Quartet (crossover CHARACTER : Konosuba, Re:Zero, Overlord, Youjo Senki)",
+  "356": "Fate/stay night (versions ALTERNATIVE, spin-off)"
+ },
+ "media": [
+  {
+   "id": 356,
+   "title": {
+    "romaji": "Fate/stay night",
+    "english": "Fate/stay night",
+    "native": "Fate/stay night"
+   },
+   "format": "TV",
+   "episodes": 24,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2006,
+    "month": 1,
+    "day": 7
+   },
+   "seasonYear": 2006,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Fantasy",
+    "Romance",
+    "Supernatural"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 11741,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 10012,
+       "type": "ANIME",
+       "format": "OVA"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 6922,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 12565,
+       "type": "ANIME",
+       "format": "OVA"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 19603,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 20791,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     },
+     {
+      "relationType": "SPIN_OFF",
+      "node": {
+       "id": 14829,
+       "type": "ANIME",
+       "format": "ONA"
+      }
+     },
+     {
+      "relationType": "SPIN_OFF",
+      "node": {
+       "id": 100855,
+       "type": "ANIME",
+       "format": "ONA"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 30715,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 98035,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 21717,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 97815,
+       "type": "ANIME",
+       "format": "SPECIAL"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 159559,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx356-mTpMvtillumS.png"
+   }
+  },
+  {
+   "id": 6922,
+   "title": {
+    "romaji": "Fate/stay night Movie: UNLIMITED BLADE WORKS",
+    "english": "Fate/stay night: Unlimited Blade Works (Movie)",
+    "native": "劇場版 Fate/stay night UNLIMITED BLADE WORKS"
+   },
+   "format": "MOVIE",
+   "episodes": 1,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2010,
+    "month": 1,
+    "day": 23
+   },
+   "seasonYear": 2010,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Drama",
+    "Fantasy",
+    "Supernatural"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 356,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 11741,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 19603,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 20791,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 98035,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 10012,
+       "type": "ANIME",
+       "format": "OVA"
+      }
+     },
+     {
+      "relationType": "SPIN_OFF",
+      "node": {
+       "id": 14829,
+       "type": "ANIME",
+       "format": "ONA"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 21717,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 12565,
+       "type": "ANIME",
+       "format": "OVA"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 131587,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 21318,
+       "type": "ANIME",
+       "format": "SPECIAL"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 97815,
+       "type": "ANIME",
+       "format": "SPECIAL"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx6922-g3hsIYOWGXL8.jpg"
+   }
+  },
+  {
+   "id": 10012,
+   "title": {
+    "romaji": "Carnival Phantasm",
+    "english": null,
+    "native": "カーニバル・ファンタズム"
+   },
+   "format": "OVA",
+   "episodes": 12,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2011,
+    "month": 8,
+    "day": 14
+   },
+   "seasonYear": 2011,
+   "isAdult": false,
+   "genres": [
+    "Comedy",
+    "Supernatural"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 30780,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     },
+     {
+      "relationType": "SIDE_STORY",
+      "node": {
+       "id": 12187,
+       "type": "ANIME",
+       "format": "OVA"
+      }
+     },
+     {
+      "relationType": "SIDE_STORY",
+      "node": {
+       "id": 15927,
+       "type": "ANIME",
+       "format": "SPECIAL"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 169,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 356,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 19603,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 2593,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 30707,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 6922,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 10087,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "OTHER",
+      "node": {
+       "id": 127149,
+       "type": "ANIME",
+       "format": "OVA"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 12565,
+       "type": "ANIME",
+       "format": "OVA"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx10012-MNLVctKXaIAf.jpg"
+   }
+  },
+  {
+   "id": 10087,
+   "title": {
+    "romaji": "Fate/Zero",
+    "english": "Fate/Zero",
+    "native": "Fate/Zero"
+   },
+   "format": "TV",
+   "episodes": 13,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2011,
+    "month": 10,
+    "day": 2
+   },
+   "seasonYear": 2011,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Drama",
+    "Fantasy",
+    "Supernatural"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 11741,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 33649,
+       "type": "MANGA",
+       "format": "NOVEL"
+      }
+     },
+     {
+      "relationType": "SIDE_STORY",
+      "node": {
+       "id": 13263,
+       "type": "ANIME",
+       "format": "SPECIAL"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 10012,
+       "type": "ANIME",
+       "format": "OVA"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 19165,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 55191,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     },
+     {
+      "relationType": "SPIN_OFF",
+      "node": {
+       "id": 154966,
+       "type": "ANIME",
+       "format": "SPECIAL"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx10087-M4Hd9qrHGrXk.png"
+   }
+  },
+  {
+   "id": 11741,
+   "title": {
+    "romaji": "Fate/Zero 2nd Season",
+    "english": "Fate/Zero Season 2",
+    "native": "Fate/Zero 2ndシーズン"
+   },
+   "format": "TV",
+   "episodes": 12,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2012,
+    "month": 4,
+    "day": 8
+   },
+   "seasonYear": 2012,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Drama",
+    "Fantasy",
+    "Supernatural"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 10087,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 19603,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 20791,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 356,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 6922,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     },
+     {
+      "relationType": "SIDE_STORY",
+      "node": {
+       "id": 13263,
+       "type": "ANIME",
+       "format": "SPECIAL"
+      }
+     },
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 33649,
+       "type": "MANGA",
+       "format": "NOVEL"
+      }
+     },
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 66803,
+       "type": "MANGA",
+       "format": "NOVEL"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 55191,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     },
+     {
+      "relationType": "SPIN_OFF",
+      "node": {
+       "id": 106918,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx11741-oEy1fJHYm2zJ.jpg"
+   }
+  },
+  {
+   "id": 12187,
+   "title": {
+    "romaji": "Carnival Phantasm EX Season",
+    "english": null,
+    "native": "カーニバル・ファンタズム　EX Season"
+   },
+   "format": "OVA",
+   "episodes": 1,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2011,
+    "month": 11,
+    "day": 26
+   },
+   "seasonYear": 2011,
+   "isAdult": false,
+   "genres": [
+    "Comedy",
+    "Supernatural"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 30780,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     },
+     {
+      "relationType": "PARENT",
+      "node": {
+       "id": 10012,
+       "type": "ANIME",
+       "format": "OVA"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx12187-OBPQmrTNC6eY.png"
+   }
+  },
+  {
+   "id": 12565,
+   "title": {
+    "romaji": "Fate/Prototype",
+    "english": null,
+    "native": "Fate/Prototype"
+   },
+   "format": "OVA",
+   "episodes": 1,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2011,
+    "month": 12,
+    "day": 31
+   },
+   "seasonYear": 2011,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Fantasy",
+    "Romance"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 356,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 85754,
+       "type": "MANGA",
+       "format": "NOVEL"
+      }
+     },
+     {
+      "relationType": "SIDE_STORY",
+      "node": {
+       "id": 71681,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 6922,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 19603,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 20791,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 10012,
+       "type": "ANIME",
+       "format": "OVA"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx12565-paVJhzp4BrF0.jpg"
+   }
+  },
+  {
+   "id": 13263,
+   "title": {
+    "romaji": "Fate/Zero: Onegai! Einzbern Soudanshitsu",
+    "english": "Fate/Zero: Please! Einzbern Counseling Room",
+    "native": "お願い!アインツベルン相談室"
+   },
+   "format": "SPECIAL",
+   "episodes": 6,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2012,
+    "month": 3,
+    "day": 7
+   },
+   "seasonYear": 2012,
+   "isAdult": false,
+   "genres": [
+    "Comedy"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PARENT",
+      "node": {
+       "id": 10087,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "PARENT",
+      "node": {
+       "id": 11741,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/13263-TtCqlSFIpfrM.jpg"
+   }
+  },
+  {
+   "id": 14829,
+   "title": {
+    "romaji": "Fate/kaleid liner Prisma☆Illya",
+    "english": "Fate/kaleid liner Prisma☆Illya",
+    "native": "Fate/kaleid liner プリズマ☆イリヤ"
+   },
+   "format": "ONA",
+   "episodes": 10,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2013,
+    "month": 7,
+    "day": 6
+   },
+   "seasonYear": 2013,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Comedy",
+    "Ecchi",
+    "Fantasy",
+    "Mahou Shoujo"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 33526,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     },
+     {
+      "relationType": "SIDE_STORY",
+      "node": {
+       "id": 19109,
+       "type": "ANIME",
+       "format": "SPECIAL"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 18851,
+       "type": "ANIME",
+       "format": "OVA"
+      }
+     },
+     {
+      "relationType": "PARENT",
+      "node": {
+       "id": 356,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "PARENT",
+      "node": {
+       "id": 19603,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "PARENT",
+      "node": {
+       "id": 20791,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 87195,
+       "type": "MANGA",
+       "format": "NOVEL"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 100269,
+       "type": "ANIME",
+       "format": "OVA"
+      }
+     },
+     {
+      "relationType": "PARENT",
+      "node": {
+       "id": 6922,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx14829-PZVOr1ZxwOJV.png"
+   }
+  },
+  {
+   "id": 15583,
+   "title": {
+    "romaji": "Date A Live",
+    "english": "Date A Live",
+    "native": "デート・ア・ライブ"
+   },
+   "format": "TV",
+   "episodes": 12,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2013,
+    "month": 4,
+    "day": 6
+   },
+   "seasonYear": 2013,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Comedy",
+    "Ecchi",
+    "Fantasy",
+    "Mecha",
+    "Romance",
+    "Sci-Fi"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 17641,
+       "type": "ANIME",
+       "format": "OVA"
+      }
+     },
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 67523,
+       "type": "MANGA",
+       "format": "NOVEL"
+      }
+     },
+     {
+      "relationType": "SPIN_OFF",
+      "node": {
+       "id": 111852,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     },
+     {
+      "relationType": "SPIN_OFF",
+      "node": {
+       "id": 121034,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx15583-Sxd2J4RJdRhj.jpg"
+   }
+  },
+  {
+   "id": 15927,
+   "title": {
+    "romaji": "Carnival Phantasm: HibiChika Special",
+    "english": null,
+    "native": "カーニバル・ファンタズム ひびちかスペシャル"
+   },
+   "format": "SPECIAL",
+   "episodes": 1,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2012,
+    "month": 7,
+    "day": 7
+   },
+   "seasonYear": 2012,
+   "isAdult": false,
+   "genres": [
+    "Comedy",
+    "Supernatural"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PARENT",
+      "node": {
+       "id": 10012,
+       "type": "ANIME",
+       "format": "OVA"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 87202,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 141489,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx15927-QtnfcEJ6epUZ.jpg"
+   }
+  },
+  {
+   "id": 17641,
+   "title": {
+    "romaji": "Date A Live: DATE TO DATE",
+    "english": "Date A Live: Date to Date",
+    "native": "デート・ア・ライブ DATE TO DATE"
+   },
+   "format": "OVA",
+   "episodes": 1,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2013,
+    "month": 12,
+    "day": 6
+   },
+   "seasonYear": 2013,
+   "isAdult": false,
+   "genres": [
+    "Comedy",
+    "Ecchi",
+    "Romance",
+    "Sci-Fi"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 15583,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 19163,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 67523,
+       "type": "MANGA",
+       "format": "NOVEL"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx17641-q5VVIoHcFZAZ.jpg"
+   }
+  },
+  {
+   "id": 18851,
+   "title": {
+    "romaji": "Fate/kaleid liner Prisma☆Illya: Undoukai DE Dance!",
+    "english": "Fate/kaleid liner Prisma☆Illya: Dance at the Sports Festival!",
+    "native": "Fate/kaleid liner プリズマ☆イリヤ 運動会 DE ダンス！"
+   },
+   "format": "OVA",
+   "episodes": 1,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2014,
+    "month": 3,
+    "day": 7
+   },
+   "seasonYear": 2014,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Comedy",
+    "Ecchi",
+    "Fantasy",
+    "Mahou Shoujo",
+    "Sports"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 33526,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     },
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 14829,
+       "type": "ANIME",
+       "format": "ONA"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 20467,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx18851-6TjNHfkWaB6B.png"
+   }
+  },
+  {
+   "id": 19109,
+   "title": {
+    "romaji": "Fate/kaleid liner Prisma☆Illya Short Anime",
+    "english": null,
+    "native": "Fate/kaleid liner プリズマ☆イリヤ ショートアニメ"
+   },
+   "format": "SPECIAL",
+   "episodes": 5,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2013,
+    "month": 9,
+    "day": 27
+   },
+   "seasonYear": 2013,
+   "isAdult": false,
+   "genres": [
+    "Comedy",
+    "Ecchi",
+    "Fantasy",
+    "Mahou Shoujo"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PARENT",
+      "node": {
+       "id": 14829,
+       "type": "ANIME",
+       "format": "ONA"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/19109.jpg"
+   }
+  },
+  {
+   "id": 19163,
+   "title": {
+    "romaji": "Date A Live II",
+    "english": "Date A Live II",
+    "native": "デート・ア・ライブⅡ"
+   },
+   "format": "TV",
+   "episodes": 10,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2014,
+    "month": 4,
+    "day": 12
+   },
+   "seasonYear": 2014,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Comedy",
+    "Ecchi",
+    "Fantasy",
+    "Romance",
+    "Sci-Fi"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 17641,
+       "type": "ANIME",
+       "format": "OVA"
+      }
+     },
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 67523,
+       "type": "MANGA",
+       "format": "NOVEL"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 20767,
+       "type": "ANIME",
+       "format": "OVA"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/nx19163-eHXj3mNRaOXt.jpg"
+   }
+  },
+  {
+   "id": 19603,
+   "title": {
+    "romaji": "Fate/stay night: Unlimited Blade Works",
+    "english": "Fate/stay night: Unlimited Blade Works",
+    "native": "Fate/stay night [Unlimited Blade Works]"
+   },
+   "format": "TV",
+   "episodes": 13,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2014,
+    "month": 10,
+    "day": 5
+   },
+   "seasonYear": 2014,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Fantasy",
+    "Supernatural"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 356,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 11741,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 20792,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "SPIN_OFF",
+      "node": {
+       "id": 14829,
+       "type": "ANIME",
+       "format": "ONA"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 6922,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 20791,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 10012,
+       "type": "ANIME",
+       "format": "OVA"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 98035,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 131587,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 21717,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 12565,
+       "type": "ANIME",
+       "format": "OVA"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 97815,
+       "type": "ANIME",
+       "format": "SPECIAL"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx19603-ycT0pyEgDVQu.jpg"
+   }
+  },
+  {
+   "id": 20467,
+   "title": {
+    "romaji": "Fate/kaleid liner Prisma☆Illya 2wei!",
+    "english": "Fate/kaleid liner Prisma☆Illya 2wei!",
+    "native": "Fate/kaleid linerプリズマ☆イリヤ ツヴァイ！"
+   },
+   "format": "TV",
+   "episodes": 10,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2014,
+    "month": 7,
+    "day": 10
+   },
+   "seasonYear": 2014,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Comedy",
+    "Ecchi",
+    "Fantasy",
+    "Mahou Shoujo"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 85136,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 20845,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "SIDE_STORY",
+      "node": {
+       "id": 20862,
+       "type": "ANIME",
+       "format": "OVA"
+      }
+     },
+     {
+      "relationType": "SIDE_STORY",
+      "node": {
+       "id": 20945,
+       "type": "ANIME",
+       "format": "SPECIAL"
+      }
+     },
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 18851,
+       "type": "ANIME",
+       "format": "OVA"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/nx20467-GwWFUCzsiUF7.png"
+   }
+  },
+  {
+   "id": 20741,
+   "title": {
+    "romaji": "Date A Live Movie: Mayuri Judgement",
+    "english": "Date A Live Mayuri Judgement",
+    "native": "劇場版デート・ア・ライブ 万由里ジャッジメント"
+   },
+   "format": "MOVIE",
+   "episodes": 1,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2015,
+    "month": 8,
+    "day": 22
+   },
+   "seasonYear": 2015,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Comedy",
+    "Ecchi",
+    "Fantasy",
+    "Mecha",
+    "Romance",
+    "Sci-Fi"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 20767,
+       "type": "ANIME",
+       "format": "OVA"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 100722,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx20741-WdThAhseSo1y.jpg"
+   }
+  },
+  {
+   "id": 20767,
+   "title": {
+    "romaji": "Date A Live II: Kurumi Star Festival",
+    "english": null,
+    "native": "デート・ア・ライブ II 狂三スターフェスティバル"
+   },
+   "format": "OVA",
+   "episodes": 1,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2014,
+    "month": 12,
+    "day": 9
+   },
+   "seasonYear": 2014,
+   "isAdult": false,
+   "genres": [
+    "Fantasy",
+    "Romance",
+    "Slice of Life"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 19163,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 20741,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx20767-kvu80j0CZx7C.png"
+   }
+  },
+  {
+   "id": 20791,
+   "title": {
+    "romaji": "Fate/stay night [Heaven's Feel] I. presage flower",
+    "english": "Fate/stay night [Heaven's Feel] I. presage flower",
+    "native": "Fate/stay night[Heaven's Feel] Ⅰ.presage flower"
+   },
+   "format": "MOVIE",
+   "episodes": 1,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2017,
+    "month": 10,
+    "day": 14
+   },
+   "seasonYear": 2017,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Fantasy",
+    "Psychological",
+    "Supernatural"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 356,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 11741,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 6922,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 21718,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 19603,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 86182,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 98035,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 21717,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "SPIN_OFF",
+      "node": {
+       "id": 14829,
+       "type": "ANIME",
+       "format": "ONA"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 12565,
+       "type": "ANIME",
+       "format": "OVA"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 97815,
+       "type": "ANIME",
+       "format": "SPECIAL"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx20791-yPCX5GJuMH2k.png"
+   }
+  },
+  {
+   "id": 20792,
+   "title": {
+    "romaji": "Fate/stay night: Unlimited Blade Works 2nd Season",
+    "english": "Fate/stay night: Unlimited Blade Works 2nd Season",
+    "native": "Fate/stay night [Unlimited Blade Works] 2ndシーズン"
+   },
+   "format": "TV",
+   "episodes": 13,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2015,
+    "month": 4,
+    "day": 5
+   },
+   "seasonYear": 2015,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Drama",
+    "Fantasy",
+    "Supernatural"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 19603,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 21318,
+       "type": "ANIME",
+       "format": "SPECIAL"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 131587,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx20792-Q53sZsUAh5FF.jpg"
+   }
+  },
+  {
+   "id": 20832,
+   "title": {
+    "romaji": "Overlord",
+    "english": "Overlord",
+    "native": "オーバーロード"
+   },
+   "format": "TV",
+   "episodes": 13,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2015,
+    "month": 7,
+    "day": 7
+   },
+   "seasonYear": 2015,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Adventure",
+    "Fantasy"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 85976,
+       "type": "MANGA",
+       "format": "NOVEL"
+      }
+     },
+     {
+      "relationType": "SIDE_STORY",
+      "node": {
+       "id": 87489,
+       "type": "ANIME",
+       "format": "OVA"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 98437,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "SUMMARY",
+      "node": {
+       "id": 98873,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     },
+     {
+      "relationType": "SUMMARY",
+      "node": {
+       "id": 98874,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     },
+     {
+      "relationType": "SIDE_STORY",
+      "node": {
+       "id": 21305,
+       "type": "ANIME",
+       "format": "SPECIAL"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 104454,
+       "type": "ANIME",
+       "format": "TV_SHORT"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 110178,
+       "type": "ANIME",
+       "format": "TV_SHORT"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 85934,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 117074,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     },
+     {
+      "relationType": "SIDE_STORY",
+      "node": {
+       "id": 166035,
+       "type": "ANIME",
+       "format": "ONA"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 194447,
+       "type": "ANIME",
+       "format": "TV_SHORT"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx20832-vUNm5zrYWifc.jpg"
+   }
+  },
+  {
+   "id": 20845,
+   "title": {
+    "romaji": "Fate/kaleid liner Prisma☆Illya 2wei Herz!",
+    "english": "Fate/kaleid liner Prisma☆Illya 2wei! Herz!",
+    "native": "Fate/kaleid liner プリズマ☆イリヤ ツヴァイ ヘルツ！"
+   },
+   "format": "TV",
+   "episodes": 10,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2015,
+    "month": 7,
+    "day": 25
+   },
+   "seasonYear": 2015,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Comedy",
+    "Ecchi",
+    "Fantasy",
+    "Mahou Shoujo"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 20467,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "SIDE_STORY",
+      "node": {
+       "id": 21325,
+       "type": "ANIME",
+       "format": "SPECIAL"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 21379,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 85136,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx20845-4iTgYkjPsUYh.png"
+   }
+  },
+  {
+   "id": 20862,
+   "title": {
+    "romaji": "Fate/kaleid liner Prisma☆Illya 2wei!: Mahou Shoujo in Onsen Ryokou",
+    "english": "Fate/kaleid liner Prisma☆Illya 2wei! OVA",
+    "native": "Fate/kaleid linerプリズマ☆イリヤ ツヴァイ！魔法少女in温泉旅行"
+   },
+   "format": "OVA",
+   "episodes": 1,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2015,
+    "month": 7,
+    "day": 25
+   },
+   "seasonYear": 2015,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Comedy",
+    "Ecchi",
+    "Fantasy",
+    "Mahou Shoujo"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PARENT",
+      "node": {
+       "id": 20467,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 85136,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx20862-EwdOS4tKrAKP.png"
+   }
+  },
+  {
+   "id": 20945,
+   "title": {
+    "romaji": "Fate/kaleid liner Prisma☆Illya 2wei! Short Anime",
+    "english": null,
+    "native": "Fate/kaleid liner プリズマ☆イリヤ ツヴァイ! ショートアニメ"
+   },
+   "format": "SPECIAL",
+   "episodes": 5,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2014,
+    "month": 9,
+    "day": 26
+   },
+   "seasonYear": 2014,
+   "isAdult": false,
+   "genres": [
+    "Comedy",
+    "Ecchi",
+    "Mahou Shoujo"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PARENT",
+      "node": {
+       "id": 20467,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/20945-GRrTy6zJiO2j.jpg"
+   }
+  },
+  {
+   "id": 21202,
+   "title": {
+    "romaji": "Kono Subarashii Sekai ni Shukufuku wo!",
+    "english": "KONOSUBA -God's blessing on this wonderful world!",
+    "native": "この素晴らしい世界に祝福を！"
+   },
+   "format": "TV",
+   "episodes": 10,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2016,
+    "month": 1,
+    "day": 14
+   },
+   "seasonYear": 2016,
+   "isAdult": false,
+   "genres": [
+    "Adventure",
+    "Comedy",
+    "Ecchi",
+    "Fantasy"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 86238,
+       "type": "MANGA",
+       "format": "NOVEL"
+      }
+     },
+     {
+      "relationType": "SIDE_STORY",
+      "node": {
+       "id": 21574,
+       "type": "ANIME",
+       "format": "OVA"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 21699,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 104454,
+       "type": "ANIME",
+       "format": "TV_SHORT"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 85702,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 110178,
+       "type": "ANIME",
+       "format": "TV_SHORT"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 117074,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     },
+     {
+      "relationType": "SPIN_OFF",
+      "node": {
+       "id": 150075,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 194447,
+       "type": "ANIME",
+       "format": "TV_SHORT"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx21202-mPOr80AEjUcZ.png"
+   }
+  },
+  {
+   "id": 21305,
+   "title": {
+    "romaji": "Overlord: Ple Ple Pleiades",
+    "english": "Overlord: Ple Ple Pleiades",
+    "native": "オーバーロード ぷれぷれぷれあです"
+   },
+   "format": "SPECIAL",
+   "episodes": 8,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2015,
+    "month": 8,
+    "day": 4
+   },
+   "seasonYear": 2015,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Comedy",
+    "Fantasy"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 87489,
+       "type": "ANIME",
+       "format": "OVA"
+      }
+     },
+     {
+      "relationType": "PARENT",
+      "node": {
+       "id": 20832,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 101083,
+       "type": "ANIME",
+       "format": "ONA"
+      }
+     },
+     {
+      "relationType": "PARENT",
+      "node": {
+       "id": 107264,
+       "type": "ANIME",
+       "format": "ONA"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/21305-TaVD5SO86umP.jpg"
+   }
+  },
+  {
+   "id": 21318,
+   "title": {
+    "romaji": "Fate/stay night: Unlimited Blade Works 2nd Season - sunny day",
+    "english": "Fate/stay night: Unlimited Blade Works 2nd Season - sunny day",
+    "native": "Fate/stay night [Unlimited Blade Works] 2ndシーズン - sunny day"
+   },
+   "format": "SPECIAL",
+   "episodes": 1,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2015,
+    "month": 10,
+    "day": 7
+   },
+   "seasonYear": 2015,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Fantasy"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 20792,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 6922,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/21318-l441SwTgnl5h.jpg"
+   }
+  },
+  {
+   "id": 21325,
+   "title": {
+    "romaji": "Fate/kaleid liner Prisma☆Illya 2wei Herz! Short Anime",
+    "english": null,
+    "native": "Fate/kaleid liner プリズマ☆イリヤ ツヴァイ ヘルツ！ ショートアニメ"
+   },
+   "format": "SPECIAL",
+   "episodes": 5,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2015,
+    "month": 9,
+    "day": 25
+   },
+   "seasonYear": 2015,
+   "isAdult": false,
+   "genres": [
+    "Comedy",
+    "Ecchi",
+    "Mahou Shoujo"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PARENT",
+      "node": {
+       "id": 20845,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/21325-6HDvo0TFwWPr.jpg"
+   }
+  },
+  {
+   "id": 21355,
+   "title": {
+    "romaji": "Re:Zero kara Hajimeru Isekai Seikatsu",
+    "english": "Re:ZERO -Starting Life in Another World-",
+    "native": "Re:ゼロから始める異世界生活"
+   },
+   "format": "TV",
+   "episodes": 25,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2016,
+    "month": 4,
+    "day": 4
+   },
+   "seasonYear": 2016,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Adventure",
+    "Drama",
+    "Fantasy",
+    "Psychological",
+    "Romance",
+    "Thriller"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 85737,
+       "type": "MANGA",
+       "format": "NOVEL"
+      }
+     },
+     {
+      "relationType": "SPIN_OFF",
+      "node": {
+       "id": 21780,
+       "type": "ANIME",
+       "format": "TV_SHORT"
+      }
+     },
+     {
+      "relationType": "SPIN_OFF",
+      "node": {
+       "id": 21891,
+       "type": "ANIME",
+       "format": "TV_SHORT"
+      }
+     },
+     {
+      "relationType": "SIDE_STORY",
+      "node": {
+       "id": 100049,
+       "type": "ANIME",
+       "format": "OVA"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 104454,
+       "type": "ANIME",
+       "format": "TV_SHORT"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 108632,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 110178,
+       "type": "ANIME",
+       "format": "TV_SHORT"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 87259,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 85736,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 85814,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 117074,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 166093,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 194447,
+       "type": "ANIME",
+       "format": "TV_SHORT"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx21355-wRVUrGxpvIQQ.jpg"
+   }
+  },
+  {
+   "id": 21379,
+   "title": {
+    "romaji": "Fate/kaleid liner Prisma☆Illya 3rei!!",
+    "english": "Fate/kaleid liner Prisma☆Illya 3rei!!",
+    "native": "Fate/kaleid liner プリズマ☆イリヤ ドライ!!"
+   },
+   "format": "TV",
+   "episodes": 12,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2016,
+    "month": 7,
+    "day": 6
+   },
+   "seasonYear": 2016,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Comedy",
+    "Ecchi",
+    "Fantasy",
+    "Mahou Shoujo"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 20845,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 66131,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     },
+     {
+      "relationType": "SIDE_STORY",
+      "node": {
+       "id": 87488,
+       "type": "ANIME",
+       "format": "SPECIAL"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 97757,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx21379-RDJgELNOIGDS.png"
+   }
+  },
+  {
+   "id": 21574,
+   "title": {
+    "romaji": "Kono Subarashii Sekai ni Shukufuku wo!: Kono Subarashii Choker ni Shukufuku wo!",
+    "english": "KONOSUBA -God's blessing on this wonderful world!: God's Blessings On This Wonderful Choker!",
+    "native": "この素晴らしい世界に祝福を！ この素晴らしいチョーカーに祝福を!"
+   },
+   "format": "OVA",
+   "episodes": 1,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2016,
+    "month": 6,
+    "day": 24
+   },
+   "seasonYear": 2016,
+   "isAdult": false,
+   "genres": [
+    "Comedy",
+    "Ecchi",
+    "Fantasy"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PARENT",
+      "node": {
+       "id": 21202,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 86238,
+       "type": "MANGA",
+       "format": "NOVEL"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx21574-CTRsdAGe4mDp.png"
+   }
+  },
+  {
+   "id": 21613,
+   "title": {
+    "romaji": "Youjo Senki",
+    "english": "Saga of Tanya the Evil",
+    "native": "幼女戦記"
+   },
+   "format": "TV",
+   "episodes": 12,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2017,
+    "month": 1,
+    "day": 6
+   },
+   "seasonYear": 2017,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Fantasy"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 94846,
+       "type": "MANGA",
+       "format": "NOVEL"
+      }
+     },
+     {
+      "relationType": "SIDE_STORY",
+      "node": {
+       "id": 98186,
+       "type": "ANIME",
+       "format": "ONA"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 100878,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 104454,
+       "type": "ANIME",
+       "format": "TV_SHORT"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 110178,
+       "type": "ANIME",
+       "format": "TV_SHORT"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 97216,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     },
+     {
+      "relationType": "SIDE_STORY",
+      "node": {
+       "id": 135866,
+       "type": "ANIME",
+       "format": "ONA"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 117074,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 194447,
+       "type": "ANIME",
+       "format": "TV_SHORT"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx21613-qT3NiwYP5dYc.png"
+   }
+  },
+  {
+   "id": 21699,
+   "title": {
+    "romaji": "Kono Subarashii Sekai ni Shukufuku wo! 2",
+    "english": "KONOSUBA -God's blessing on this wonderful world! 2",
+    "native": "この素晴らしい世界に祝福を！2"
+   },
+   "format": "TV",
+   "episodes": 10,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2017,
+    "month": 1,
+    "day": 12
+   },
+   "seasonYear": 2017,
+   "isAdult": false,
+   "genres": [
+    "Adventure",
+    "Comedy",
+    "Ecchi",
+    "Fantasy"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 21202,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 86238,
+       "type": "MANGA",
+       "format": "NOVEL"
+      }
+     },
+     {
+      "relationType": "SIDE_STORY",
+      "node": {
+       "id": 97996,
+       "type": "ANIME",
+       "format": "OVA"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 102976,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 85702,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx21699-Fkbnkl9ZC6fW.png"
+   }
+  },
+  {
+   "id": 21717,
+   "title": {
+    "romaji": "Fate/EXTRA Last Encore",
+    "english": "Fate/EXTRA Last Encore",
+    "native": "Fate/EXTRA Last Encore"
+   },
+   "format": "TV",
+   "episodes": 13,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2018,
+    "month": 1,
+    "day": 28
+   },
+   "seasonYear": 2018,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Fantasy",
+    "Psychological"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 62425,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 6922,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     },
+     {
+      "relationType": "SPIN_OFF",
+      "node": {
+       "id": 87200,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     },
+     {
+      "relationType": "SPIN_OFF",
+      "node": {
+       "id": 110891,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     },
+     {
+      "relationType": "SPIN_OFF",
+      "node": {
+       "id": 87201,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 53568,
+       "type": "MANGA",
+       "format": "ONE_SHOT"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 356,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 19603,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 20791,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/nx21717-2gU0L4IvrUVC.jpg"
+   }
+  },
+  {
+   "id": 21718,
+   "title": {
+    "romaji": "Fate/stay night [Heaven's Feel] II. lost butterfly",
+    "english": "Fate/stay night [Heaven's Feel] II. lost butterfly",
+    "native": "Fate/stay night[Heaven's Feel] ⅠⅠ.lost butterfly"
+   },
+   "format": "MOVIE",
+   "episodes": 1,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2019,
+    "month": 1,
+    "day": 12
+   },
+   "seasonYear": 2019,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Fantasy",
+    "Psychological",
+    "Romance",
+    "Supernatural",
+    "Thriller"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 20791,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 21719,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 86182,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx21718-Hjj26Sapx1bd.jpg"
+   }
+  },
+  {
+   "id": 21719,
+   "title": {
+    "romaji": "Fate/stay night [Heaven's Feel] III. spring song",
+    "english": "Fate/stay night [Heaven’s Feel] III. spring song",
+    "native": "Fate/stay night[Heaven's Feel] ⅠⅠⅠ.spring song"
+   },
+   "format": "MOVIE",
+   "episodes": 1,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2020,
+    "month": 8,
+    "day": 15
+   },
+   "seasonYear": 2020,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Drama",
+    "Fantasy",
+    "Psychological",
+    "Supernatural",
+    "Thriller"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 21718,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 86182,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx21719-MSdTlkno0Z0u.jpg"
+   }
+  },
+  {
+   "id": 21780,
+   "title": {
+    "romaji": "Re:Zero kara Hajimeru Kyuukei Jikan (Break Time)",
+    "english": "Re:ZERO ~Starting Break Time From Zero~",
+    "native": "Re:ゼロから始める休憩時間(ブレイクタイム)"
+   },
+   "format": "TV_SHORT",
+   "episodes": 11,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2016,
+    "month": 4,
+    "day": 8
+   },
+   "seasonYear": 2016,
+   "isAdult": false,
+   "genres": [
+    "Adventure",
+    "Comedy",
+    "Fantasy"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PARENT",
+      "node": {
+       "id": 21355,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 21891,
+       "type": "ANIME",
+       "format": "TV_SHORT"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/21780-xCJk0z5vpn57.jpg"
+   }
+  },
+  {
+   "id": 21891,
+   "title": {
+    "romaji": "Re:Petit kara Hajimeru Isekai Seikatsu",
+    "english": "Re:PETIT ~Re: Starting Life in Another World From PETIT~",
+    "native": "Re:プチから始める異世界生活"
+   },
+   "format": "TV_SHORT",
+   "episodes": 14,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2016,
+    "month": 6,
+    "day": 24
+   },
+   "seasonYear": 2016,
+   "isAdult": false,
+   "genres": [
+    "Adventure",
+    "Comedy",
+    "Fantasy"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PARENT",
+      "node": {
+       "id": 21355,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 21780,
+       "type": "ANIME",
+       "format": "TV_SHORT"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 120700,
+       "type": "ANIME",
+       "format": "ONA"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b21891-Zr4CPYnZzljl.jpg"
+   }
+  },
+  {
+   "id": 87488,
+   "title": {
+    "romaji": "Fate/kaleid liner Prisma☆Illya 3rei!! Short Anime",
+    "english": null,
+    "native": "Fate/kaleid liner プリズマ☆イリヤ ドライ!! ショートアニメ"
+   },
+   "format": "SPECIAL",
+   "episodes": 6,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2016,
+    "month": 9,
+    "day": 30
+   },
+   "seasonYear": null,
+   "isAdult": false,
+   "genres": [
+    "Comedy",
+    "Ecchi",
+    "Mahou Shoujo"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 66131,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     },
+     {
+      "relationType": "PARENT",
+      "node": {
+       "id": 21379,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b87488-J391CPa97PDm.jpg"
+   }
+  },
+  {
+   "id": 87489,
+   "title": {
+    "romaji": "Overlord: Ple Ple Pleiades - Nazarick Saidai no Kiki",
+    "english": null,
+    "native": "オーバーロード ぷれぷれぷれあです 『なざりっく最大の危機』"
+   },
+   "format": "OVA",
+   "episodes": 1,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2016,
+    "month": 9,
+    "day": 30
+   },
+   "seasonYear": 2016,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Comedy",
+    "Fantasy"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PARENT",
+      "node": {
+       "id": 20832,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 85976,
+       "type": "MANGA",
+       "format": "NOVEL"
+      }
+     },
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 21305,
+       "type": "ANIME",
+       "format": "SPECIAL"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 101098,
+       "type": "ANIME",
+       "format": "SPECIAL"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/87489-rizr4yabatdV.jpg"
+   }
+  },
+  {
+   "id": 97757,
+   "title": {
+    "romaji": "Fate/kaleid liner Prisma☆Illya: Sekka no Chikai",
+    "english": "Fate/kaleid liner Prisma☆Illya: Vow in the Snow",
+    "native": "Fate/kaleid liner プリズマ☆イリヤ 雪下の誓い"
+   },
+   "format": "MOVIE",
+   "episodes": 1,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2017,
+    "month": 8,
+    "day": 26
+   },
+   "seasonYear": 2017,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Drama",
+    "Fantasy",
+    "Psychological"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 66131,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     },
+     {
+      "relationType": "SIDE_STORY",
+      "node": {
+       "id": 101100,
+       "type": "ANIME",
+       "format": "SPECIAL"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 118743,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     },
+     {
+      "relationType": "SPIN_OFF",
+      "node": {
+       "id": 100269,
+       "type": "ANIME",
+       "format": "OVA"
+      }
+     },
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 21379,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b97757-BWFRkX81LpGS.png"
+   }
+  },
+  {
+   "id": 97815,
+   "title": {
+    "romaji": "Fate/Grand Order: First Order",
+    "english": "Fate/Grand Order: First Order",
+    "native": "Fate/Grand Order -First Order-"
+   },
+   "format": "SPECIAL",
+   "episodes": 1,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2016,
+    "month": 12,
+    "day": 31
+   },
+   "seasonYear": 2016,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Fantasy"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "SPIN_OFF",
+      "node": {
+       "id": 100728,
+       "type": "ANIME",
+       "format": "SPECIAL"
+      }
+     },
+     {
+      "relationType": "SPIN_OFF",
+      "node": {
+       "id": 100729,
+       "type": "ANIME",
+       "format": "SPECIAL"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 103276,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 110297,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 108178,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 106915,
+       "type": "ANIME",
+       "format": "SPECIAL"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 106916,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 110442,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     },
+     {
+      "relationType": "OTHER",
+      "node": {
+       "id": 101184,
+       "type": "ANIME",
+       "format": "SPECIAL"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 127149,
+       "type": "ANIME",
+       "format": "OVA"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 159569,
+       "type": "ANIME",
+       "format": "TV_SHORT"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 6922,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 20791,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 356,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 19603,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx97815-NnWheNnaKCmS.png"
+   }
+  },
+  {
+   "id": 97996,
+   "title": {
+    "romaji": "Kono Subarashii Sekai ni Shukufuku wo! 2: Kono Subarashii Geijutsu ni Shukufuku wo!",
+    "english": "KONOSUBA -God's blessing on this wonderful world! 2: God's Blessings on These Wonderful Works of Art!",
+    "native": "この素晴らしい世界に祝福を！ 2 この素晴らしい芸術に祝福を!"
+   },
+   "format": "OVA",
+   "episodes": 1,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2017,
+    "month": 7,
+    "day": 24
+   },
+   "seasonYear": 2017,
+   "isAdult": false,
+   "genres": [
+    "Adventure",
+    "Comedy",
+    "Fantasy"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PARENT",
+      "node": {
+       "id": 21699,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 86238,
+       "type": "MANGA",
+       "format": "NOVEL"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b97996-px2KGexuEZpg.jpg"
+   }
+  },
+  {
+   "id": 98035,
+   "title": {
+    "romaji": "Fate/Apocrypha",
+    "english": "Fate/Apocrypha",
+    "native": "Fate/Apocrypha"
+   },
+   "format": "TV",
+   "episodes": 25,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2017,
+    "month": 7,
+    "day": 2
+   },
+   "seasonYear": 2017,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Drama",
+    "Fantasy",
+    "Supernatural"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 63005,
+       "type": "MANGA",
+       "format": "NOVEL"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 356,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 6922,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 19603,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 20791,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 87251,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx98035-rdkjeqUUsG2j.jpg"
+   }
+  },
+  {
+   "id": 98186,
+   "title": {
+    "romaji": "Youjo Shenki",
+    "english": null,
+    "native": "ようじょしぇんき"
+   },
+   "format": "ONA",
+   "episodes": 13,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2017,
+    "month": 1,
+    "day": 10
+   },
+   "seasonYear": 2017,
+   "isAdult": false,
+   "genres": [
+    "Comedy",
+    "Fantasy"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PARENT",
+      "node": {
+       "id": 21613,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 213961,
+       "type": "ANIME",
+       "format": "ONA"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/98186-2s9zyDfRAvrr.png"
+   }
+  },
+  {
+   "id": 98437,
+   "title": {
+    "romaji": "Overlord II",
+    "english": "Overlord II",
+    "native": "オーバーロードⅡ"
+   },
+   "format": "TV",
+   "episodes": 13,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2018,
+    "month": 1,
+    "day": 9
+   },
+   "seasonYear": 2018,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Adventure",
+    "Fantasy"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 20832,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 85976,
+       "type": "MANGA",
+       "format": "NOVEL"
+      }
+     },
+     {
+      "relationType": "SIDE_STORY",
+      "node": {
+       "id": 101083,
+       "type": "ANIME",
+       "format": "ONA"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 101474,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 85934,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     },
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 98874,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx98437-5q0GWqHhNAgJ.jpg"
+   }
+  },
+  {
+   "id": 98873,
+   "title": {
+    "romaji": "Overlord: Fushisha no Ou",
+    "english": "Overlord: The Undead King",
+    "native": "劇場版総集編 オーバーロード 不死者の王"
+   },
+   "format": "MOVIE",
+   "episodes": 1,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2017,
+    "month": 2,
+    "day": 25
+   },
+   "seasonYear": 2017,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Adventure",
+    "Fantasy"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PARENT",
+      "node": {
+       "id": 20832,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 98874,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     },
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 85976,
+       "type": "MANGA",
+       "format": "NOVEL"
+      }
+     },
+     {
+      "relationType": "SIDE_STORY",
+      "node": {
+       "id": 101098,
+       "type": "ANIME",
+       "format": "SPECIAL"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx98873-XAcxAF1rXuyM.jpg"
+   }
+  },
+  {
+   "id": 98874,
+   "title": {
+    "romaji": "Overlord: Shikkoku no Senshi",
+    "english": "Overlord: The Dark Hero",
+    "native": "劇場版総集編 オーバーロード 漆黒の英雄"
+   },
+   "format": "MOVIE",
+   "episodes": 1,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2017,
+    "month": 3,
+    "day": 11
+   },
+   "seasonYear": 2017,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Adventure",
+    "Fantasy"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PARENT",
+      "node": {
+       "id": 20832,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 98873,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     },
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 85976,
+       "type": "MANGA",
+       "format": "NOVEL"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 98437,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "SIDE_STORY",
+      "node": {
+       "id": 101098,
+       "type": "ANIME",
+       "format": "SPECIAL"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx98874-pZZievwSEwwC.jpg"
+   }
+  },
+  {
+   "id": 100049,
+   "title": {
+    "romaji": "Re:Zero kara Hajimeru Isekai Seikatsu OVAs",
+    "english": "Re:ZERO -Starting Life in Another World- OVAs",
+    "native": "Re:ゼロから始める異世界生活 OVAs"
+   },
+   "format": "OVA",
+   "episodes": 2,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2018,
+    "month": 10,
+    "day": 6
+   },
+   "seasonYear": 2018,
+   "isAdult": false,
+   "genres": [
+    "Comedy",
+    "Drama",
+    "Fantasy",
+    "Psychological"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PARENT",
+      "node": {
+       "id": 21355,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 118370,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/nx100049-mgvPLctBJprp.jpg"
+   }
+  },
+  {
+   "id": 100269,
+   "title": {
+    "romaji": "Fate/kaleid liner Prisma☆Illya: Prisma☆Phantasm",
+    "english": "Fate/kaleid liner Prisma☆Illya: Prisma☆Phantasm",
+    "native": "Fate/kaleid liner プリズマ☆イリヤ~プリズマ☆ファンタズム~"
+   },
+   "format": "OVA",
+   "episodes": 1,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2019,
+    "month": 6,
+    "day": 14
+   },
+   "seasonYear": 2019,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Comedy",
+    "Fantasy",
+    "Mahou Shoujo"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 66131,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 14829,
+       "type": "ANIME",
+       "format": "ONA"
+      }
+     },
+     {
+      "relationType": "PARENT",
+      "node": {
+       "id": 97757,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx100269-V8Z7e1OXrDBZ.jpg"
+   }
+  },
+  {
+   "id": 100722,
+   "title": {
+    "romaji": "Date A Live III",
+    "english": "Date A Live III",
+    "native": "デート・ア・ライブⅢ"
+   },
+   "format": "TV",
+   "episodes": 12,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2019,
+    "month": 1,
+    "day": 11
+   },
+   "seasonYear": 2019,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Comedy",
+    "Ecchi",
+    "Fantasy",
+    "Mecha",
+    "Romance",
+    "Sci-Fi"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 20741,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     },
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 67523,
+       "type": "MANGA",
+       "format": "NOVEL"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 116605,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "SIDE_STORY",
+      "node": {
+       "id": 111852,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/nx100722-M5nXzDkuGOLC.png"
+   }
+  },
+  {
+   "id": 100728,
+   "title": {
+    "romaji": "Fate/Grand Order: MOONLIGHT/LOSTROOM",
+    "english": "Fate/Grand Order -MOONLIGHT/LOSTROOM-",
+    "native": "Fate/Grand Order -MOONLIGHT/LOSTROOM-"
+   },
+   "format": "SPECIAL",
+   "episodes": 1,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2017,
+    "month": 12,
+    "day": 31
+   },
+   "seasonYear": 2017,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Fantasy"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 127149,
+       "type": "ANIME",
+       "format": "OVA"
+      }
+     },
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 116756,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 108493,
+       "type": "MANGA",
+       "format": "NOVEL"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx100728-rChlxr9tE5qx.png"
+   }
+  },
+  {
+   "id": 100729,
+   "title": {
+    "romaji": "Fate/Grand Order: Himuro no Tenchi - 7-nin no Saikyou Gijin-hen",
+    "english": "Fate/Grand Order: Himuro no Tenchi - 7-nin no Saikyou Gijin-hen",
+    "native": "Fate/Grand Order氷室の天地～7人の最強偉人篇～"
+   },
+   "format": "SPECIAL",
+   "episodes": 1,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2017,
+    "month": 12,
+    "day": 31
+   },
+   "seasonYear": 2017,
+   "isAdult": false,
+   "genres": [
+    "Comedy"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PARENT",
+      "node": {
+       "id": 97815,
+       "type": "ANIME",
+       "format": "SPECIAL"
+      }
+     },
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 49381,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx100729-1TmNAHJ9468j.jpg"
+   }
+  },
+  {
+   "id": 100855,
+   "title": {
+    "romaji": "Emiya-san Chi no Kyou no Gohan",
+    "english": "Today's Menu for the Emiya Family",
+    "native": "衛宮さんちの今日のごはん"
+   },
+   "format": "ONA",
+   "episodes": 13,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2018,
+    "month": 1,
+    "day": 25
+   },
+   "seasonYear": 2018,
+   "isAdult": false,
+   "genres": [
+    "Comedy",
+    "Slice of Life",
+    "Supernatural"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 87199,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     },
+     {
+      "relationType": "PARENT",
+      "node": {
+       "id": 356,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx100855-r8cXwdCschnX.jpg"
+   }
+  },
+  {
+   "id": 100878,
+   "title": {
+    "romaji": "Youjo Senki Movie",
+    "english": "Saga of Tanya the Evil - the Movie -",
+    "native": "劇場版 幼女戦記"
+   },
+   "format": "MOVIE",
+   "episodes": 1,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2019,
+    "month": 2,
+    "day": 8
+   },
+   "seasonYear": 2019,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Fantasy"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 94846,
+       "type": "MANGA",
+       "format": "NOVEL"
+      }
+     },
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 21613,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 135865,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 97216,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     },
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 135866,
+       "type": "ANIME",
+       "format": "ONA"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx100878-npKVJvggmK6a.jpg"
+   }
+  },
+  {
+   "id": 101083,
+   "title": {
+    "romaji": "Overlord: Ple Ple Pleiades 2",
+    "english": null,
+    "native": "オーバーロード ぷれぷれぷれあです2"
+   },
+   "format": "ONA",
+   "episodes": 13,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2018,
+    "month": 1,
+    "day": 9
+   },
+   "seasonYear": 2018,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Comedy",
+    "Fantasy"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PARENT",
+      "node": {
+       "id": 98437,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 21305,
+       "type": "ANIME",
+       "format": "SPECIAL"
+      }
+     },
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 85976,
+       "type": "MANGA",
+       "format": "NOVEL"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 103209,
+       "type": "ANIME",
+       "format": "ONA"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b101083-glFBs3o8ej3g.png"
+   }
+  },
+  {
+   "id": 101098,
+   "title": {
+    "romaji": "Gekijouban Ple Ple Pleiades",
+    "english": "Overlord Movie: Ple Ple Pleiades",
+    "native": "劇場版ぷれぷれぷれあです"
+   },
+   "format": "SPECIAL",
+   "episodes": 2,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2017,
+    "month": 9,
+    "day": 13
+   },
+   "seasonYear": 2017,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Comedy",
+    "Fantasy"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 85976,
+       "type": "MANGA",
+       "format": "NOVEL"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 87489,
+       "type": "ANIME",
+       "format": "OVA"
+      }
+     },
+     {
+      "relationType": "PARENT",
+      "node": {
+       "id": 98873,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     },
+     {
+      "relationType": "PARENT",
+      "node": {
+       "id": 98874,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/101098-1cOz8WyzC0Yi.jpg"
+   }
+  },
+  {
+   "id": 101100,
+   "title": {
+    "romaji": "Fate/kaleid liner Prisma☆Illya: Sekka no Chikai - Kuro Sakura no Heya",
+    "english": null,
+    "native": "劇場版 Fate/kaleid liner プリズマ☆イリヤ 雪下の誓い 黒桜の部屋"
+   },
+   "format": "SPECIAL",
+   "episodes": 1,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2018,
+    "month": 1,
+    "day": 31
+   },
+   "seasonYear": 2018,
+   "isAdult": false,
+   "genres": [
+    "Comedy",
+    "Fantasy",
+    "Mahou Shoujo"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PARENT",
+      "node": {
+       "id": 97757,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/nx101100-ZTDdP3CXeF8C.jpg"
+   }
+  },
+  {
+   "id": 101474,
+   "title": {
+    "romaji": "Overlord III",
+    "english": "Overlord III",
+    "native": "オーバーロードⅢ"
+   },
+   "format": "TV",
+   "episodes": 13,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2018,
+    "month": 7,
+    "day": 10
+   },
+   "seasonYear": 2018,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Adventure",
+    "Fantasy"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 85976,
+       "type": "MANGA",
+       "format": "NOVEL"
+      }
+     },
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 98437,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "SIDE_STORY",
+      "node": {
+       "id": 103209,
+       "type": "ANIME",
+       "format": "ONA"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 133844,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 85934,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx101474-tGRyvSAWMjU9.jpg"
+   }
+  },
+  {
+   "id": 102976,
+   "title": {
+    "romaji": "Kono Subarashii Sekai ni Shukufuku wo! Kurenai Densetsu",
+    "english": "KONOSUBA -God's blessing on this wonderful world!- Legend of Crimson",
+    "native": "この素晴らしい世界に祝福を！紅伝説"
+   },
+   "format": "MOVIE",
+   "episodes": 1,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2019,
+    "month": 8,
+    "day": 30
+   },
+   "seasonYear": 2019,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Adventure",
+    "Comedy",
+    "Ecchi",
+    "Fantasy",
+    "Supernatural"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 86238,
+       "type": "MANGA",
+       "format": "NOVEL"
+      }
+     },
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 21699,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 85702,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 136804,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx102976-2Yi5icRbjukO.png"
+   }
+  },
+  {
+   "id": 103209,
+   "title": {
+    "romaji": "Overlord: Ple Ple Pleiades 3",
+    "english": null,
+    "native": "オーバーロード ぷれぷれぷれあです3"
+   },
+   "format": "ONA",
+   "episodes": 13,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2018,
+    "month": 7,
+    "day": 10
+   },
+   "seasonYear": 2018,
+   "isAdult": false,
+   "genres": [
+    "Comedy",
+    "Fantasy"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 101083,
+       "type": "ANIME",
+       "format": "ONA"
+      }
+     },
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 85976,
+       "type": "MANGA",
+       "format": "NOVEL"
+      }
+     },
+     {
+      "relationType": "PARENT",
+      "node": {
+       "id": 101474,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 151898,
+       "type": "ANIME",
+       "format": "ONA"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b103209-3YzdSL4JkSi9.png"
+   }
+  },
+  {
+   "id": 103275,
+   "title": {
+    "romaji": "Fate/Grand Order: Zettai Majuu Sensen Babylonia",
+    "english": "Fate/Grand Order Absolute Demonic Front: Babylonia",
+    "native": "Fate/Grand Order -絶対魔獣戦線バビロニア-"
+   },
+   "format": "TV",
+   "episodes": 21,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2019,
+    "month": 10,
+    "day": 5
+   },
+   "seasonYear": 2019,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Adventure",
+    "Fantasy",
+    "Supernatural"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 103277,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     },
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 110851,
+       "type": "ANIME",
+       "format": "SPECIAL"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 116756,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 127149,
+       "type": "ANIME",
+       "format": "OVA"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 110297,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx103275-SN0wwshS3tWA.jpg"
+   }
+  },
+  {
+   "id": 103276,
+   "title": {
+    "romaji": "Fate/Grand Order: Shinsei Entaku Ryouiki Camelot - Wandering; Agateram",
+    "english": "Fate/Grand Order Divine Realm of the Round Table: Camelot - Wandering; Agateram",
+    "native": "劇場版 Fate/Grand Order -神聖円卓領域キャメロット- 前編 Wandering; Agateram"
+   },
+   "format": "MOVIE",
+   "episodes": 1,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2020,
+    "month": 12,
+    "day": 5
+   },
+   "seasonYear": 2020,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Fantasy"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 103277,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     },
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 97815,
+       "type": "ANIME",
+       "format": "SPECIAL"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 127149,
+       "type": "ANIME",
+       "format": "OVA"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx103276-7QhBwJs0O6Gi.jpg"
+   }
+  },
+  {
+   "id": 103277,
+   "title": {
+    "romaji": "Fate/Grand Order: Shinsei Entaku Ryouiki Camelot - Paladin; Agateram",
+    "english": "Fate/Grand Order Divine Realm of the Round Table: Camelot - Paladin; Agateram",
+    "native": "劇場版Fate/Grand Order -神聖円卓領域キャメロット- 後編Paladin; Agateram"
+   },
+   "format": "MOVIE",
+   "episodes": 1,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2021,
+    "month": 5,
+    "day": 15
+   },
+   "seasonYear": 2021,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Fantasy"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 103276,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 103275,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 127149,
+       "type": "ANIME",
+       "format": "OVA"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx103277-BuAfaC3dKOUp.jpg"
+   }
+  },
+  {
+   "id": 104454,
+   "title": {
+    "romaji": "Isekai Quartet",
+    "english": "Isekai Quartet",
+    "native": "異世界かるてっと"
+   },
+   "format": "TV_SHORT",
+   "episodes": 12,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2019,
+    "month": 4,
+    "day": 10
+   },
+   "seasonYear": 2019,
+   "isAdult": false,
+   "genres": [
+    "Comedy",
+    "Fantasy",
+    "Slice of Life"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 20832,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 21355,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 21202,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 21613,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 110178,
+       "type": "ANIME",
+       "format": "TV_SHORT"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx104454-pH5YCR7HteqP.jpg"
+   }
+  },
+  {
+   "id": 106862,
+   "title": {
+    "romaji": "Lord El-Melloi II-sei no Jikenbo: \"Rail Zeppelin\" Grace note - Hakamori to Neko to Majutsu-shi",
+    "english": "Lord El-Melloi II's Case Files {Rail Zeppelin} Grace note - A Grave Keeper, a Cat, and a Mage",
+    "native": "ロード・エルメロイⅡ世の事件簿 {魔眼蒐集列車} Grace note 墓守と猫と魔術師"
+   },
+   "format": "SPECIAL",
+   "episodes": 1,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2018,
+    "month": 12,
+    "day": 31
+   },
+   "seasonYear": 2018,
+   "isAdult": false,
+   "genres": [
+    "Drama",
+    "Fantasy",
+    "Mystery",
+    "Supernatural"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 87197,
+       "type": "MANGA",
+       "format": "NOVEL"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 106918,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx106862-IFmkASZSrcGw.jpg"
+   }
+  },
+  {
+   "id": 106918,
+   "title": {
+    "romaji": "Lord El-Melloi II-sei no Jikenbo: \"Rail Zeppelin\" Grace note",
+    "english": "Lord El-Melloi II's Case Files {Rail Zeppelin} Grace note",
+    "native": "ロード・エルメロイⅡ世の事件簿 {魔眼蒐集列車} Grace note"
+   },
+   "format": "TV",
+   "episodes": 13,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2019,
+    "month": 7,
+    "day": 7
+   },
+   "seasonYear": 2019,
+   "isAdult": false,
+   "genres": [
+    "Drama",
+    "Fantasy",
+    "Mystery",
+    "Supernatural"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 106862,
+       "type": "ANIME",
+       "format": "SPECIAL"
+      }
+     },
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 87197,
+       "type": "MANGA",
+       "format": "NOVEL"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 103075,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 136344,
+       "type": "ANIME",
+       "format": "SPECIAL"
+      }
+     },
+     {
+      "relationType": "PARENT",
+      "node": {
+       "id": 11741,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx106918-4T0AdnCg8d64.jpg"
+   }
+  },
+  {
+   "id": 107264,
+   "title": {
+    "romaji": "Overlord: Ple Ple Pleiades - Clementine Toubou-hen",
+    "english": null,
+    "native": "ぷれぷれぷれあです ～クレマンティーヌ逃亡編～"
+   },
+   "format": "ONA",
+   "episodes": 3,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2018,
+    "month": 11,
+    "day": 23
+   },
+   "seasonYear": 2018,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Comedy",
+    "Fantasy"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 85976,
+       "type": "MANGA",
+       "format": "NOVEL"
+      }
+     },
+     {
+      "relationType": "OTHER",
+      "node": {
+       "id": 21305,
+       "type": "ANIME",
+       "format": "SPECIAL"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/n107264-TX4kTrvaNLBU.jpg"
+   }
+  },
+  {
+   "id": 108632,
+   "title": {
+    "romaji": "Re:Zero kara Hajimeru Isekai Seikatsu 2nd Season",
+    "english": "Re:ZERO -Starting Life in Another World- Season 2",
+    "native": "Re:ゼロから始める異世界生活 2nd Season"
+   },
+   "format": "TV",
+   "episodes": 13,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2020,
+    "month": 7,
+    "day": 8
+   },
+   "seasonYear": 2020,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Adventure",
+    "Drama",
+    "Fantasy",
+    "Psychological",
+    "Thriller"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 85737,
+       "type": "MANGA",
+       "format": "NOVEL"
+      }
+     },
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 21355,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 119661,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 112218,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     },
+     {
+      "relationType": "SPIN_OFF",
+      "node": {
+       "id": 120700,
+       "type": "ANIME",
+       "format": "ONA"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx108632-lQWnmw7XaNOK.jpg"
+   }
+  },
+  {
+   "id": 110178,
+   "title": {
+    "romaji": "Isekai Quartet 2",
+    "english": "Isekai Quartet 2",
+    "native": "異世界かるてっと 2"
+   },
+   "format": "TV_SHORT",
+   "episodes": 12,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2020,
+    "month": 1,
+    "day": 15
+   },
+   "seasonYear": 2020,
+   "isAdult": false,
+   "genres": [
+    "Comedy",
+    "Fantasy",
+    "Slice of Life"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 104454,
+       "type": "ANIME",
+       "format": "TV_SHORT"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 20832,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 21355,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 21202,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 21613,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 99263,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 105156,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 117074,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx110178-UhigZiRQVwLf.jpg"
+   }
+  },
+  {
+   "id": 110851,
+   "title": {
+    "romaji": "Fate/Grand Order: Zettai Majuu Sensen Babylonia - Initium Iter",
+    "english": "Fate/Grand Order Absolute Demonic Front: Babylonia - Initium Iter",
+    "native": "Fate/Grand Order -絶対魔獣戦線バビロニア- Initium Iter"
+   },
+   "format": "SPECIAL",
+   "episodes": 1,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2019,
+    "month": 8,
+    "day": 3
+   },
+   "seasonYear": 2019,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Fantasy",
+    "Supernatural"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 103275,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 114017,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 127149,
+       "type": "ANIME",
+       "format": "OVA"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx110851-cGL0eaATevX3.png"
+   }
+  },
+  {
+   "id": 111852,
+   "title": {
+    "romaji": "Date A Bullet: Dead or Bullet",
+    "english": "Date A Bullet: Dead or Bullet & Nightmare or Queen",
+    "native": "デート・ア・バレット デッド・オア・バレット"
+   },
+   "format": "MOVIE",
+   "episodes": 1,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2020,
+    "month": 8,
+    "day": 14
+   },
+   "seasonYear": 2020,
+   "isAdult": false,
+   "genres": [
+    "Sci-Fi"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PARENT",
+      "node": {
+       "id": 15583,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 109712,
+       "type": "MANGA",
+       "format": "NOVEL"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 121034,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     },
+     {
+      "relationType": "PARENT",
+      "node": {
+       "id": 100722,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx111852-W3cRNx9CO7sJ.jpg"
+   }
+  },
+  {
+   "id": 116605,
+   "title": {
+    "romaji": "Date A Live IV",
+    "english": "Date A Live IV",
+    "native": "デート・ア・ライブIV"
+   },
+   "format": "TV",
+   "episodes": 12,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2022,
+    "month": 4,
+    "day": 8
+   },
+   "seasonYear": 2022,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Comedy",
+    "Ecchi",
+    "Mecha",
+    "Romance",
+    "Sci-Fi"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 100722,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 67523,
+       "type": "MANGA",
+       "format": "NOVEL"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 151380,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx116605-uzDakXnaZ1OW.jpg"
+   }
+  },
+  {
+   "id": 116756,
+   "title": {
+    "romaji": "Fate/Grand Order: Shuukyoku Tokuiten - Kani Jikan Shinden Solomon",
+    "english": "Fate/Grand Order Final Singularity - Grand Temple of Time: Solomon",
+    "native": "Fate/Grand Order -終局特異点 冠位時間神殿ソロモン-"
+   },
+   "format": "MOVIE",
+   "episodes": 1,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2021,
+    "month": 7,
+    "day": 30
+   },
+   "seasonYear": 2021,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Fantasy",
+    "Supernatural"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 103275,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 100728,
+       "type": "ANIME",
+       "format": "SPECIAL"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx116756-jIU2HrnEsDjR.jpg"
+   }
+  },
+  {
+   "id": 117074,
+   "title": {
+    "romaji": "Isekai Quartet: Another World",
+    "english": "Isekai Quartet The Movie: Another World",
+    "native": "異世界かるてっと ～あなざーわーるど～"
+   },
+   "format": "MOVIE",
+   "episodes": 1,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2022,
+    "month": 6,
+    "day": 10
+   },
+   "seasonYear": 2022,
+   "isAdult": false,
+   "genres": [
+    "Comedy",
+    "Fantasy"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 110178,
+       "type": "ANIME",
+       "format": "TV_SHORT"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 21613,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 99263,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 20832,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 21202,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 21355,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 194447,
+       "type": "ANIME",
+       "format": "TV_SHORT"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx117074-kgucq8a1ZeOw.jpg"
+   }
+  },
+  {
+   "id": 118743,
+   "title": {
+    "romaji": "Fate/kaleid liner Prisma☆Illya: Licht - Namae no Nai Shoujo",
+    "english": "Fate/kaleid liner Prisma☆Illya: Licht Nameless Girl",
+    "native": "Fate/kaleid liner プリズマ☆イリヤ Licht 名前の無い少女"
+   },
+   "format": "MOVIE",
+   "episodes": 1,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2021,
+    "month": 8,
+    "day": 27
+   },
+   "seasonYear": 2021,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Drama",
+    "Fantasy",
+    "Mahou Shoujo"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 66131,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     },
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 97757,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 138119,
+       "type": "ANIME",
+       "format": "ONA"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 138511,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 139044,
+       "type": "ANIME",
+       "format": "SPECIAL"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx118743-T2Zm7kA33pnj.jpg"
+   }
+  },
+  {
+   "id": 119661,
+   "title": {
+    "romaji": "Re:Zero kara Hajimeru Isekai Seikatsu 2nd Season Part 2",
+    "english": "Re:ZERO -Starting Life in Another World- Season 2 Part 2",
+    "native": "Re:ゼロから始める異世界生活 2nd Season Part 2"
+   },
+   "format": "TV",
+   "episodes": 12,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2021,
+    "month": 1,
+    "day": 6
+   },
+   "seasonYear": 2021,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Adventure",
+    "Drama",
+    "Fantasy",
+    "Psychological",
+    "Romance",
+    "Thriller"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 108632,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 85737,
+       "type": "MANGA",
+       "format": "NOVEL"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 112218,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     },
+     {
+      "relationType": "SPIN_OFF",
+      "node": {
+       "id": 128306,
+       "type": "ANIME",
+       "format": "ONA"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 163134,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx119661-GDbUZxrZMz01.png"
+   }
+  },
+  {
+   "id": 120700,
+   "title": {
+    "romaji": "Re:Zero kara Hajimeru Kyuukei Jikan (Break Time) 2nd Season",
+    "english": null,
+    "native": "Re:ゼロから始める休憩時間(ブレイクタイム) 2nd Season"
+   },
+   "format": "ONA",
+   "episodes": 13,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2020,
+    "month": 7,
+    "day": 10
+   },
+   "seasonYear": 2020,
+   "isAdult": false,
+   "genres": [
+    "Adventure",
+    "Comedy",
+    "Fantasy"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 21891,
+       "type": "ANIME",
+       "format": "TV_SHORT"
+      }
+     },
+     {
+      "relationType": "PARENT",
+      "node": {
+       "id": 108632,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 128306,
+       "type": "ANIME",
+       "format": "ONA"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b120700-buuy9COgsBTa.jpg"
+   }
+  },
+  {
+   "id": 121034,
+   "title": {
+    "romaji": "Date A Bullet: Nightmare or Queen",
+    "english": "Date A Bullet: Dead or Bullet & Nightmare or Queen",
+    "native": "デート・ア・バレット ナイトメア・オア・クイーン"
+   },
+   "format": "MOVIE",
+   "episodes": 1,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2020,
+    "month": 11,
+    "day": 13
+   },
+   "seasonYear": 2020,
+   "isAdult": false,
+   "genres": [
+    "Sci-Fi"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 109712,
+       "type": "MANGA",
+       "format": "NOVEL"
+      }
+     },
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 111852,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     },
+     {
+      "relationType": "PARENT",
+      "node": {
+       "id": 15583,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx121034-tdLiWDs07tOi.jpg"
+   }
+  },
+  {
+   "id": 128306,
+   "title": {
+    "romaji": "Re:Zero kara Hajimeru Kyuukei Jikan (Break Time) 2nd Season Part 2",
+    "english": null,
+    "native": "Re:ゼロから始める休憩時間(ブレイクタイム) 2nd Season Part 2"
+   },
+   "format": "ONA",
+   "episodes": 12,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2021,
+    "month": 1,
+    "day": 8
+   },
+   "seasonYear": 2021,
+   "isAdult": false,
+   "genres": [
+    "Adventure",
+    "Comedy",
+    "Fantasy"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 120700,
+       "type": "ANIME",
+       "format": "ONA"
+      }
+     },
+     {
+      "relationType": "PARENT",
+      "node": {
+       "id": 119661,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 182417,
+       "type": "ANIME",
+       "format": "ONA"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b128306-94Zyoqy2fA4X.png"
+   }
+  },
+  {
+   "id": 133844,
+   "title": {
+    "romaji": "Overlord IV",
+    "english": "Overlord IV",
+    "native": "オーバーロードⅣ"
+   },
+   "format": "TV",
+   "episodes": 13,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2022,
+    "month": 7,
+    "day": 5
+   },
+   "seasonYear": 2022,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Adventure",
+    "Fantasy"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 85976,
+       "type": "MANGA",
+       "format": "NOVEL"
+      }
+     },
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 101474,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 133845,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     },
+     {
+      "relationType": "SIDE_STORY",
+      "node": {
+       "id": 151898,
+       "type": "ANIME",
+       "format": "ONA"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx133844-E32FjKZ0XxEs.jpg"
+   }
+  },
+  {
+   "id": 133845,
+   "title": {
+    "romaji": "Overlord: Sei Oukoku-hen",
+    "english": "OVERLORD: The Sacred Kingdom",
+    "native": "オーバーロード 聖王国編"
+   },
+   "format": "MOVIE",
+   "episodes": 1,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2024,
+    "month": 9,
+    "day": 20
+   },
+   "seasonYear": 2024,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Adventure",
+    "Fantasy"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 85976,
+       "type": "MANGA",
+       "format": "NOVEL"
+      }
+     },
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 133844,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx133845-InD67nSzCAUr.png"
+   }
+  },
+  {
+   "id": 135865,
+   "title": {
+    "romaji": "Youjo Senki II",
+    "english": "Saga of Tanya the Evil Season 2",
+    "native": "幼女戦記Ⅱ"
+   },
+   "format": "TV",
+   "episodes": 12,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2026,
+    "month": 7,
+    "day": 8
+   },
+   "seasonYear": 2026,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Fantasy"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 94846,
+       "type": "MANGA",
+       "format": "NOVEL"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 97216,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     },
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 100878,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     },
+     {
+      "relationType": "SIDE_STORY",
+      "node": {
+       "id": 213961,
+       "type": "ANIME",
+       "format": "ONA"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx135865-T7XIPMAbqcxN.png"
+   }
+  },
+  {
+   "id": 135866,
+   "title": {
+    "romaji": "Youjo Senki: Sabaku no Pasta Daisakusen",
+    "english": "Saga of Tanya the Evil: Operation Desert Pasta",
+    "native": "幼女戦記 砂漠のパスタ大作戦"
+   },
+   "format": "ONA",
+   "episodes": 1,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2021,
+    "month": 6,
+    "day": 19
+   },
+   "seasonYear": 2021,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Fantasy"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PARENT",
+      "node": {
+       "id": 21613,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 100878,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx135866-Q5qZPscMNLFa.png"
+   }
+  },
+  {
+   "id": 136344,
+   "title": {
+    "romaji": "Lord El-Melloi II-sei no Jikenbo: \"Rail Zeppelin\" Grace note Tokubetsu-hen",
+    "english": "Lord El-Melloi II’s Case Files {Rail Zeppelin} Grace note -Special Episode-",
+    "native": "ロード・エルメロイⅡ世の事件簿 -魔眼蒐集列車 Grace note- 特別編"
+   },
+   "format": "SPECIAL",
+   "episodes": 1,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2021,
+    "month": 12,
+    "day": 31
+   },
+   "seasonYear": 2021,
+   "isAdult": false,
+   "genres": [
+    "Drama",
+    "Fantasy",
+    "Mystery"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 87197,
+       "type": "MANGA",
+       "format": "NOVEL"
+      }
+     },
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 106918,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx136344-XwEsuW9mmTZB.png"
+   }
+  },
+  {
+   "id": 136804,
+   "title": {
+    "romaji": "Kono Subarashii Sekai ni Shukufuku wo! 3",
+    "english": "KONOSUBA -God's blessing on this wonderful world! 3",
+    "native": "この素晴らしい世界に祝福を！３"
+   },
+   "format": "TV",
+   "episodes": 11,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2024,
+    "month": 4,
+    "day": 10
+   },
+   "seasonYear": 2024,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Adventure",
+    "Comedy",
+    "Ecchi",
+    "Fantasy"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 102976,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     },
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 86238,
+       "type": "MANGA",
+       "format": "NOVEL"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 85702,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     },
+     {
+      "relationType": "SIDE_STORY",
+      "node": {
+       "id": 181244,
+       "type": "ANIME",
+       "format": "OVA"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 187924,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx136804-7FVftG67FPBc.jpg"
+   }
+  },
+  {
+   "id": 138511,
+   "title": {
+    "romaji": "Fate/kaleid liner Prisma☆Illya: FINALE",
+    "english": null,
+    "native": "Fate/kaleid liner プリズマ☆イリヤ FINALE"
+   },
+   "format": "TV",
+   "episodes": null,
+   "status": "NOT_YET_RELEASED",
+   "startDate": {
+    "year": 2027,
+    "month": null,
+    "day": null
+   },
+   "seasonYear": null,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Fantasy",
+    "Mahou Shoujo"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 66131,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     },
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 118743,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx138511-KkmMugl7jElZ.jpg"
+   }
+  },
+  {
+   "id": 150075,
+   "title": {
+    "romaji": "Kono Subarashii Sekai ni Bakuen wo!",
+    "english": "KONOSUBA -An Explosion on This Wonderful World!",
+    "native": "この素晴らしい世界に爆焔を！"
+   },
+   "format": "TV",
+   "episodes": 12,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2023,
+    "month": 4,
+    "day": 6
+   },
+   "seasonYear": 2023,
+   "isAdult": false,
+   "genres": [
+    "Adventure",
+    "Comedy",
+    "Fantasy"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 100147,
+       "type": "MANGA",
+       "format": "NOVEL"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 97080,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     },
+     {
+      "relationType": "PARENT",
+      "node": {
+       "id": 21202,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx150075-QIGcA7oVyO6l.jpg"
+   }
+  },
+  {
+   "id": 151380,
+   "title": {
+    "romaji": "Date A Live V",
+    "english": "Date A Live V",
+    "native": "デート・ア・ライブV"
+   },
+   "format": "TV",
+   "episodes": 12,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2024,
+    "month": 4,
+    "day": 10
+   },
+   "seasonYear": 2024,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Fantasy",
+    "Mecha",
+    "Romance",
+    "Sci-Fi"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 67523,
+       "type": "MANGA",
+       "format": "NOVEL"
+      }
+     },
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 116605,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 190244,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx151380-gvN5PjrybTw2.jpg"
+   }
+  },
+  {
+   "id": 151898,
+   "title": {
+    "romaji": "Overlord: Ple Ple Pleiades 4",
+    "english": null,
+    "native": "オーバーロード ぷれぷれぷれあです4"
+   },
+   "format": "ONA",
+   "episodes": 13,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2022,
+    "month": 7,
+    "day": 5
+   },
+   "seasonYear": 2022,
+   "isAdult": false,
+   "genres": [
+    "Comedy",
+    "Fantasy"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 103209,
+       "type": "ANIME",
+       "format": "ONA"
+      }
+     },
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 85976,
+       "type": "MANGA",
+       "format": "NOVEL"
+      }
+     },
+     {
+      "relationType": "PARENT",
+      "node": {
+       "id": 133844,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "OTHER",
+      "node": {
+       "id": 170620,
+       "type": "ANIME",
+       "format": "ONA"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx151898-O2DNX5aVCB8q.png"
+   }
+  },
+  {
+   "id": 154966,
+   "title": {
+    "romaji": "Fate/strange Fake: Whispers of Dawn",
+    "english": "Fate/strange Fake -Whispers of Dawn-",
+    "native": "Fate/strange Fake -Whispers of Dawn-"
+   },
+   "format": "SPECIAL",
+   "episodes": 1,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2023,
+    "month": 7,
+    "day": 2
+   },
+   "seasonYear": 2023,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Adventure",
+    "Fantasy",
+    "Mystery",
+    "Supernatural"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 50006,
+       "type": "MANGA",
+       "format": "NOVEL"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 86753,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     },
+     {
+      "relationType": "OTHER",
+      "node": {
+       "id": 114389,
+       "type": "ANIME",
+       "format": "SPECIAL"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 166617,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "PARENT",
+      "node": {
+       "id": 10087,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx154966-eQRCmSrCh96j.png"
+   }
+  },
+  {
+   "id": 159559,
+   "title": {
+    "romaji": "16bit Sensation: ANOTHER LAYER",
+    "english": "16bit Sensation: Another Layer",
+    "native": "16bitセンセーション ANOTHER LAYER"
+   },
+   "format": "TV",
+   "episodes": 13,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2023,
+    "month": 10,
+    "day": 5
+   },
+   "seasonYear": 2023,
+   "isAdult": false,
+   "genres": [
+    "Comedy",
+    "Slice of Life"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "OTHER",
+      "node": {
+       "id": 124049,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 356,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 293,
+       "type": "ANIME",
+       "format": "TV_SHORT"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx159559-4JzfnLGIelRC.jpg"
+   }
+  },
+  {
+   "id": 163134,
+   "title": {
+    "romaji": "Re:Zero kara Hajimeru Isekai Seikatsu 3rd Season",
+    "english": "Re:ZERO -Starting Life in Another World- Season 3",
+    "native": "Re:ゼロから始める異世界生活 3rd season"
+   },
+   "format": "TV",
+   "episodes": 16,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2024,
+    "month": 10,
+    "day": 2
+   },
+   "seasonYear": 2024,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Adventure",
+    "Drama",
+    "Fantasy",
+    "Psychological",
+    "Romance",
+    "Thriller"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 85737,
+       "type": "MANGA",
+       "format": "NOVEL"
+      }
+     },
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 119661,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 175172,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     },
+     {
+      "relationType": "SPIN_OFF",
+      "node": {
+       "id": 182417,
+       "type": "ANIME",
+       "format": "ONA"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 189046,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx163134-yieRFbvUOH9a.jpg"
+   }
+  },
+  {
+   "id": 166035,
+   "title": {
+    "romaji": "Overlord: Ple Ple Pleiades Tokubetsu-hen",
+    "english": null,
+    "native": "オーバーロード ぷれぷれぷれあです 特別編"
+   },
+   "format": "ONA",
+   "episodes": 1,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2015,
+    "month": 9,
+    "day": 25
+   },
+   "seasonYear": 2015,
+   "isAdult": false,
+   "genres": [
+    "Comedy",
+    "Fantasy"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PARENT",
+      "node": {
+       "id": 20832,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx166035-hQZ7BI4mLkxL.jpg"
+   }
+  },
+  {
+   "id": 166617,
+   "title": {
+    "romaji": "Fate/strange Fake",
+    "english": "Fate/strange Fake",
+    "native": "Fate/strange Fake"
+   },
+   "format": "TV",
+   "episodes": 13,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2026,
+    "month": 1,
+    "day": 3
+   },
+   "seasonYear": 2026,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Adventure",
+    "Fantasy",
+    "Mystery",
+    "Supernatural"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 86753,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     },
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 50006,
+       "type": "MANGA",
+       "format": "NOVEL"
+      }
+     },
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 154966,
+       "type": "ANIME",
+       "format": "SPECIAL"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 209984,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx166617-34fpC9y47tTx.png"
+   }
+  },
+  {
+   "id": 181244,
+   "title": {
+    "romaji": "Kono Subarashii Sekai ni Shukufuku wo! 3: BONUS STAGE",
+    "english": "KONOSUBA -God's Blessing on This Wonderful World! 3 -BONUS STAGE-",
+    "native": "この素晴らしい世界に祝福を！３ーBONUS STAGEー"
+   },
+   "format": "OVA",
+   "episodes": 2,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2025,
+    "month": 3,
+    "day": 14
+   },
+   "seasonYear": 2025,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Adventure",
+    "Comedy",
+    "Ecchi",
+    "Fantasy"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PARENT",
+      "node": {
+       "id": 136804,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 116223,
+       "type": "MANGA",
+       "format": "NOVEL"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx181244-ICHU0FzIhEAY.jpg"
+   }
+  },
+  {
+   "id": 182417,
+   "title": {
+    "romaji": "Re:Zero kara Hajimeru Kyuukei Jikan (Break Time) 3rd Season",
+    "english": null,
+    "native": "Re:ゼロから始める休憩時間(ブレイクタイム) 3rd Season"
+   },
+   "format": "ONA",
+   "episodes": 16,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2024,
+    "month": 10,
+    "day": 3
+   },
+   "seasonYear": 2024,
+   "isAdult": false,
+   "genres": [
+    "Adventure",
+    "Comedy",
+    "Fantasy"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 128306,
+       "type": "ANIME",
+       "format": "ONA"
+      }
+     },
+     {
+      "relationType": "PARENT",
+      "node": {
+       "id": 163134,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 210687,
+       "type": "ANIME",
+       "format": "ONA"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx182417-zKlgy4KbGj1H.jpg"
+   }
+  },
+  {
+   "id": 187924,
+   "title": {
+    "romaji": "Kono Subarashii Sekai ni Shukufuku wo! 4",
+    "english": null,
+    "native": "この素晴らしい世界に祝福を！4"
+   },
+   "format": "TV",
+   "episodes": null,
+   "status": "NOT_YET_RELEASED",
+   "startDate": {
+    "year": 2027,
+    "month": null,
+    "day": null
+   },
+   "seasonYear": null,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Adventure",
+    "Comedy",
+    "Ecchi",
+    "Fantasy"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 136804,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 86238,
+       "type": "MANGA",
+       "format": "NOVEL"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 85702,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx187924-Jcepw4CE9iI9.jpg"
+   }
+  },
+  {
+   "id": 189046,
+   "title": {
+    "romaji": "Re:Zero kara Hajimeru Isekai Seikatsu 4th Season",
+    "english": "Re:ZERO -Starting Life in Another World- Season 4",
+    "native": "Re:ゼロから始める異世界生活 4th season"
+   },
+   "format": "TV",
+   "episodes": 19,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2026,
+    "month": 4,
+    "day": 8
+   },
+   "seasonYear": 2026,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Adventure",
+    "Drama",
+    "Fantasy",
+    "Psychological",
+    "Romance",
+    "Thriller"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 163134,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 85737,
+       "type": "MANGA",
+       "format": "NOVEL"
+      }
+     },
+     {
+      "relationType": "SPIN_OFF",
+      "node": {
+       "id": 210687,
+       "type": "ANIME",
+       "format": "ONA"
+      }
+     },
+     {
+      "relationType": "SEQUEL",
+      "node": {
+       "id": 219904,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx189046-yaHWtS5FII46.jpg"
+   }
+  },
+  {
+   "id": 190244,
+   "title": {
+    "romaji": "Date A Live F Last Date",
+    "english": null,
+    "native": "デート・ア・ライブF Last Date"
+   },
+   "format": "MOVIE",
+   "episodes": 1,
+   "status": "NOT_YET_RELEASED",
+   "startDate": {
+    "year": 2027,
+    "month": 3,
+    "day": 26
+   },
+   "seasonYear": 2027,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Comedy",
+    "Ecchi",
+    "Fantasy",
+    "Mecha",
+    "Romance",
+    "Sci-Fi"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 151380,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 67523,
+       "type": "MANGA",
+       "format": "NOVEL"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx190244-u2yo4hPmVp6Z.png"
+   }
+  },
+  {
+   "id": 194447,
+   "title": {
+    "romaji": "Isekai Quartet 3",
+    "english": "Isekai Quartet 3",
+    "native": "異世界かるてっと 3"
+   },
+   "format": "TV_SHORT",
+   "episodes": 11,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2025,
+    "month": 10,
+    "day": 13
+   },
+   "seasonYear": 2025,
+   "isAdult": false,
+   "genres": [
+    "Comedy",
+    "Fantasy",
+    "Slice of Life"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 117074,
+       "type": "ANIME",
+       "format": "MOVIE"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 20832,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 21202,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 21613,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 21355,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 99263,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 130298,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "CHARACTER",
+      "node": {
+       "id": 105156,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx194447-sgmaOpJ0VIUI.jpg"
+   }
+  },
+  {
+   "id": 209984,
+   "title": {
+    "romaji": "Fate/strange Fake (Zoku-hen)",
+    "english": null,
+    "native": "Fate/strange Fake (続編)"
+   },
+   "format": "TV",
+   "episodes": null,
+   "status": "NOT_YET_RELEASED",
+   "startDate": {
+    "year": null,
+    "month": null,
+    "day": null
+   },
+   "seasonYear": null,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Adventure",
+    "Fantasy",
+    "Mystery",
+    "Supernatural"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 166617,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "ALTERNATIVE",
+      "node": {
+       "id": 86753,
+       "type": "MANGA",
+       "format": "MANGA"
+      }
+     },
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 50006,
+       "type": "MANGA",
+       "format": "NOVEL"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx209984-0x94nfPZV7Le.jpg"
+   }
+  },
+  {
+   "id": 210687,
+   "title": {
+    "romaji": "Re:Zero kara Hajimeru Kyuukei Jikan (Break Time) 4th Season",
+    "english": null,
+    "native": "Re:ゼロから始める休憩時間(ブレイクタイム) 4th Season"
+   },
+   "format": "ONA",
+   "episodes": 19,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2026,
+    "month": 4,
+    "day": 8
+   },
+   "seasonYear": 2026,
+   "isAdult": false,
+   "genres": [
+    "Adventure",
+    "Comedy",
+    "Fantasy"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 182417,
+       "type": "ANIME",
+       "format": "ONA"
+      }
+     },
+     {
+      "relationType": "PARENT",
+      "node": {
+       "id": 189046,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx210687-H54G1bTwCBpV.jpg"
+   }
+  },
+  {
+   "id": 213961,
+   "title": {
+    "romaji": "Youjo Shenki 2",
+    "english": null,
+    "native": "ようじょしぇんき2"
+   },
+   "format": "ONA",
+   "episodes": 12,
+   "status": "FINISHED",
+   "startDate": {
+    "year": 2026,
+    "month": 7,
+    "day": 9
+   },
+   "seasonYear": 2026,
+   "isAdult": false,
+   "genres": [
+    "Comedy",
+    "Fantasy"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 98186,
+       "type": "ANIME",
+       "format": "ONA"
+      }
+     },
+     {
+      "relationType": "PARENT",
+      "node": {
+       "id": 135865,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b213961-x2ZvvtkYSTC9.png"
+   }
+  },
+  {
+   "id": 219904,
+   "title": {
+    "romaji": "Re:Zero kara Hajimeru Isekai Seikatsu 5th Season",
+    "english": null,
+    "native": "Re:ゼロから始める異世界生活 5th season"
+   },
+   "format": "TV",
+   "episodes": null,
+   "status": "NOT_YET_RELEASED",
+   "startDate": {
+    "year": null,
+    "month": null,
+    "day": null
+   },
+   "seasonYear": null,
+   "isAdult": false,
+   "genres": [
+    "Action",
+    "Adventure",
+    "Drama",
+    "Fantasy",
+    "Psychological",
+    "Romance",
+    "Thriller"
+   ],
+   "relations": {
+    "edges": [
+     {
+      "relationType": "PREQUEL",
+      "node": {
+       "id": 189046,
+       "type": "ANIME",
+       "format": "TV"
+      }
+     },
+     {
+      "relationType": "SOURCE",
+      "node": {
+       "id": 85737,
+       "type": "MANGA",
+       "format": "NOVEL"
+      }
+     }
+    ]
+   },
+   "coverImage": {
+    "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx219904-DQOTtKhwpB8S.jpg"
+   }
+  }
+ ]
+}
