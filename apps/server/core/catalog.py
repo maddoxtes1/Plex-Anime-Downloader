@@ -275,7 +275,7 @@ def planning_week(db: Database, indexed_only: bool = True, langs=(), series_ids:
         f"CASE WHEN {visible_series('s')} THEN se.series_id END AS series_id, "   # seulement si affichable (D38)
         f"CASE WHEN {visible_series('s')} THEN s.title END AS series_title, s.cover_url, "
         "(SELECT COUNT(*) > 0 FROM seasons ak JOIN anilist_media am ON am.id = ak.anilist_id "
-        " WHERE ak.series_id = s.id AND am.is_adult = 1) AS adult "
+        f" WHERE ak.series_id = s.id AND {ADULT_SQL}) AS adult "
         "FROM planning p JOIN sources so ON so.id = p.source_id "
         "LEFT JOIN source_entries se ON se.id = p.source_entry_id LEFT JOIN series s ON s.id = se.series_id "
         "ORDER BY p.weekday, p.release_ts IS NULL, p.release_ts, p.title")
@@ -316,6 +316,8 @@ STATUSES = {"releasing": ("RELEASING",), "finished": ("FINISHED",), "upcoming": 
 DECADES = {"2020": (2020, 2029), "2010": (2010, 2019), "2000": (2000, 2009), "1990": (1990, 1999),
            "older": (0, 1989)}
 MAX_GENRES = 8
+# Affiche floutée : 18+ d'AniList (isAdult / Hentai) ou genre Ecchi (contenu limite).
+ADULT_SQL = "(am.is_adult = 1 OR am.genres LIKE '%\"Ecchi\"%')"
 # Un seul tag pour les variantes d'une langue : VF1 / VF2 = autre doublage, mais toujours de la VF.
 LANG_GROUPS = {"vf": ("vf", "vf1", "vf2")}
 
@@ -402,7 +404,7 @@ def search_series(db: Database, query: str = "", limit: int = 48, offset: int = 
         f"(SELECT GROUP_CONCAT(DISTINCT ll.lang) FROM seasons lk JOIN source_seasons ll ON ll.season_id = lk.id "
         f" WHERE lk.series_id = s.id AND {visible_season('lk')}) AS langs, "
         "(SELECT COUNT(*) > 0 FROM seasons ak JOIN anilist_media am ON am.id = ak.anilist_id "
-        " WHERE ak.series_id = s.id AND am.is_adult = 1) AS adult "
+        f" WHERE ak.series_id = s.id AND {ADULT_SQL}) AS adult "
         f"FROM series s WHERE {where} ORDER BY {order} LIMIT ? OFFSET ?",
         (*params, limit, offset),
     )

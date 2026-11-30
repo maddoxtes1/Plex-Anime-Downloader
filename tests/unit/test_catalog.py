@@ -310,6 +310,10 @@ class CataloguePagesTest(unittest.TestCase):
         self.assertIn("Alpha Show", text)
         self.assertIn("poster adult", text)
         self.assertNotIn("Alpha Show", get("genre=Action&genre=Drama"))
+        # Ecchi : contenu limite, flouté aussi.
+        db.execute("UPDATE anilist_media SET genres = '[\"Ecchi\"]', is_adult = 0 WHERE id = ?", (media,))
+        self.assertIn("poster adult", get("q=alpha"))
+        db.execute("UPDATE anilist_media SET genres = '[\"Action\", \"Comedy\"]', is_adult = 1 WHERE id = ?", (media,))
         self.assertIn("Alpha Show", get("type=bogus&sort=zzz&status=x&decade=1800"))   # valeurs inconnues ignorées
         self.assertNotIn("Alpha Show", get("lang=va"))                       # langue absente
         # Statut AniList, années, source.
