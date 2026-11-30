@@ -186,6 +186,16 @@ class RecognizeTest(unittest.TestCase):
         self.assertEqual([self.state(ids["Saison 1"]), self.state(ids["Saison 2"])],
                          [(15583, "auto"), (19163, "auto")])
 
+    def test_nothing_found_tries_other_site_titles(self):
+        page_id, ids = self.page(FRANIME, "8000", "Gekijouban Qqqq : Wwww", [("Film 1", "/anime/m?s=1", "film", 1, 1, 1)])
+        self.db.execute("UPDATE site_pages SET info = ? WHERE id = ?",
+                        (json.dumps({"titles": ["Gekijouban Qqqq : Wwww", "Date A Live Movie: Mayuri Judgement"]}),
+                         page_id))
+        rc.recognize_page(self.db, self.client, page_id, NOW)
+        season = self.db.one("SELECT media_id, candidates FROM site_seasons WHERE id = ?", (ids["Film 1"],))
+        found = (season["media_id"],) if season["media_id"] else [c[0] for c in json.loads(season["candidates"])]
+        self.assertIn(20741, found)
+
     def test_bullet_as_seasons_needs_admin_then_chains(self):
         sama, _ = self.anime_sama_dal()
         rc.recognize_page(self.db, self.client, sama, NOW)
