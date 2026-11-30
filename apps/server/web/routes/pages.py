@@ -138,36 +138,35 @@ def _franchise(franchise_id: int) -> dict:
     return _split_films(detail)
 
 
-@bp.get("/anime/<int:series_id>")
+@bp.get("/anime/<int:franchise_id>")
 @login_required
-def anime(series_id: int):
-    """Fiche d'un anime = sa franchise (plan v3). `series_id` est l'ID de la franchise."""
+def anime(franchise_id: int):
+    """Fiche d'un anime = sa franchise (plan v3)."""
     from apps.server.core.browse import airing_works
     from apps.shared.config_schema import LANGS
-    detail = _franchise(series_id)
+    detail = _franchise(franchise_id)
     context = _episode_context(detail, request.args.get("season", type=int), request.args.get("lang"))
-    airing = airing_works(current_app.config["DB"], series_id)
-    # Popup « Ajouter » (transition, jusqu'à l'étape 7) : chaque œuvre passe par sa saison de l'ancien
-    # catalogue, que les clients suivent encore. Une œuvre sans saison dans l'ancien catalogue ne
-    # peut pas encore être ajoutée.
-    add_seasons = []
-    for s in detail["all_seasons"]:
-        old = s["old"]
-        if not old:
-            continue
-        add_seasons.append({"id": old["season_id"], "series_id": old["series_id"], "label": s["season"]["label"],
-                            "kind": s["season"]["kind"], "title": s["media_title"] or s["season"]["label"],
-                            "work_id": s["season"]["id"], "airing": s["season"]["id"] in airing,
-                            "langs": [l for l in old["langs"] if l in LANGS]})
-    return render_template("anime.html", **detail, **context, add_seasons=[s for s in add_seasons if s["langs"]],
+    airing = airing_works(current_app.config["DB"], franchise_id)
+    # Popup « Ajouter » (plan v3) : « Tout l'anime » (saisons TV, + films / OAV si cochés, y compris
+    # ce qui sortira plus tard) ou une œuvre précise.
+    add_seasons = [{"id": s["season"]["id"], "label": s["season"]["label"], "kind": s["season"]["kind"],
+                    "title": s["media_title"] or s["season"]["label"], "airing": s["season"]["id"] in airing,
+                    "langs": [l["lang"] for l in s["langs"] if l["lang"] in LANGS]} for s in detail["all_seasons"]]
+    add_seasons = [s for s in add_seasons if s["langs"]]
+    kinds = {s["kind"] for s in add_seasons}
+    add_all = {"langs": sorted({l for s in add_seasons if s["kind"] == "tv" for l in s["langs"]} or
+                               {l for s in add_seasons for l in s["langs"]}),
+               "films": "film" in kinds, "ova": bool(kinds & {"ova", "special"}),
+               "show": len(add_seasons) > 1 or "tv" in kinds}
+    return render_template("anime.html", **detail, **context, add_seasons=add_seasons, add_all=add_all,
                            js_messages=("action.", "error."))
 
 
-@bp.get("/anime/<int:series_id>/episodes")
+@bp.get("/anime/<int:franchise_id>/episodes")
 @login_required
-def anime_episodes(series_id: int):
+def anime_episodes(franchise_id: int):
     """Fragment HTMX : sélecteurs œuvre / langue + rangée d'épisodes."""
-    detail = _franchise(series_id)
+    detail = _franchise(franchise_id)
     context = _episode_context(detail, request.args.get("season", type=int), request.args.get("lang"))
     return render_template("_anime_episodes.html", **detail, **context, oob_hero=True)
 
@@ -181,7 +180,7 @@ def old_series(old_series_id: int):
         "WHERE s.series_id = ? AND s.anilist_status IN ('matched', 'manual') LIMIT 1", (old_series_id,))
     if row is None:
         abort(404)
-    return redirect(url_for("pages.anime", series_id=row["franchise_id"]))
+    return redirect(url_for("pages.anime", franchise_id=row["franchise_id"]))
 
 
 @bp.get("/claim/<int:client_id>")

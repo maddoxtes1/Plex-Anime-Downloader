@@ -43,7 +43,7 @@
   <div class="grid">
     {% for f in films %}
     {% set cover = (f.media.cover_url if f.media else None) or series.cover_url %}
-    {% set add_id = f.old.season_id if f.old else None %}
+    {% set add_id = f.season.id if f.season.id in add_seasons|map(attribute="id")|list else None %}
     <article class="poster film-card" data-film="{{ f.season.id }}">
       <button type="button" class="film-open" {% if add_id %}data-open-film="{{ add_id }}"{% endif %} {% if not current_client or not add_id %}disabled{% endif %}
               title="{{ t('add.to_client', name=current_client.name) if current_client else t('anime.add') }}">
@@ -67,7 +67,7 @@
 
 {% if current_client %}
 <dialog id="add-dialog" class="add-dialog" aria-labelledby="add-title"
-        data-series-id="{{ series.id }}" data-title="{{ series.title }}" data-client-id="{{ current_client.id }}">
+        data-franchise-id="{{ series.id }}" data-title="{{ series.title }}" data-client-id="{{ current_client.id }}">
   <form method="dialog" class="add-form" novalidate>
     <header class="add-head">
       <h2 id="add-title">{{ t("add.to_client", name=current_client.name) }}</h2>
@@ -77,14 +77,31 @@
 
     <fieldset class="add-seasons" data-season-picks>
       <legend class="small">{{ t("anime.seasons") }}</legend>
+      {% if add_all.show %}
+      <label class="chip" data-pick-kind="all"><input type="checkbox" data-season-pick="all"> {{ t("add.whole") }}</label>
+      {% endif %}
       {% for s in add_seasons %}
       <label class="chip" data-pick-kind="{{ s.kind }}"><input type="checkbox" data-season-pick="{{ s.id }}"> {{ s.label if s.kind != "film" else s.title }}</label>
       {% endfor %}
     </fieldset>
 
+    {% if add_all.show %}
+    <section class="add-season" data-season="all" data-kind="tv" hidden>
+      <h3>{{ t("add.whole") }}</h3>
+      <p class="muted small">{{ t("add.whole_help") }}</p>
+      <div class="add-langs">
+        {% for l in add_all.langs %}<label class="checkbox"><input type="checkbox" data-lang="{{ l }}"> {{ l|upper }}</label>{% endfor %}
+      </div>
+      {% if add_all.films %}<label class="checkbox small"><input type="checkbox" data-include="films"> {{ t("add.include_films") }}</label>{% endif %}
+      {% if add_all.ova %}<label class="checkbox small"><input type="checkbox" data-include="ova"> {{ t("add.include_ova") }}</label>{% endif %}
+      <label class="checkbox small"><input type="checkbox" data-auto checked> {{ t("add.auto_whole") }}</label>
+      <p class="small add-existing" data-existing hidden></p>
+    </section>
+    {% endif %}
+
     {% for s in add_seasons %}
-    <section class="add-season" data-season="{{ s.id }}" data-series="{{ s.series_id }}" data-kind="{{ s.kind }}" hidden>
-      <h3>{{ s.title if s.kind == "film" else s.label }}</h3>
+    <section class="add-season" data-season="{{ s.id }}" data-kind="{{ s.kind }}" hidden>
+      <h3>{{ s.title if s.kind == "film" else s.label ~ " · " ~ s.title }}</h3>
       <div class="add-langs">
         {% for l in s.langs %}<label class="checkbox"><input type="checkbox" data-lang="{{ l }}"> {{ l|upper }}</label>{% endfor %}
       </div>

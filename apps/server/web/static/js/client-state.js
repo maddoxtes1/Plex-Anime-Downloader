@@ -3,7 +3,7 @@
  * La liste vient de la copie chiffrée du client (seul le navigateur d'un membre peut l'ouvrir) ;
  * l'état « en cours » vient aussi du direct (ce que le client envoie pendant ses téléchargements).
  *
- * Marque les éléments [data-episode-id] (fiche d'un anime) et [data-series-id] (catalogue, planning).
+ * Marque les éléments [data-episode-id] (fiche d'un anime) et [data-franchise-id] (catalogue, planning).
  * window.PadClientState.get() -> Promise de l'état (ou null), utilisé par la popup « Ajouter ».
  */
 (function () {
@@ -23,7 +23,7 @@
   const LIVE = { queued: "…", running: "⟳", waiting_links: "⏸", failed: "!" };
 
   function wanted() {
-    return document.querySelector("[data-episode-id], [data-series-id], [data-series-ids], #add-dialog, [data-client-page], "
+    return document.querySelector("[data-episode-id], [data-franchise-id], #add-dialog, [data-client-page], "
                                   + "[data-requests-count]") !== null;
   }
 
@@ -56,9 +56,9 @@
     });
     return {
       raw, downloads, active,
-      series: new Set(raw.series || []),
+      series: new Set(raw.franchises || []),
       library: new Set(raw.library_episodes || []),       // D55 : trouvés au scan des bibliothèques
-      followed: new Set((raw.watchlist || []).map((w) => w.series_id)),
+      followed: new Set((raw.watchlist || []).map((w) => w.franchise_id)),
     };
   }
 
@@ -126,10 +126,8 @@
       }
       if (note) note.textContent = label ? " · " + label : "";
     });
-    root.querySelectorAll("[data-series-id], [data-series-ids]").forEach((card) => {
-      // Une franchise (plan v3) regroupe plusieurs séries de l'ancien catalogue : data-series-ids.
-      const ids = (card.dataset.seriesIds !== undefined ? card.dataset.seriesIds : card.dataset.seriesId || "")
-        .split(",").filter(Boolean).map((v) => parseInt(v, 10));
+    root.querySelectorAll("[data-franchise-id]").forEach((card) => {
+      const ids = [parseInt(card.dataset.franchiseId, 10)];
       const badge = card.querySelector("[data-series-state]");
       if (!badge) return;
       const has = ids.some((id) => state.series.has(id)), followed = ids.some((id) => state.followed.has(id));

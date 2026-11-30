@@ -7,6 +7,9 @@
       <span class="badge status-{{ {'done': 'ok', 'running': 'paused', 'queued': 'unknown', 'waiting_links': 'paused', 'failed': 'offline'}.get(j.status, 'unknown') }}">{{ t("job.status." ~ j.status) }}</span>
     </div>
     {% if j.step %}<div class="row-meta small muted"><code>{{ j.step }}</code></div>{% endif %}
+    {% if j.status == "running" and j.percent is defined and j.percent is not none %}
+    <div class="job-progress"><progress max="100" value="{{ j.percent|round(1) }}"></progress><small>{{ j.percent|round|int }} %</small></div>
+    {% endif %}
   </div>
   {% else %}
   <p class="muted">{{ t("client.no_downloads") }}</p>

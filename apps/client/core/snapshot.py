@@ -33,22 +33,22 @@ def plex_folders(plex_dir: Path | None) -> list[str]:
 def state(db: Database, plex_dir: Path | None) -> tuple[int, dict]:
     version, config = load_config(db)
     watchlist = [dict(r) for r in db.all(
-        "SELECT id, series_id, season_id, lang, library_folder, mode, title_cache AS title, added_at "
-        "FROM watchlist ORDER BY added_at DESC")]
-    # Téléchargé : [épisode, langue] ; séries qui ont au moins un épisode sur ce client.
+        "SELECT id, franchise_id, media_id, lang, library_folder, mode, include_films, include_ova, "
+        "title_cache AS title, added_at FROM watchlist ORDER BY added_at DESC")]
+    # Téléchargé : [épisode, langue] ; franchises qui ont au moins un épisode sur ce client.
     downloads = [[r["episode_id"], r["lang"]] for r in db.all(
         "SELECT DISTINCT episode_id, lang FROM downloads ORDER BY episode_id")]
-    series = sorted({r["series_id"] for r in db.all(
-        "SELECT DISTINCT j.series_id FROM downloads d JOIN jobs j ON j.episode_id = d.episode_id "
+    franchises = sorted({r["franchise_id"] for r in db.all(
+        "SELECT DISTINCT j.franchise_id FROM downloads d JOIN jobs j ON j.episode_id = d.episode_id "
         "AND j.library_folder = d.library_folder")})
     # Jobs pas finis (dernier état par épisode).
-    active = [[r["episode_id"], r["status"]] for r in db.all(
-        "SELECT episode_id, status FROM jobs WHERE status IN ('queued', 'running', 'waiting_links', 'failed') "
+    active = [[r["episode_id"], r["status"], r["percent"]] for r in db.all(
+        "SELECT episode_id, status, percent FROM jobs WHERE status IN ('queued', 'running', 'waiting_links', 'failed') "
         "AND id IN (SELECT MAX(id) FROM jobs GROUP BY episode_id, library_folder) ORDER BY episode_id")]
     library = library_mod.state(db)                 # D55 : animes déjà présents dans les bibliothèques
-    series = sorted(set(series) | set(library["library_series"]))
+    franchises = sorted(set(franchises) | set(library["library_franchises"]))
     return version, {"config_version": version, "config": config, "folders": plex_folders(plex_dir),
-                     "watchlist": watchlist, "downloads": downloads, "series": series, "active": active,
+                     "watchlist": watchlist, "downloads": downloads, "franchises": franchises, "active": active,
                      **members_mod.state(db), **library,
                      "ts": int(time.time())}
 

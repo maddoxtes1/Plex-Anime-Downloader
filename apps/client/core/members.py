@@ -138,10 +138,11 @@ def accept_invite(db: Database, client_id: int, member: dict, invite_pk: str, si
 
 def add_request(db: Database, member: dict, item: dict) -> int:
     return db.execute(
-        "INSERT INTO requests (user_id, series_id, season_id, lang, library_folder, mode, title_cache, created_at) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-        (member["user_id"], item["series_id"], item["season_id"], item["lang"], item["library_folder"],
-         item["mode"], item["title"], int(time.time()))).lastrowid
+        "INSERT INTO requests (user_id, franchise_id, media_id, lang, library_folder, mode, title_cache, "
+        "include_films, include_ova, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (member["user_id"], item["franchise_id"], item["media_id"], item["lang"], item["library_folder"],
+         item["mode"], item["title"], item.get("include_films", 0), item.get("include_ova", 0),
+         int(time.time()))).lastrowid
 
 
 def decide_request(db: Database, actor: dict, request_id, approve: bool):
@@ -177,7 +178,7 @@ def state(db: Database) -> dict:
                     for r in db.all("SELECT * FROM invites WHERE used_by IS NULL AND expires_at > ? "
                                     "ORDER BY created_at DESC", (now,))],
         "requests": [{"id": r["id"], "user_id": r["user_id"], "username": names.get(r["user_id"], "?"),
-                      "series_id": r["series_id"], "season_id": r["season_id"], "lang": r["lang"],
+                      "franchise_id": r["franchise_id"], "media_id": r["media_id"], "lang": r["lang"],
                       "mode": r["mode"], "title": r["title_cache"], "created_at": r["created_at"]}
                      for r in db.all("SELECT * FROM requests WHERE status = 'pending' ORDER BY created_at")],
     }

@@ -70,9 +70,9 @@
       link.textContent = (item.title || "#" + item.anilist_id) + (item.status === "manual" ? " ✎" : "");
       link.href = anilistUrl(item.anilist_id);
       const catalog = node.querySelector("[data-catalog]");
-      if (item.series_id) {
+      if (item.franchise_id) {
         const a = document.createElement("a");
-        a.href = `/serie/${item.series_id}`;
+        a.href = `/anime/${item.franchise_id}`;
         a.textContent = t("library.in_catalog").replace("{n}", item.present);
         catalog.appendChild(a);
       } else {

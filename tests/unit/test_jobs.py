@@ -99,7 +99,7 @@ class JobsEndToEndTest(ClientServerTest):
                                  json={"envelope": envelope})
 
     def test_add_download_and_vote(self):
-        response = self.action({"series_id": self.series, "season_id": None, "lang": "vostfr", "mode": "auto",
+        response = self.action({"franchise_id": self.franchise, "media_id": None, "lang": "vostfr", "mode": "auto",
                                 "title": "Fool Night", "library_folder": ""})
         self.assertEqual(response.status_code, 200, response.text)
         self.assertTrue(wait_for(lambda: self.client_db.one("SELECT COUNT(*) AS n FROM downloads")["n"] == 2, 15),
@@ -109,9 +109,11 @@ class JobsEndToEndTest(ClientServerTest):
                                  "anime_vostfr/Fool Night/Season 1/Fool Night_s1_02.mp4"])
         self.assertFalse(list(self.plex.rglob("*.part.mp4")))          # pas de fichier temporaire oublié
         # Le meilleur lien (note 7) a été essayé d'abord, a échoué (-1) ; le suivant a marché (+1).
-        self.assertTrue(wait_for(lambda: self.db.one("SELECT score FROM episode_links WHERE id = ?", (self.links[(1, "bad")],))["score"] == 6))
-        self.assertTrue(wait_for(lambda: self.db.one("SELECT score FROM episode_links WHERE id = ?", (self.links[(1, "good")],))["score"] == 6))
-        self.assertEqual(self.db.one("SELECT COUNT(*) AS n FROM client_subscriptions")["n"], 1)
+        score = lambda kind: self.db.one("SELECT score FROM player_urls WHERE url = ?",
+                                         (f"https://video.sibnet.ru/shell.php?videoid={kind}1",))["score"]
+        self.assertTrue(wait_for(lambda: score("bad") == 6))
+        self.assertTrue(wait_for(lambda: score("good") == 6))
+        self.assertEqual(self.db.one("SELECT COUNT(*) AS n FROM client_follows")["n"], 1)
         # Le serveur renvoie les jobs (reconnexion, nouveau lien) : rien n'est re-téléchargé.
         calls = len(self.downloader.calls)
         jobs.send_jobs(self.db, self.hub, self.connection["client_id"])
@@ -122,7 +124,7 @@ class JobsEndToEndTest(ClientServerTest):
         # La copie chiffrée dit ce que le client a (pour marquer les épisodes sur le site).
         self.assertTrue(wait_for(lambda: len((self.snapshot() or {}).get("downloads", [])) == 2, 10))
         state = self.snapshot()
-        self.assertEqual(state["series"], [self.series])
+        self.assertEqual(state["franchises"], [self.franchise])
         self.assertEqual({lang for _, lang in state["downloads"]}, {"vostfr"})
         self.assertEqual(state["active"], [])
 
@@ -140,7 +142,10 @@ class JobsEndToEndTest(ClientServerTest):
         self.assertIn('id="hero-cover" class="hero-cover" hx-swap-oob="true"', fragment)   # images de la saison
         self.db.execute("DELETE FROM planning")
         page = self.session.get(f"{self.base}/anime/{self.franchise}").text
-        self.assertNotIn("data-auto checked", page)                     # hors planning : une fois seulement
+        section = page[page.index('data-season="1"'):]
+        section = section[:section.index("</section>")]
+        self.assertNotIn("data-auto checked", section)                  # saison hors planning : une fois seulement
+        self.assertIn('data-season-pick="all"', page)                   # « Tout l'anime » (saisons à venir) proposé
         # Choix du client (cookie) ; un client qui n'est pas à moi est ignoré.
         response = self.session.post(f"{self.base}/web/client", data={"client": str(cid), "next": f"/clients/999/settings"},
                                      allow_redirects=False)
@@ -235,7 +240,7 @@ class JobsEndToEndTest(ClientServerTest):
 
         # L'ami (seulement « demander ») ajoute un anime : ça devient une demande.
         envelope = crypto.make_envelope(seed, friend_id, cid, "watchlist.add",
-                                        {"series_id": self.series, "season_id": self.season, "lang": "vostfr",
+                                        {"franchise_id": self.franchise, "media_id": 1, "lang": "vostfr",
                                          "mode": "once", "title": "Fool Night", "library_folder": ""})
         response = friend.post(f"{self.base}/api/v1/clients/{cid}/action", json={"envelope": envelope})
         self.assertEqual(response.json(), {"ok": True, "info": "request.pending"})
@@ -278,7 +283,7 @@ class JobsEndToEndTest(ClientServerTest):
         self.assertEqual(requests.get(f"{self.base}/invite/{cid}").status_code, 200)
 
     def test_forged_action_is_refused_by_client(self):
-        response = self.action({"series_id": self.series, "season_id": None, "lang": "vostfr", "mode": "auto",
+        response = self.action({"franchise_id": self.franchise, "media_id": None, "lang": "vostfr", "mode": "auto",
                                 "title": "x", "library_folder": ""}, seed=os.urandom(32))
         self.assertEqual(response.status_code, 403)
         self.assertEqual(response.json()["error"], "envelope.bad_signature")
@@ -287,7 +292,7 @@ class JobsEndToEndTest(ClientServerTest):
 
     def test_replay_is_refused(self):
         envelope = crypto.make_envelope(self.seed, self.user_id, self.connection["client_id"], "watchlist.add",
-                                        {"series_id": self.series, "season_id": None, "lang": "vostfr", "mode": "auto",
+                                        {"franchise_id": self.franchise, "media_id": None, "lang": "vostfr", "mode": "auto",
                                          "title": "x", "library_folder": ""})
         url = f"{self.base}/api/v1/clients/{self.connection['client_id']}/action"
         self.assertEqual(self.session.post(url, json={"envelope": envelope}).status_code, 200)
@@ -296,7 +301,7 @@ class JobsEndToEndTest(ClientServerTest):
     def test_offline_action_is_kept_then_delivered(self):
         self.stop.set()                                  # le client s'arrête
         self.assertTrue(wait_for(lambda: not self.hub.is_online(self.connection["client_id"])))
-        response = self.action({"series_id": self.series, "season_id": self.season, "lang": "vostfr", "mode": "once",
+        response = self.action({"franchise_id": self.franchise, "media_id": 1, "lang": "vostfr", "mode": "once",
                                 "title": "Fool Night", "library_folder": ""})
         self.assertEqual(response.status_code, 202)
         self.assertTrue(response.json()["pending"])

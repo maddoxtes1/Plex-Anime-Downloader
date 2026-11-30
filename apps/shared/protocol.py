@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import json
 
-PROTOCOL_VERSION = 1
+PROTOCOL_VERSION = 2   # 2 : plan v3 (franchises / œuvres au lieu de séries / saisons)
 MAX_MESSAGE_BYTES = 4 * 1024 * 1024  # 4 Mo (copies chiffrées avec la bibliothèque scannée, D55)
 APP_VERSION = "2.0.0-dev"
 
@@ -47,9 +47,9 @@ CLIENT_TO_SERVER = {
     "config_error": {"version": _INT, "error": _STR},
     "action_result": {"request_id": _STR, "ok": _BOOL, "error": _STR},   # + "info" facultatif
     "invite_result": {"request_id": _STR, "ok": _BOOL, "error": _STR},
-    "job_status": {"job_id": _INT, "episode_id": _INT, "status": _STR, "step": _STR, "title": _STR},
-    "link_result": {"link_id": _INT, "ok": _BOOL},  # D29 : vote sur la note d'un lien
-    "subscriptions": {"items": _LIST},              # D20 : séries suivies
+    "job_status": {"job_id": _INT, "episode_id": _INT, "status": _STR, "step": _STR, "title": _STR},  # + "percent"
+    "link_result": {"link_id": _INT, "ok": _BOOL},  # D29 : vote sur une URL (+ « reason » de mp4mdl, facultatif)
+    "subscriptions": {"items": _LIST},              # D20 : franchises / œuvres suivies
     "member_list": {"version": _INT, "list": _DICT, "sig": _STR},
     "snapshot": {"version": _INT, "sealed": _DICT}, # copie chiffrée (D20)
     "logs": {"sealed": _DICT},                      # D30

@@ -275,7 +275,7 @@ def match_item(db: Database, client: al.AniListClient, item) -> str:
     best = rated[0] if rated and status == "matched" else None
     now = int(time.time())
     db.execute("UPDATE library_items SET status = ?, anilist_id = ?, score = ?, title = ?, cover = ?, "
-               "candidates_json = ?, next_try = ?, series_id = NULL, linked_at = NULL WHERE id = ?",
+               "candidates_json = ?, next_try = ?, franchise_id = NULL, linked_at = NULL WHERE id = ?",
                (status, best["id"] if best else None, rated[0]["score"] if rated else None,
                 best["title"] if best else None, best["cover"] if best else None,
                 json.dumps(rated[:MAX_CANDIDATES]), now + NOT_FOUND_RETRY if status == "not_found" else None,
@@ -325,8 +325,8 @@ def map_files(files: list, found: dict) -> list[tuple[int, str]]:
 
 
 def apply_lookup(db: Database, answers: dict) -> int:
-    """Réponse du serveur {anilist_id: {...} | None} -> series_id + épisodes présents. Retourne le
-    nombre d'éléments liés à une série."""
+    """Réponse du serveur {anilist_id: {...} | None} -> franchise + épisodes présents. Retourne le
+    nombre d'éléments liés à une franchise."""
     now, linked = int(time.time()), 0
     for item in db.all("SELECT * FROM library_items WHERE status IN ('matched', 'manual') AND anilist_id IS NOT NULL"):
         key = str(item["anilist_id"])
@@ -336,13 +336,13 @@ def apply_lookup(db: Database, answers: dict) -> int:
         with db.transaction():
             db.execute("DELETE FROM library_files WHERE item_id = ?", (item["id"],))
             if not found:
-                db.execute("UPDATE library_items SET series_id = NULL, linked_at = ? WHERE id = ?", (now, item["id"]))
+                db.execute("UPDATE library_items SET franchise_id = NULL, linked_at = ? WHERE id = ?", (now, item["id"]))
                 continue
             for episode_id, path in map_files(json.loads(item["files_json"]), found):
                 db.execute("INSERT OR IGNORE INTO library_files (episode_id, item_id, path) VALUES (?, ?, ?)",
                            (episode_id, item["id"], path))
-            db.execute("UPDATE library_items SET series_id = ?, linked_at = ? WHERE id = ?",
-                       (found["series_id"], now, item["id"]))
+            db.execute("UPDATE library_items SET franchise_id = ?, linked_at = ? WHERE id = ?",
+                       (found["franchise_id"], now, item["id"]))
         linked += 1
     return linked
 
@@ -350,7 +350,7 @@ def apply_lookup(db: Database, answers: dict) -> int:
 def ids_to_link(db: Database, now: int | None = None) -> list[int]:
     now = now or int(time.time())
     rows = db.all("SELECT DISTINCT anilist_id FROM library_items WHERE status IN ('matched', 'manual') "
-                  "AND anilist_id IS NOT NULL AND (linked_at IS NULL OR (series_id IS NULL AND linked_at <= ?)) "
+                  "AND anilist_id IS NOT NULL AND (linked_at IS NULL OR (franchise_id IS NULL AND linked_at <= ?)) "
                   "LIMIT ?", (now - LINK_EVERY, LOOKUP_BATCH))
     return [r["anilist_id"] for r in rows]
 
@@ -361,7 +361,7 @@ def http_lookup(connection: dict) -> Callable[[list[int]], dict]:
                                  json={"anilist_ids": ids}, timeout=(5, 30),
                                  headers={"Authorization": f"Bearer {connection['token']}"})
         response.raise_for_status()
-        return response.json().get("series") or {}
+        return response.json().get("found") or {}
     return lookup
 
 
@@ -372,7 +372,7 @@ def choose(db: Database, item_id, anilist_id) -> None:
     if item is None or not isinstance(anilist_id, int) or anilist_id <= 0:
         raise ValueError("action.bad_data")
     known = next((c for c in json.loads(item["candidates_json"]) if c["id"] == anilist_id), None)
-    db.execute("UPDATE library_items SET status = 'manual', anilist_id = ?, title = ?, cover = ?, series_id = NULL, "
+    db.execute("UPDATE library_items SET status = 'manual', anilist_id = ?, title = ?, cover = ?, franchise_id = NULL, "
                "linked_at = NULL WHERE id = ?",
                (anilist_id, known["title"] if known else None, known["cover"] if known else None, item_id))
     db.execute("DELETE FROM library_files WHERE item_id = ?", (item_id,))
@@ -382,7 +382,7 @@ def set_status(db: Database, item_id, status: str) -> None:
     """« ignored » (pas un anime / ne pas toucher) ou « new » (chercher de nouveau)."""
     if not isinstance(item_id, int) or db.one("SELECT 1 FROM library_items WHERE id = ?", (item_id,)) is None:
         raise ValueError("action.bad_data")
-    db.execute("UPDATE library_items SET status = ?, anilist_id = NULL, title = NULL, cover = NULL, series_id = NULL, "
+    db.execute("UPDATE library_items SET status = ?, anilist_id = NULL, title = NULL, cover = NULL, franchise_id = NULL, "
                "linked_at = NULL, next_try = NULL WHERE id = ?", (status, item_id))
     db.execute("DELETE FROM library_files WHERE item_id = ?", (item_id,))
 
@@ -401,14 +401,14 @@ def state(db: Database) -> dict:
         items.append({
             "id": r["id"], "library": r["library_folder"], "folder": r["folder"], "status": r["status"],
             "anilist_id": r["anilist_id"], "title": r["title"], "cover": r["cover"], "score": r["score"],
-            "series_id": r["series_id"], "linked": bool(r["linked_at"]), "files": len(files),
+            "franchise_id": r["franchise_id"], "linked": bool(r["linked_at"]), "files": len(files),
             "present": counts.get(r["id"], 0),
             "candidates": json.loads(r["candidates_json"]) if r["status"] in ("review", "not_found") else [],
         })
     episodes = [r["episode_id"] for r in db.all("SELECT DISTINCT episode_id FROM library_files ORDER BY 1")]
-    series = sorted({i["series_id"] for i in items if i["series_id"]})
+    franchises = sorted({i["franchise_id"] for i in items if i["franchise_id"]})
     return {"library": {"scanned_at": int(scanned["value"]) if scanned else None, "items": items},
-            "library_episodes": episodes, "library_series": series}
+            "library_episodes": episodes, "library_franchises": franchises}
 
 
 # --- Fil de fond ---------------------------------------------------------------------------------

@@ -104,13 +104,14 @@ class ClientTest(unittest.TestCase):
             actions.library_for(cfg, "vf", "", "tv")                                     # aucune séries en VF
 
     def test_offer_routes_by_kind(self):
-        # Série suivie en entier (dans « anime ») : son film part dans « films », pas dans « anime ».
-        self.db.execute("INSERT INTO watchlist (series_id, season_id, lang, library_folder, mode, title_cache, added_by, "
-                        "added_at) VALUES (1, NULL, 'vostfr', 'anime', 'auto', 'S', 1, ?)", (int(time.time()),))
+        # Franchise suivie en entier avec films et OAV (dans « anime ») : son film part dans « films ».
+        self.db.execute("INSERT INTO watchlist (franchise_id, media_id, lang, library_folder, mode, title_cache, "
+                        "include_films, include_ova, added_by, added_at) VALUES (1, NULL, 'vostfr', 'anime', 'auto', "
+                        "'S', 1, 1, 1, ?)", (int(time.time()),))
         queue = JobQueue(self.db, self.root / "plex", self.root / "tmp", emit=lambda *a, **k: None)
-        base = {"series_id": 1, "season_number": 1, "lang": "vostfr", "series_title": "Shana", "episode_title": "",
+        base = {"franchise_id": 1, "season_number": 1, "lang": "vostfr", "series_title": "Shana", "episode_title": "",
                 "year": 2005, "season_title": "Shana Movie", "season_year": 2007}
-        film = dict(base, id=10, season_id=5, episode_number=1, season_kind="film", season_label="Film 1")
+        film = dict(base, id=10, media_id=5, episode_number=1, season_kind="film", season_label="Film 1")
         job_id = queue.offer(film, [{"id": 1, "url": "https://video.sibnet.ru/x", "host": "video.sibnet.ru"}])
         job = self.db.one("SELECT * FROM jobs WHERE id = ?", (job_id,))
         self.assertEqual(job["library_folder"], "films")
@@ -120,13 +121,47 @@ class ClientTest(unittest.TestCase):
         self.assertEqual(path.relative_to((self.root / "plex").resolve()).as_posix(),
                          "films/Shana Movie (2007)/Shana Movie (2007).mp4")
         # OAV : « anime » accepte les OAV -> rangé dans le dossier de la série.
-        ova = dict(base, id=11, season_id=6, episode_number=2, season_kind="ova", season_label="OAV 1",
+        ova = dict(base, id=11, media_id=6, episode_number=2, season_kind="ova", season_label="OAV 1",
                    season_title="Shana S")
         job = self.db.one("SELECT * FROM jobs WHERE id = ?", (queue.offer(ova, [{"id": 2, "url": "u", "host": "h"}]),))
         self.assertEqual(queue._final_path(job, ova, cfg).relative_to((self.root / "plex").resolve()).as_posix(),
                          "anime/Shana/OAV 1/Shana - OAV 1 - 02.mp4")
         # Un spécial en VF : aucune bibliothèque OAV en VF -> pas de job.
         self.assertIsNone(queue.offer(dict(ova, id=12, lang="vf"), [{"id": 3, "url": "u", "host": "h"}]))
+        # Sans la case « films » : le film de la franchise n'est pas téléchargé.
+        self.db.execute("UPDATE watchlist SET include_films = 0")
+        self.assertIsNone(queue.offer(dict(film, id=13), [{"id": 4, "url": "u", "host": "h"}]))
+
+
+    def test_reason_and_progress_from_mp4mdl(self):
+        """mp4mdl 0.2.0 : la raison de l'échec part au serveur (vote juste) ; l'avancement est envoyé."""
+        self.db.execute("INSERT INTO watchlist (franchise_id, media_id, lang, library_folder, mode, title_cache, "
+                        "added_by, added_at) VALUES (1, NULL, 'vostfr', 'anime', 'auto', 'S', 1, 0)")
+        sent = []
+        calls = []
+
+        def downloader(download_path, final_path, url, logger, progress=None):
+            calls.append(url)
+            if "dead" in url:
+                return False, "not_found"
+            if "net" in url:
+                return False, "network"
+            progress({"stage": "download", "percent": 50.0})
+            Path(final_path).write_bytes(b"x")
+            return True, None
+
+        queue = JobQueue(self.db, self.root / "plex", self.root / "tmp",
+                         emit=lambda kind, **fields: sent.append((kind, fields)), downloader=downloader)
+        episode = {"id": 20, "franchise_id": 1, "media_id": 9, "season_number": 1, "episode_number": 1,
+                   "lang": "vostfr", "series_title": "Shana", "episode_title": "", "year": 2005, "season_kind": "tv"}
+        links = [{"id": 1, "url": "https://x/dead", "host": "h"}, {"id": 2, "url": "https://x/net", "host": "h"},
+                 {"id": 3, "url": "https://x/ok", "host": "h"}]
+        job_id = queue.offer(episode, links)
+        self.assertEqual(queue.run_job(self.db.one("SELECT * FROM jobs WHERE id = ?", (job_id,))), "done")
+        results = [f for kind, f in sent if kind == "link_result"]
+        self.assertEqual(results, [{"link_id": 1, "ok": False, "reason": "not_found"},
+                                   {"link_id": 2, "ok": False, "reason": "network"}, {"link_id": 3, "ok": True}])
+        self.assertIn(50.0, [f.get("percent") for kind, f in sent if kind == "job_status"])
 
 
 if __name__ == "__main__":

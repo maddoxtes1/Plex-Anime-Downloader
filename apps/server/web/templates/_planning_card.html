@@ -1,9 +1,9 @@
 {# Carte d'un anime du planning (refonte). `p` = carte de catalog.planning_week : image du site
    (Anime-Sama / FrAnime), sinon l'affiche AniList ; langues et heures écrites, pas de drapeaux. #}
-{% set href = url_for('pages.anime', series_id=p.franchise_id) if p.franchise_id else p.base_url ~ p.season_path ~ '/' %}
+{% set href = url_for('pages.anime', franchise_id=p.franchise_id) if p.franchise_id else p.base_url ~ p.season_path ~ '/' %}
 {% set image = p.image_url or p.cover_url %}
 <a class="plan-tile{% if not p.franchise_id %} unknown{% endif %}{% if p.adult %} adult{% endif %}" href="{{ href }}"
-   {% if p.franchise_id %}data-series-ids="{{ p.old_series_ids|join(',') }}"{% endif %}
+   {% if p.franchise_id %}data-franchise-id="{{ p.franchise_id }}"{% endif %}
    {% if not p.franchise_id %}target="_blank" rel="noopener noreferrer" title="{{ t('planning.not_in_catalogue') }}"{% endif %}>
   <span class="plan-cover poster-frame">
     {% if image %}<img src="{{ image }}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"

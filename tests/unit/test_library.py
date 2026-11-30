@@ -115,10 +115,10 @@ class LibraryTest(unittest.TestCase):
         self.assertIn("mystery", client.queries)
         self.assertEqual(library.items_to_match(self.db), [])                  # pas de nouvel essai tout de suite
 
-        # Le serveur ne reçoit que des ID ; il répond par la série et ses épisodes.
+        # Le serveur ne reçoit que des ID ; il répond par la franchise et ses épisodes.
         ids = library.ids_to_link(self.db)
         self.assertEqual(sorted(ids), [6213, 21519])
-        answers = {"6213": {"series_id": 40, "matched": {"kind": "tv", "number": 1}, "seasons": [
+        answers = {"6213": {"franchise_id": 40, "matched": {"kind": "tv", "number": 1}, "seasons": [
             {"kind": "tv", "number": 1, "episodes": [[1, 401], [2, 402], [3, 403], [4, 404]]},
             {"kind": "tv", "number": 2, "episodes": [[1, 411], [2, 412]]}]}}
         self.assertEqual(library.apply_lookup(self.db, answers), 1)
@@ -126,16 +126,16 @@ class LibraryTest(unittest.TestCase):
         self.assertEqual(present, {401, 402, 403, 411})
 
         snap = state(self.db, self.plex)[1]
-        self.assertIn(40, snap["series"])
+        self.assertIn(40, snap["franchises"])
         self.assertEqual(snap["library_episodes"], [401, 402, 403, 411])
         self.assertEqual(len(snap["library"]["items"]), 3)
 
         # Anti-doublon : un épisode déjà là n'est pas téléchargé, même suivi dans une autre bibliothèque.
-        self.db.execute("INSERT INTO watchlist (series_id, season_id, lang, library_folder, mode, title_cache, added_by, "
+        self.db.execute("INSERT INTO watchlist (franchise_id, media_id, lang, library_folder, mode, title_cache, added_by, "
                         "added_at) VALUES (40, NULL, 'vostfr', 'Anime VOSTFR', 'auto', 'Railgun', 1, ?)",
                         (int(time.time()),))
         queue = JobQueue(self.db, self.plex, self.root / "tmp", emit=lambda *a, **k: None)
-        base = {"series_id": 40, "season_id": 7, "season_number": 1, "lang": "vostfr", "series_title": "Railgun",
+        base = {"franchise_id": 40, "media_id": 7, "season_number": 1, "lang": "vostfr", "series_title": "Railgun",
                 "episode_title": "", "year": 2009}
         links = [{"id": 1, "url": "https://video.sibnet.ru/x", "host": "video.sibnet.ru"}]
         self.assertIsNone(queue.offer(dict(base, id=402, episode_number=2), links))
@@ -150,7 +150,7 @@ class LibraryTest(unittest.TestCase):
     def test_single_season_folder_goes_to_matched_season(self):
         # « X Saison 2 » rangé à part : reconnu sur l'ID de la saison 2.
         files = [["tv", 2, 1, "a.mp4"], ["tv", 2, 2, "b.mp4"]]
-        found = {"series_id": 1, "matched": {"kind": "tv", "number": 2}, "seasons": [
+        found = {"franchise_id": 1, "matched": {"kind": "tv", "number": 2}, "seasons": [
             {"kind": "tv", "number": 1, "episodes": [[1, 10]]}, {"kind": "tv", "number": 2, "episodes": [[1, 20], [2, 21]]}]}
         self.assertEqual(library.map_files(files, found), [(20, "a.mp4"), (21, "b.mp4")])
         # Un OAV à part (fichiers « saison 1 ») -> la saison OAV reconnue.
@@ -197,15 +197,19 @@ class ServerLookupTest(unittest.TestCase):
     def test_lookup(self):
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             db = open_server_db(Path(tmp) / "server.db")
-            db.execute("INSERT INTO anilist_media (id, title_romaji, updated_at) VALUES (500, 'X', 0)")
-            sid = db.execute("INSERT INTO series (title, title_norm, updated_at) VALUES ('X', 'x', 0)").lastrowid
-            s1 = db.execute("INSERT INTO seasons (series_id, number, kind, label, anilist_id, anilist_status) "
-                            "VALUES (?, 1, 'tv', 'Saison 1', 500, 'matched')", (sid,)).lastrowid
-            db.execute("INSERT INTO episodes (season_id, number) VALUES (?, 1)", (s1,))
-            out = library_lookup(db, [500, 501, "x", True])
-            self.assertEqual(list(out), ["500"])
-            self.assertEqual(out["500"]["series_id"], sid)
-            self.assertEqual(out["500"]["seasons"][0]["episodes"][0][0], 1)
+            fid = db.execute("INSERT INTO franchises (title, created_at, updated_at) VALUES ('X', 0, 0)").lastrowid
+            for media_id, kind, date in ((500, "tv", "2010"), (502, "tv", "2012"), (503, "film", "2011")):
+                db.execute("INSERT INTO anilist_media (id, title_romaji, updated_at) VALUES (?, 'X', 0)", (media_id,))
+                db.execute("INSERT INTO works (media_id, franchise_id, kind, start_date, created_at, updated_at) "
+                           "VALUES (?, ?, ?, ?, 0, 0)", (media_id, fid, kind, date))
+            db.execute("INSERT INTO work_episodes (media_id, number) VALUES (502, 1)")
+            out = library_lookup(db, [502, 501, "x", True])
+            self.assertEqual(list(out), ["502"])
+            self.assertEqual(out["502"]["franchise_id"], fid)
+            self.assertEqual(out["502"]["matched"], {"kind": "tv", "number": 2})     # 2e saison TV par date
+            seasons = {(s["kind"], s["number"]): s for s in out["502"]["seasons"]}
+            self.assertEqual(seasons[("tv", 2)]["episodes"][0][0], 1)
+            self.assertIn(("film", 1), seasons)
 
 
 if __name__ == "__main__":

@@ -4,9 +4,9 @@
 {# Fragment HTMX : choix saison / langue + rangée d'épisodes (remplacé en entier). #}
 <section id="episodes" class="episodes" data-lang="{{ lang or '' }}">
   {% if current %}
-  <form class="episode-bar" hx-get="{{ url_for('pages.anime_episodes', series_id=series.id) }}"
+  <form class="episode-bar" hx-get="{{ url_for('pages.anime_episodes', franchise_id=series.id) }}"
         hx-trigger="change" hx-target="#episodes" hx-swap="outerHTML" method="get"
-        action="{{ url_for('pages.anime', series_id=series.id) }}">
+        action="{{ url_for('pages.anime', franchise_id=series.id) }}">
     <label class="sr-only" for="season-select">{{ t("anime.seasons") }}</label>
     <select id="season-select" name="season" class="pill-select">
       {% for s in seasons %}
@@ -33,7 +33,7 @@
   {% if episodes %}
   <div class="episode-row">
     {% for e in episodes %}
-    <article class="episode-card"{% if e.old_id %} data-episode-id="{{ e.old_id }}"{% endif %}>
+    <article class="episode-card" data-episode-id="{{ e.id }}">
       <div class="episode-thumb">
         {% if e.thumbnail %}<img src="{{ e.thumbnail }}" alt="" loading="lazy" referrerpolicy="no-referrer"
              {% if current.media and current.media.cover_url %}data-fallback="{{ current.media.cover_url }}"{% endif %}>

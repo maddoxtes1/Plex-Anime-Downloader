@@ -402,7 +402,7 @@ class CataloguePagesTest(unittest.TestCase):
         episodes = html[html.index('id="episodes"'):html.index('class="films"')]
         self.assertNotIn(f'value="{self.work(2)}"', episodes)           # pas dans le choix des saisons
         self.assertIn(f'data-film="{self.work(2)}"', html)
-        self.assertIn(f'data-open-film="{old_season2}"', html)          # transition : ajout par l'ancien catalogue
+        self.assertIn(f'data-open-film="{self.work(2)}"', html)       # « Ajouter » ce film
         # Même titre anglais pour deux œuvres : titre romaji pour les distinguer.
         db.execute("UPDATE anilist_media SET title_english = 'Same', title_romaji = 'Romaji ' || id")
         html = self.http.get(f"/anime/{self.alpha}").get_data(as_text=True)

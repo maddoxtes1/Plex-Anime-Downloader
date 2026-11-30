@@ -653,5 +653,11 @@
   "recognize.all_works": "Œuvres de la franchise",
   "recognize.no_candidates": "Aucun candidat : donne un ID ou un lien AniList.",
   "recognize.search_anilist": "Rechercher sur AniList",
-  "recognize.searched": "Recherche faite : les résultats sont proposés en premier."
+  "recognize.searched": "Recherche faite : les résultats sont proposés en premier.",
+  "add.whole": "Tout l'anime",
+  "add.whole_help": "Toutes les saisons, et les prochaines quand elles sortiront.",
+  "add.include_films": "Avec les films",
+  "add.include_ova": "Avec les OAV et spéciaux",
+  "add.auto_whole": "Suivre les nouveaux épisodes et les nouvelles saisons",
+  "add.whole_short": "tout l'anime"
 }

@@ -15,7 +15,7 @@
   const form = dialog.querySelector("form");
   const submit = dialog.querySelector("[data-submit]");
   const status = dialog.querySelector("[data-status]");
-  const seriesId = parseInt(dialog.dataset.seriesId, 10);
+  const franchiseId = parseInt(dialog.dataset.franchiseId, 10);
   const clientId = parseInt(dialog.dataset.clientId, 10);
   const title = dialog.dataset.title;
 
@@ -29,8 +29,10 @@
       const section = block(pick.dataset.seasonPick);
       const auto = section.querySelector("[data-auto]");
       section.querySelectorAll("[data-lang]:checked").forEach((box) => {
-        out.push({ season_id: parseInt(pick.dataset.seasonPick, 10), lang: box.dataset.lang,
-                   series_id: parseInt(section.dataset.series || seriesId, 10),
+        const whole = pick.dataset.seasonPick === "all";        // tout l'anime (franchise)
+        const include = (name) => Boolean(section.querySelector(`[data-include="${name}"]:checked`));
+        out.push({ media_id: whole ? null : parseInt(pick.dataset.seasonPick, 10), lang: box.dataset.lang,
+                   include_films: whole && include("films"), include_ova: whole && include("ova"),
                    mode: auto && auto.checked ? "auto" : "once", kind: section.dataset.kind || "tv" });
       });
     });
@@ -48,14 +50,14 @@
   function showExisting(state) {
     if (!state) return;
     dialog.querySelectorAll(".add-season").forEach((section) => {
-      const seasonId = parseInt(section.dataset.season, 10);
-      const series = parseInt(section.dataset.series || seriesId, 10);
-      const rows = (state.raw.watchlist || []).filter((w) => w.series_id === series
-        && (w.season_id === seasonId || w.season_id === null));
+      const mediaId = section.dataset.season === "all" ? null : parseInt(section.dataset.season, 10);
+      const rows = (state.raw.watchlist || []).filter((w) => w.franchise_id === franchiseId
+        && (w.media_id === mediaId || w.media_id === null));
       const line = section.querySelector("[data-existing]");
       line.hidden = rows.length === 0;
       line.textContent = rows.length ? t("add.already").replace("{what}", rows.map((w) =>
-        `${w.lang.toUpperCase()} (${t(w.mode === "auto" ? "add.mode_auto_short" : "add.mode_once_short")})`).join(", ")) : "";
+        `${w.lang.toUpperCase()} (${w.media_id === null ? t("add.whole_short") + ", " : ""}`
+        + `${t(w.mode === "auto" ? "add.mode_auto_short" : "add.mode_once_short")})`).join(", ")) : "";
     });
   }
 
@@ -68,12 +70,14 @@
     const all = [...dialog.querySelectorAll("[data-season-pick]")];
     const series = all.filter((p) => p.closest("[data-pick-kind]").dataset.pickKind !== "film");
     const shown = film ? all.filter((p) => p.dataset.seasonPick === String(film)) : (series.length ? series : all);
+    const whole = all.find((p) => p.dataset.seasonPick === "all");
     all.forEach((pick) => {
       pick.closest("[data-pick-kind]").hidden = !shown.includes(pick);
       if (!shown.includes(pick)) pick.checked = false;
     });
     if (film) shown.forEach((pick) => { pick.checked = true; });
     else if (shown.length === 1) shown[0].checked = true;          // une seule saison : cochée d'office
+    else if (whole && !shown.some((p) => p.checked)) whole.checked = true;   // par défaut : tout l'anime
     picksBox.hidden = Boolean(film);
     const section = film && block(film);
     subtitle.textContent = section ? `${title} · ${section.querySelector("h3").textContent}` : title;
@@ -107,7 +111,8 @@
     try {
       for (const choice of list) {
         const result = await A.send(dialog, clientId, "watchlist.add", {
-          series_id: choice.series_id, season_id: choice.season_id, lang: choice.lang, mode: choice.mode,
+          franchise_id: franchiseId, media_id: choice.media_id, lang: choice.lang, mode: choice.mode,
+          include_films: choice.include_films, include_ova: choice.include_ova,
           kind: choice.kind, title, library_folder: "",
         });
         pending = pending || Boolean(result.pending);

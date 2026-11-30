@@ -482,3 +482,8 @@ code.break { word-break: break-all; }
   color: #fff; background: rgb(0 0 0 / .45); opacity: 0; transition: opacity .15s; }
 .film-open:hover .film-add, .film-open:focus-visible .film-add { opacity: 1; }
 .film-card .poster-year { display: flex; flex-wrap: wrap; gap: .2rem .5rem; align-items: center; }
+
+/* Avancement d'un téléchargement (mp4mdl 0.2.0) */
+.job-progress { display: flex; align-items: center; gap: .5rem; margin-top: .35rem; }
+.job-progress progress { flex: 1; height: .6rem; accent-color: var(--accent); }
+.job-progress small { min-width: 3ch; text-align: right; }

@@ -5,7 +5,7 @@
   {% if series %}
   <div class="grid">
     {% for s in series %}
-    <a class="poster{% if s.adult %} adult{% endif %}" href="{{ url_for('pages.anime', series_id=s.id) }}" data-series-ids="{{ s.old_series_ids|join(',') }}">
+    <a class="poster{% if s.adult %} adult{% endif %}" href="{{ url_for('pages.anime', franchise_id=s.id) }}" data-franchise-id="{{ s.id }}">
       <span class="poster-frame">
         {% if s.cover_url %}<img src="{{ s.cover_url }}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">{% else %}<span class="poster-empty"></span>{% endif %}
         <span class="poster-badge" data-series-state hidden></span>

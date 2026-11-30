@@ -3,14 +3,16 @@
 - Le serveur envoie des épisodes prêts (`job`) ; le client garde seulement ceux de sa liste
   d'animes suivis et qu'il n'a pas déjà dans cette bibliothèque (anti-doublon par bibliothèque).
 - N téléchargements en parallèle (réglage), seulement dans la plage horaire si elle est activée.
-- Chaque lien est essayé avec `mp4mdl` (non modifié) jusqu'au premier qui marche ; le résultat de
-  chaque lien est renvoyé au serveur (note du lien). Une erreur du client lui-même (disque, droits)
-  ne compte pas contre le lien.
+- Chaque lien est essayé avec `mp4mdl` jusqu'au premier qui marche ; le résultat de chaque lien est
+  renvoyé au serveur avec la raison de l'échec (mp4mdl 0.2.0). Seul un lien mort (vidéo supprimée,
+  page sans vidéo) perd des points ; une coupure, un blocage ou un disque plein ne comptent pas.
+- L'avancement (pourcentage) est envoyé pendant le téléchargement.
 - mp4mdl travaille dans DATA/tmp ; le fichier final est écrit à côté de sa place dans la bibliothèque
   sous un nom temporaire, puis remplacé d'un coup : un fichier existant n'est jamais abîmé.
 """
 from __future__ import annotations
 
+import inspect
 import logging
 import os
 import shutil
@@ -30,9 +32,15 @@ log = get_logger("client.jobs")
 ACTIVE = ("queued", "running", "waiting_links")
 
 
-def default_downloader(download_path: str, final_path: str, url: str, logger) -> bool:
+def default_downloader(download_path: str, final_path: str, url: str, logger, progress=None):
+    """Retourne (réussi, raison de l'échec selon mp4mdl ou None)."""
     from mp4mdl import mp4mdl
-    return bool(mp4mdl(download_path=download_path, final_path=final_path, url=url, logger=logger).download())
+    downloader = mp4mdl(download_path=download_path, final_path=final_path, url=url, logger=logger)
+    ok = bool(downloader.download(progress=progress))
+    return ok, None if ok else downloader.reason
+
+
+PROGRESS_EVERY = 3.0      # secondes entre deux envois d'avancement au serveur
 
 
 def in_schedule(schedule: dict, now: datetime | None = None) -> bool:
@@ -52,6 +60,10 @@ class JobQueue:
         self.temp_dir = temp_dir
         self.emit = emit                   # envoie un message au serveur (ignoré si hors ligne)
         self.downloader = downloader
+        try:
+            self._with_progress = "progress" in inspect.signature(downloader).parameters
+        except (TypeError, ValueError):
+            self._with_progress = False
         self.links: dict[int, list[dict]] = {}   # job_id -> liens triés (en mémoire : le serveur les renvoie)
         self.wake = threading.Event()
         self.stop = threading.Event()
@@ -63,14 +75,17 @@ class JobQueue:
     # --- Réception des épisodes ----------------------------------------------------------
     def offer(self, episode: dict, links: list[dict]) -> int | None:
         """Un épisode prêt envoyé par le serveur. Retourne l'id du job créé / mis à jour, ou None."""
+        kind = episode.get("season_kind") or "tv"
+        # L'œuvre suivie seule, sinon la franchise (saisons TV, + films / OAV si les cases sont cochées).
         entry = self.db.one(
-            "SELECT * FROM watchlist WHERE series_id = ? AND lang = ? AND (season_id IS NULL OR season_id = ?) "
-            "ORDER BY season_id IS NULL LIMIT 1", (episode["series_id"], episode["lang"], episode["season_id"]))
+            "SELECT * FROM watchlist WHERE lang = ? AND (media_id = ? OR (media_id IS NULL AND franchise_id = ? "
+            "AND (? = 'tv' OR (? = 'film' AND include_films = 1) OR (? IN ('ova', 'special') AND include_ova = 1)))) "
+            "ORDER BY media_id IS NULL LIMIT 1",
+            (episode["lang"], episode.get("media_id"), episode.get("franchise_id"), kind, kind, kind))
         if entry is None or not links:
             return None
         library = entry["library_folder"]
         _, config = load_config(self.db)
-        kind = episode.get("season_kind") or "tv"
         libraries = config.get("libraries") or []
         if libraries:
             # D53 : la bibliothèque doit accepter la catégorie (une série suivie en entier reçoit aussi
@@ -90,9 +105,9 @@ class JobQueue:
                           f"AND status IN {ACTIVE}", (episode["id"], library))
         if job is None:
             job_id = self.db.execute(
-                "INSERT INTO jobs (episode_id, series_id, season_number, episode_number, lang, library_folder, status, "
+                "INSERT INTO jobs (episode_id, franchise_id, season_number, episode_number, lang, library_folder, status, "
                 "created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 'queued', ?, ?)",
-                (episode["id"], episode["series_id"], episode["season_number"], episode["episode_number"],
+                (episode["id"], episode["franchise_id"], episode["season_number"], episode["episode_number"],
                  episode["lang"], library, now, now)).lastrowid
         else:
             job_id = job["id"]
@@ -114,11 +129,26 @@ class JobQueue:
                 self.db.execute("UPDATE jobs SET status = 'running', updated_at = ? WHERE id = ?", (int(time.time()), row["id"]))
         return row
 
-    def _status(self, job, status: str, step: str = "", error: str | None = None, title: str = "") -> None:
-        self.db.execute("UPDATE jobs SET status = ?, step = ?, error = ?, updated_at = ? WHERE id = ?",
-                        (status, step[:120], error, int(time.time()), job["id"]))
+    def _status(self, job, status: str, step: str = "", error: str | None = None, title: str = "",
+                percent: float | None = None) -> None:
+        self.db.execute("UPDATE jobs SET status = ?, step = ?, error = ?, percent = ?, updated_at = ? WHERE id = ?",
+                        (status, step[:120], error, percent, int(time.time()), job["id"]))
+        extra = {"percent": percent} if percent is not None else {}
         self.emit("job_status", job_id=job["id"], episode_id=job["episode_id"], status=status, step=step[:120],
-                  title=title[:200])
+                  title=title[:200], **extra)
+
+    def _progress(self, job, step: str, title: str):
+        """Fonction d'avancement pour mp4mdl : envoie le pourcentage au plus toutes les PROGRESS_EVERY s."""
+        last = [0.0]
+
+        def report(event: dict) -> None:
+            percent = event.get("percent")
+            now = time.monotonic()
+            if percent is None or (now - last[0] < PROGRESS_EVERY and percent < 100):
+                return
+            last[0] = now
+            self._status(job, "running", step=step, title=title, percent=round(float(percent), 1))
+        return report
 
     def _final_path(self, job, episode: dict, config: dict) -> Path:
         library = next((lib for lib in config["libraries"] if lib["folder"] == job["library_folder"]), None)
@@ -155,16 +185,26 @@ class JobQueue:
             if self.stop.is_set():
                 self._status(job, "queued", title=title)
                 return "stopped"
-            self._status(job, "running", step=f"lien {index}/{len(links)} ({link['host']})", title=title)
+            step = f"lien {index}/{len(links)} ({link['host']})"
+            self._status(job, "running", step=step, title=title)
+            reason = None
             try:
                 work_dir.mkdir(parents=True, exist_ok=True)
-                ok = self.downloader(str(work_dir), str(part), link["url"], logger)
+                if self._with_progress:
+                    result = self.downloader(str(work_dir), str(part), link["url"], logger,
+                                             progress=self._progress(job, step, title))
+                else:
+                    result = self.downloader(str(work_dir), str(part), link["url"], logger)
+                ok, reason = result if isinstance(result, tuple) else (bool(result), None)
             except OSError as exc:                         # problème local : pas la faute du lien
                 self._status(job, "failed", error=f"disque : {exc}", title=title)
                 return "failed"
             except Exception as exc:                       # mp4mdl a planté sur ce lien
                 log.warning("%s : lien %s en erreur (%s)", title, link["host"], exc)
                 ok = False
+            if reason == "file":                           # disque plein, droits : pas la faute du lien
+                self._status(job, "failed", error="disque : mp4mdl n'a pas pu écrire le fichier", title=title)
+                return "failed"
             if ok and part.exists() and part.stat().st_size > 0:
                 os.replace(part, final)                    # remplacement d'un coup (anti-fichier abîmé)
                 self.db.execute(
@@ -180,7 +220,9 @@ class JobQueue:
                 shutil.rmtree(work_dir, ignore_errors=True)
                 return "done"
             part.unlink(missing_ok=True)
-            self.emit("link_result", link_id=link["id"], ok=False)
+            # La raison (mp4mdl 0.2.0) décide côté serveur si l'URL perd des points.
+            self.emit("link_result", link_id=link["id"], ok=False, **({"reason": reason} if reason else {}))
+            log.info("%s : lien %s échoué (%s)", title, link["host"], reason or "?")
         shutil.rmtree(work_dir, ignore_errors=True)
         self.links.pop(job["id"], None)
         self._status(job, "waiting_links", step="aucun lien n'a marché", title=title)

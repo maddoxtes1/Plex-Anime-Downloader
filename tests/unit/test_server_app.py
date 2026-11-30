@@ -18,7 +18,7 @@ class ServerAppTest(unittest.TestCase):
             env = load_env({"MODE": "server", "DATA_DIR": tmp})
             app = create_app(env, start_local_client=False)
             info = app.test_client().get("/api/v1/info").get_json()
-            self.assertEqual(info["protocol"], 1)
+            self.assertEqual(info["protocol"], 2)               # 2 : plan v3 (franchises)
             self.assertEqual(info["registration_mode"], "invite")
             self.assertEqual(app.test_client().get("/healthz").status_code, 200)
             again = create_app(env, start_local_client=False)

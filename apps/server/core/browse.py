@@ -5,9 +5,7 @@
 - Fiche d'un anime = la franchise : saisons (TV), OAV / spéciaux, films, chacun par date de sortie.
 - Planning : chaque ligne du planning pointe vers une page de site, donc vers sa franchise.
 
-Transition (jusqu'à l'étape 7) : les clients suivent encore l'ancien catalogue (série / saison).
-Chaque œuvre retrouve sa saison de l'ancien catalogue par son ID AniList (`old_season`), ce qui
-garde « Ajouter à un client » et les pastilles d'état des clients en marche.
+Les clients suivent une franchise ou une œuvre (étape 7) : les ID affichés sont ceux qu'ils gardent.
 """
 from __future__ import annotations
 
@@ -97,10 +95,7 @@ def search(db: Database, query: str = "", limit: int = 48, offset: int = 0, filt
         f"WHERE aw.franchise_id = f.id AND {ADULT_SQL}) AS adult "
         f"{FROM} WHERE {where} ORDER BY {order} LIMIT ? OFFSET ?", (*params, limit, offset))
     total = db.one(f"SELECT COUNT(*) AS n {FROM} WHERE {where}", params)["n"]
-    out = [dict(r) for r in rows]
-    for row in out:
-        row["old_series_ids"] = old_series_ids(db, row["id"])
-    return out, total
+    return [dict(r) for r in rows], total
 
 
 def filtered_ids(db: Database, filters: dict, query: str = "") -> set[int] | None:
@@ -167,8 +162,7 @@ def planning_week(db: Database, langs=(), franchise_ids: set[int] | None = None)
         key = (r["weekday"], r["franchise_id"])
         card = cards.get(key)
         if card is None:
-            card = {**dict(r), "langs": [], "sources": [], "slots": [],
-                    "old_series_ids": old_series_ids(db, r["franchise_id"])}
+            card = {**dict(r), "langs": [], "sources": [], "slots": []}
             cards[key] = card
             days[r["weekday"]].append(card)
         if not card["image_url"] and r["image_url"]:
@@ -223,7 +217,7 @@ def franchise_detail(db: Database, franchise_id: int) -> dict | None:
         langs = _work_langs(db, w["media_id"])
         entries.append({"season": {"id": w["media_id"], "label": label, "kind": w["kind"]},
                         "langs": langs, "episode_count": max((l["episodes"] for l in langs), default=0),
-                        "media": media, "media_title": title, "old": old_season(db, w["media_id"])})
+                        "media": media, "media_title": title})
     sources = db.all(
         "SELECT sp.*, so.name AS source_name, so.base_url FROM site_pages sp JOIN sources so ON so.id = sp.source_id "
         "WHERE sp.franchise_id = ? ORDER BY so.name, sp.id", (franchise_id,))
@@ -251,16 +245,9 @@ def episodes_for(db: Database, media_id: int, lang: str) -> list[dict]:
         "JOIN site_langs sl ON sl.id = lk.site_lang_id AND sl.lang = ? "
         "LEFT JOIN player_urls pu ON pu.episode_id = we.id AND pu.lang = sl.lang "
         "WHERE we.media_id = ? GROUP BY we.id ORDER BY we.number", (lang, media_id))
-    old = old_season(db, media_id)
-    out = []
-    for r in rows:
-        old_episode = db.one("SELECT id FROM episodes WHERE season_id = ? AND number = ?",
-                             (old["season_id"], r["number"])) if old else None
-        out.append({"id": r["id"], "number": r["number"], "links": r["links"], "ready": r["ready"] or 0,
-                    "title": r["title"] or (extra.get(r["number"]) or {}).get("title"),
-                    "thumbnail": (extra.get(r["number"]) or {}).get("thumbnail"),
-                    "old_id": old_episode["id"] if old_episode else None})
-    return out
+    return [{"id": r["id"], "number": r["number"], "links": r["links"], "ready": r["ready"] or 0,
+             "title": r["title"] or (extra.get(r["number"]) or {}).get("title"),
+             "thumbnail": (extra.get(r["number"]) or {}).get("thumbnail")} for r in rows]
 
 
 def airing_works(db: Database, franchise_id: int) -> set[int]:
@@ -269,22 +256,3 @@ def airing_works(db: Database, franchise_id: int) -> set[int]:
         "SELECT DISTINCT ss.media_id FROM planning p JOIN site_pages sp ON sp.id = p.site_page_id "
         "JOIN site_seasons ss ON ss.site_page_id = sp.id JOIN site_langs sl ON sl.site_season_id = ss.id "
         "AND sl.path = p.season_path WHERE sp.franchise_id = ? AND ss.media_id IS NOT NULL", (franchise_id,))}
-
-
-# --- Transition : l'ancien catalogue que suivent encore les clients (jusqu'à l'étape 7) -----------------
-
-def old_season(db: Database, media_id: int) -> dict | None:
-    """Saison de l'ancien catalogue reliée à la même œuvre AniList, avec ses langues."""
-    row = db.one("SELECT id, series_id FROM seasons WHERE anilist_id = ? AND anilist_status IN ('matched', 'manual') "
-                 "AND hidden = 0 ORDER BY id LIMIT 1", (media_id,))
-    if row is None:
-        return None
-    langs = [r["lang"] for r in db.all("SELECT DISTINCT lang FROM source_seasons WHERE season_id = ? ORDER BY lang",
-                                       (row["id"],))]
-    return {"season_id": row["id"], "series_id": row["series_id"], "langs": langs}
-
-
-def old_series_ids(db: Database, franchise_id: int) -> list[int]:
-    return [r["series_id"] for r in db.all(
-        "SELECT DISTINCT s.series_id FROM works w JOIN seasons s ON s.anilist_id = w.media_id "
-        "AND s.anilist_status IN ('matched', 'manual') WHERE w.franchise_id = ?", (franchise_id,))]

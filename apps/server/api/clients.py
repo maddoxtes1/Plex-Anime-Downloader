@@ -62,7 +62,7 @@ def library_lookup():
     ids = (request.get_json(silent=True) or {}).get("anilist_ids")
     if not isinstance(ids, list):
         return jsonify(error="bad_request"), 400
-    return jsonify(series=jobs.library_lookup(db, ids))
+    return jsonify(found=jobs.library_lookup(db, ids))
 
 
 def check_ws_auth():
@@ -150,11 +150,12 @@ def handle_message(db, hub, client, message: dict) -> None:
     elif kind == "subscriptions":
         count = jobs.set_subscriptions(db, client["id"], message["items"])
         sent = jobs.send_jobs(db, hub, client["id"])
-        log.info("Client #%s suit %d saison(s) ; %d épisode(s) prêt(s) envoyé(s)", client["id"], count, sent)
+        log.info("Client #%s suit %d anime(s) ; %d épisode(s) prêt(s) envoyé(s)", client["id"], count, sent)
     elif kind == "link_result":
-        jobs.record_link_result(db, client["id"], message["link_id"], message["ok"])
+        reason = message.get("reason") if isinstance(message.get("reason"), str) else None
+        jobs.record_link_result(db, client["id"], message["link_id"], message["ok"], reason)
     elif kind == "job_status":
-        hub.job_status(client["id"], message)
+        hub.job_status(client["id"], message)       # avec « percent » pendant un téléchargement
     elif kind == "snapshot":
         store_snapshot(db, client["id"], message["version"], message["sealed"])
     elif kind == "pong":

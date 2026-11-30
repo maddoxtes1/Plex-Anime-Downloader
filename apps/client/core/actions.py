@@ -141,16 +141,20 @@ def library_for(config: dict, lang: str, wanted: str | None, kind: str = "tv") -
 
 
 def _watchlist_item(data: dict, config: dict) -> dict:
-    series_id, season_id, lang = data.get("series_id"), data.get("season_id"), data.get("lang")
+    """Plan v3 : une franchise (`media_id` absent : ses saisons TV, + films / OAV si cochés) ou une
+    seule œuvre AniList (`media_id`)."""
+    franchise_id, media_id, lang = data.get("franchise_id"), data.get("media_id"), data.get("lang")
     mode, title = data.get("mode", "auto"), str(data.get("title") or "")[:200]
-    if not isinstance(series_id, int) or not (season_id is None or isinstance(season_id, int)):
+    if not isinstance(franchise_id, int) or not (media_id is None or isinstance(media_id, int)):
         raise ActionError("action.bad_data")
     if lang not in LANGS or mode not in ("auto", "once"):
         raise ActionError("action.bad_data")
     kind = data.get("kind") or "tv"
     if kind not in ("tv", "ova", "film", "special"):
         raise ActionError("action.bad_data")
-    return {"series_id": series_id, "season_id": season_id, "lang": lang, "mode": mode, "title": title,
+    films, ova = data.get("include_films") is True, data.get("include_ova") is True
+    return {"franchise_id": franchise_id, "media_id": media_id, "lang": lang, "mode": mode, "title": title,
+            "include_films": int(films and media_id is None), "include_ova": int(ova and media_id is None),
             "library_folder": library_for(config, lang, data.get("library_folder"), kind)}
 
 
@@ -166,16 +170,14 @@ def _watchlist_add(db: Database, data: dict, member: dict, config: dict) -> str:
 
 
 def _watchlist_put(db: Database, item: dict, added_by: int) -> None:
-    series_id, season_id, lang, mode, title = (item["series_id"], item["season_id"], item["lang"], item["mode"],
-                                               item["title"])
-    library = item["library_folder"]
-    member = {"user_id": added_by}
     db.execute(
-        "INSERT INTO watchlist (series_id, season_id, lang, library_folder, mode, title_cache, added_by, added_at) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(series_id, IFNULL(season_id, 0), library_folder) "
-        "DO UPDATE SET lang = excluded.lang, mode = excluded.mode, "
-        "title_cache = excluded.title_cache",
-        (series_id, season_id, lang, library, mode, title, member["user_id"], int(time.time())))
+        "INSERT INTO watchlist (franchise_id, media_id, lang, library_folder, mode, title_cache, include_films, "
+        "include_ova, added_by, added_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+        "ON CONFLICT(franchise_id, IFNULL(media_id, 0), library_folder) DO UPDATE SET lang = excluded.lang, "
+        "mode = excluded.mode, title_cache = excluded.title_cache, include_films = excluded.include_films, "
+        "include_ova = excluded.include_ova",
+        (item["franchise_id"], item["media_id"], item["lang"], item["library_folder"], item["mode"], item["title"],
+         item.get("include_films", 0), item.get("include_ova", 0), added_by, int(time.time())))
 
 
 def _watchlist_remove(db: Database, data: dict, member: dict, config: dict) -> None:
@@ -209,9 +211,9 @@ def _config_set(db: Database, data: dict, member: dict, config: dict) -> None:
 
 def _request_approve(db: Database, data: dict, member: dict, config: dict) -> None:
     row = members_mod.decide_request(db, member, data.get("id"), approve=True)
-    _watchlist_put(db, {"series_id": row["series_id"], "season_id": row["season_id"], "lang": row["lang"],
-                        "mode": row["mode"], "title": row["title_cache"], "library_folder": row["library_folder"]},
-                   row["user_id"])
+    _watchlist_put(db, {"franchise_id": row["franchise_id"], "media_id": row["media_id"], "lang": row["lang"],
+                        "mode": row["mode"], "title": row["title_cache"], "library_folder": row["library_folder"],
+                        "include_films": row["include_films"], "include_ova": row["include_ova"]}, row["user_id"])
 
 
 def _request_refuse(db: Database, data: dict, member: dict, config: dict) -> None:
@@ -247,5 +249,6 @@ APPLY = {"watchlist.add": _watchlist_add, "watchlist.remove": _watchlist_remove,
 
 
 def subscriptions(db: Database) -> list[dict]:
-    return [{"series_id": r["series_id"], "season_id": r["season_id"], "lang": r["lang"], "mode": r["mode"]}
-            for r in db.all("SELECT series_id, season_id, lang, mode FROM watchlist")]
+    return [{"franchise_id": r["franchise_id"], "media_id": r["media_id"], "lang": r["lang"], "mode": r["mode"],
+             "include_films": bool(r["include_films"]), "include_ova": bool(r["include_ova"])}
+            for r in db.all("SELECT franchise_id, media_id, lang, mode, include_films, include_ova FROM watchlist")]
