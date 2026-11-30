@@ -1,0 +1,105 @@
+# Plex Anime Downloader v2 : serveur + client (mode both) et 3 sorties réseau.
+#
+#   cp docker-compose.example.yml docker-compose.yml
+#   cp .env.example .env          # puis remplir .env (VPN, chemins, PUID/PGID)
+#   docker compose up -d --build
+#   docker compose logs app       # le code de setup du compte admin s'affiche ici
+#
+# Chaque sortie = un Gluetun (une IP VPN) + un Flaresolverr qui passe par lui.
+#   - Flaresolverr  http://gluetun-N:8191 : pages des sites (crawlers de catalogue, lecteur FrAnime)
+#   - Proxy HTTP    http://gluetun-N:8888 : liens des épisodes (crawlers de liens)
+# Elles sont ajoutées toutes seules au premier démarrage (FLARESOLVERR_URLS / PROXY_URLS) et
+# réparties sur les crawlers. Ensuite tout se règle dans le site : Admin -> Sorties réseau / Crawlers.
+# Chaque Flaresolverr lance un Chrome : compte ~400 Mo de RAM par sortie.
+
+x-gluetun: &gluetun
+  image: qmcgaw/gluetun:latest
+  cap_add:
+    - NET_ADMIN
+  devices:
+    - /dev/net/tun:/dev/net/tun
+  restart: unless-stopped
+
+x-gluetun-env: &gluetun-env
+  VPN_SERVICE_PROVIDER: ${VPN_SERVICE_PROVIDER}
+  VPN_TYPE: wireguard
+  HTTPPROXY: "on"                   # proxy HTTP sur :8888 pour les crawlers de liens
+  TZ: ${TZ:-Europe/Paris}
+
+x-flaresolverr: &flaresolverr
+  image: ghcr.io/flaresolverr/flaresolverr:latest
+  environment:
+    LOG_LEVEL: info
+    TZ: ${TZ:-Europe/Paris}
+  restart: unless-stopped
+
+services:
+  app:
+    build: .
+    image: plex-anime-downloader:v2
+    environment:
+      MODE: both                    # site + client de téléchargement dans le même conteneur
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
+      TZ: ${TZ:-Europe/Paris}
+      PUID: ${PUID:-1000}           # propriétaire des fichiers rangés dans Plex
+      PGID: ${PGID:-1000}
+      FLARESOLVERR_URLS: http://gluetun-1:8191,http://gluetun-2:8191,http://gluetun-3:8191
+      PROXY_URLS: http://gluetun-1:8888,http://gluetun-2:8888,http://gluetun-3:8888
+      # TRUST_PROXY: "1"            # seulement derrière un tunnel / reverse proxy (Cloudflare, Caddy…)
+    ports:
+      - "8080:8080"
+    volumes:
+      - ${DATA_PATH:-./data}:/data  # base, réglages, logs, téléchargements en cours
+      - ${PLEX_PATH}:/plex          # dossier qui contient tes bibliothèques Plex (un sous-dossier chacune)
+    depends_on:
+      gluetun-1:
+        condition: service_healthy
+    restart: unless-stopped
+
+  gluetun-1:
+    <<: *gluetun
+    environment:
+      <<: *gluetun-env
+      WIREGUARD_PRIVATE_KEY: ${WG_KEY_1}
+      WIREGUARD_ADDRESSES: ${WG_ADDRESSES_1}
+      SERVER_COUNTRIES: ${COUNTRY_1:-France}
+    volumes:
+      - ./gluetun/1:/gluetun
+  flaresolverr-1:
+    <<: *flaresolverr
+    network_mode: "service:gluetun-1"
+    depends_on:
+      gluetun-1:
+        condition: service_healthy
+
+  gluetun-2:
+    <<: *gluetun
+    environment:
+      <<: *gluetun-env
+      WIREGUARD_PRIVATE_KEY: ${WG_KEY_2}
+      WIREGUARD_ADDRESSES: ${WG_ADDRESSES_2}
+      SERVER_COUNTRIES: ${COUNTRY_2:-Belgium}
+    volumes:
+      - ./gluetun/2:/gluetun
+  flaresolverr-2:
+    <<: *flaresolverr
+    network_mode: "service:gluetun-2"
+    depends_on:
+      gluetun-2:
+        condition: service_healthy
+
+  gluetun-3:
+    <<: *gluetun
+    environment:
+      <<: *gluetun-env
+      WIREGUARD_PRIVATE_KEY: ${WG_KEY_3}
+      WIREGUARD_ADDRESSES: ${WG_ADDRESSES_3}
+      SERVER_COUNTRIES: ${COUNTRY_3:-Switzerland}
+    volumes:
+      - ./gluetun/3:/gluetun
+  flaresolverr-3:
+    <<: *flaresolverr
+    network_mode: "service:gluetun-3"
+    depends_on:
+      gluetun-3:
+        condition: service_healthy

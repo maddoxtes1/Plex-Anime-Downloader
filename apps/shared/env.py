@@ -43,6 +43,9 @@ class Env:
     trust_proxy: bool
     log_level: str
     threads: int
+    # Sorties ajoutées toutes seules au démarrage (compose d'exemple, phase 12). Vide = rien.
+    flaresolverr_urls: tuple[str, ...] = ()
+    proxy_urls: tuple[str, ...] = ()
 
     @property
     def runs_server(self) -> bool:
@@ -84,6 +87,12 @@ class Env:
         return not (local or private)
 
 
+def _list(value: str | None) -> tuple[str, ...]:
+    """Liste séparée par des virgules ou des espaces, sans doublons."""
+    items = (value or "").replace(",", " ").split()
+    return tuple(dict.fromkeys(items))
+
+
 def load_env(environ: dict[str, str] | None = None) -> Env:
     e = os.environ if environ is None else environ
 
@@ -112,4 +121,6 @@ def load_env(environ: dict[str, str] | None = None) -> Env:
         trust_proxy=_bool(e.get("TRUST_PROXY")),
         log_level=log_level,
         threads=_int("THREADS", e.get("THREADS"), 64, 4, 512),
+        flaresolverr_urls=_list(e.get("FLARESOLVERR_URLS")),
+        proxy_urls=_list(e.get("PROXY_URLS")),
     )

@@ -94,6 +94,8 @@ def create_app(env: Env | None = None, start_local_client: bool = True,
         return _time.strftime("%Y-%m-%d %H:%M", _time.localtime(int(ts))) if ts else ""
 
     from apps.server.core.egress import DEFAULT_IP_CHECK_URL, EgressMonitor
+    from apps.server.core.bootstrap import seed_network
+    seed_network(app.config["DB"], env)
     if start_background:
         monitor = EgressMonitor(app.config["DB"], ip_check_url=get_setting(app.config["DB"], "ip_check_url", DEFAULT_IP_CHECK_URL))
         monitor.start()

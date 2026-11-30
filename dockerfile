@@ -6,10 +6,12 @@ ENV PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
     DATA=/data \
     PLEX=/plex \
-    MODE=client
+    MODE=client \
+    TZ=Europe/Paris
 
+# tzdata : sans lui, TZ est ignoré (jour du planning, horaire de téléchargement).
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ffmpeg \
+ && apt-get install -y --no-install-recommends ffmpeg tzdata \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
@@ -29,8 +31,12 @@ USER app
 CMD ["python", "-m", "unittest", "discover", "-s", "tests", "-t", ".", "-v"]
 
 # --- Image finale
+# Démarre en root le temps d'appliquer PUID / PGID, puis tourne en « app » (docker-entrypoint.sh).
 FROM base AS runtime
-USER app
+COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+RUN sed -i 's/\r$//' /usr/local/bin/docker-entrypoint.sh && chmod 755 /usr/local/bin/docker-entrypoint.sh
 VOLUME ["/data", "/plex"]
 EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 CMD ["python", "main.py", "--healthcheck"]
+ENTRYPOINT ["docker-entrypoint.sh"]
 CMD ["python", "main.py"]
