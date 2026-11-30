@@ -284,7 +284,7 @@ def planning_week(db: Database, indexed_only: bool = True, langs=(), series_ids:
     for r in rows:
         if indexed_only and r["series_id"] is None:
             continue          # pas encore indexé : gardé en base, affiché dès qu'il l'est (D37)
-        if langs and r["lang"] not in langs:
+        if langs and r["lang"] not in expand_langs(langs):
             continue
         if series_ids is not None and r["series_id"] not in series_ids:
             continue
@@ -316,6 +316,16 @@ STATUSES = {"releasing": ("RELEASING",), "finished": ("FINISHED",), "upcoming": 
 DECADES = {"2020": (2020, 2029), "2010": (2010, 2019), "2000": (2000, 2009), "1990": (1990, 1999),
            "older": (0, 1989)}
 MAX_GENRES = 8
+# Un seul tag pour les variantes d'une langue : VF1 / VF2 = autre doublage, mais toujours de la VF.
+LANG_GROUPS = {"vf": ("vf", "vf1", "vf2")}
+
+
+def lang_group(lang: str) -> str:
+    return next((root for root, members in LANG_GROUPS.items() if lang in members), lang)
+
+
+def expand_langs(langs) -> tuple[str, ...]:
+    return tuple(dict.fromkeys(m for lang in langs for m in LANG_GROUPS.get(lang, (lang,))))
 _LANG = re.compile(r"^[a-z0-9]{1,8}$")
 
 
@@ -344,7 +354,7 @@ def _series_filter(filters: dict, query: str = "") -> tuple[str, list]:
         where += " AND s.title_norm LIKE ?"
         params.append(f"%{norm}%")
     kinds = [k for t in filters.get("types", ()) for k in TYPES[t]]
-    langs = list(filters.get("langs", ()))
+    langs = list(expand_langs(filters.get("langs", ())))
     if kinds or langs:
         # Une même saison qui a la catégorie ET la langue (« un film en VF »).
         cond = [visible_season("fk")]
@@ -423,10 +433,11 @@ def tag_counts(db: Database, ttl: int = 600) -> dict:
         "SELECT j.value AS name, COUNT(DISTINCT g.series_id) AS n FROM seasons g "
         "JOIN anilist_media m ON m.id = g.anilist_id, json_each(m.genres) j "
         f"WHERE {visible_season('g')} AND g.series_id IN ({visible}) GROUP BY j.value ORDER BY n DESC, j.value")
-    langs = db.all(
-        "SELECT ss.lang AS name, COUNT(DISTINCT k.series_id) AS n FROM seasons k "
-        f"JOIN source_seasons ss ON ss.season_id = k.id WHERE {visible_season('k')} AND k.series_id IN ({visible}) "
-        "GROUP BY ss.lang ORDER BY n DESC")
+    lang_series: dict[str, set] = {}
+    for r in db.all("SELECT DISTINCT ss.lang, k.series_id FROM seasons k JOIN source_seasons ss ON ss.season_id = k.id "
+                    f"WHERE {visible_season('k')} AND k.series_id IN ({visible})"):
+        lang_series.setdefault(lang_group(r["lang"]), set()).add(r["series_id"])   # VF1 / VF2 comptent en VF
+    langs = [{"name": name, "n": len(ids)} for name, ids in sorted(lang_series.items(), key=lambda kv: -len(kv[1]))]
     sources = db.all(
         "SELECT so.name AS name, COUNT(DISTINCT se.series_id) AS n FROM source_entries se "
         f"JOIN sources so ON so.id = se.source_id WHERE se.crawl_status != 'gone' AND se.series_id IN ({visible}) "

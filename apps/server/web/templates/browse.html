@@ -38,8 +38,17 @@
       {{ group("type", t("browse.type"), "tag",
                [("tv", none, t("browse.type.tv"), "tv"), ("film", none, t("browse.type.film"), "film")], filters.types) }}
 
-      {% set langs = [] %}{% for v, n, label in tags.langs %}{% set _ = langs.append((v, n, label, "")) %}{% endfor %}
-      {% if langs %}{{ group("lang", t("browse.lang"), "lang", langs, filters.langs) }}{% endif %}
+      {% if tags.langs %}
+      <fieldset class="tag-group">
+        <legend>{{ icon("lang") }}{{ t("browse.lang") }}</legend>
+        <div class="tag-chips">
+          {% for value, n, label, desc in tags.langs %}
+          <label class="tag-chip" {% if desc %}title="{{ desc }}"{% endif %}><input type="checkbox" name="lang" value="{{ value }}" {% if value in filters.langs %}checked{% endif %}>
+            <span>{{ label }} <small class="chip-count">{{ n }}</small></span></label>
+          {% endfor %}
+        </div>
+      </fieldset>
+      {% endif %}
 
       {{ group("status", t("browse.status"), "broadcast",
                [("releasing", none, t("browse.status.releasing"), ""), ("finished", none, t("browse.status.finished"), ""),

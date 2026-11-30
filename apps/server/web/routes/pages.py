@@ -98,6 +98,8 @@ def catalogue():
     label = lambda prefix, name: labels.get(f"{prefix}.{name}", name.upper() if prefix == "lang" else name)
     choices = {key: [(name, n, label(prefix, name)) for name, n in tags[key]]
                for key, prefix in (("genres", "genre"), ("langs", "lang"), ("sources", "source"))}
+    # Langues : sigle seul, la description s'affiche au survol.
+    choices["langs"] = [(name, n, label_, labels.get(f"lang.desc.{name}", "")) for name, n, label_ in choices["langs"]]
     return render_template("browse.html", partial=partial, tags=choices, **context)
 
 

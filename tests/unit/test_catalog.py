@@ -329,6 +329,17 @@ class CataloguePagesTest(unittest.TestCase):
         html = self.http.get("/catalogue").get_data(as_text=True)
         self.assertIn('name="lang" value="vostfr"', html)
         self.assertNotIn('value="ova"', html)
+        # VF1 / VF2 : un autre doublage, rangé sous le tag VF (pas de tag à part).
+        db.execute("UPDATE source_seasons SET lang = 'vf1' WHERE lang = 'vf' AND season_id IN "
+                   "(SELECT id FROM seasons WHERE series_id = ?)", (alpha,))
+        db.execute("UPDATE source_seasons SET lang = 'vf2' WHERE lang = 'vostfr' AND season_id IN "
+                   "(SELECT id FROM seasons WHERE series_id = ?)", (alpha,))
+        self.assertIn("Alpha Show", get("lang=vf"))
+        cat._tags_cache["value"] = None
+        html = self.http.get("/catalogue").get_data(as_text=True)
+        self.assertNotIn('value="vf1"', html)
+        self.assertNotIn('value="vf2"', html)
+        self.assertIn('title="Version française', html)
         self.assertIn('name="decade"', html)
 
     def test_unindexed_is_hidden(self):
