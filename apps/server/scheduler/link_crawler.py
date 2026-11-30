@@ -12,7 +12,7 @@ import time
 from typing import Callable
 
 from apps.server.core import egress as eg
-from apps.server.core import links
+from apps.server.core import catalog, links, resolve
 from apps.server.core import proxies
 from apps.shared.db import Database
 from apps.shared.log import get_logger
@@ -91,13 +91,19 @@ class LinkCrawler:
         if resolver is None:
             return "unsupported"
 
-        link = links.claim(self.db, row["source_id"], self.crawler_id)
+        # Plan v3 : la nouvelle file d'abord ; l'ancienne seulement quand la nouvelle est vide
+        # (pendant la transition, chaque URL trouvée sert aussi à l'ancien catalogue).
+        link = resolve.claim(self.db, row["source_id"], self.crawler_id)
+        new_queue = link is not None
+        if link is None:
+            link = links.claim(self.db, row["source_id"], self.crawler_id)
         if link is None:
             return "idle"
+        queue = _NewQueue(self.db, row["source_id"], link) if new_queue else _OldQueue(self.db, link)
         try:
             url = resolver.resolve(link)
         except links.RateLimited as exc:
-            links.release(self.db, link["id"])
+            queue.release()
             self.slowdown = min(self.slowdown * 2, MAX_SLOWDOWN)
             self.strikes += 1
             log.warning("[%s] limité par le site, pause %s s (ralenti x%g)", row["source_name"],
@@ -108,7 +114,7 @@ class LinkCrawler:
             return "rate_limited"
         except links.SolverBlocked as exc:
             # Cloudflare pas passé sur watch2 : c'est la sortie Flaresolverr qui est en cause.
-            links.release(self.db, link["id"])
+            queue.release()
             chosen = self._solver_egress(row)
             if chosen is not None:
                 eg.record_failure(self.db, chosen["id"], banned=True)
@@ -116,7 +122,7 @@ class LinkCrawler:
             self._sleep(RATE_LIMIT_WAIT)
             return "egress_blocked"
         except links.Blocked as exc:
-            links.release(self.db, link["id"])
+            queue.release()
             self.strikes += 1
             log.warning("[%s] bloqué (%s)", row["source_name"], exc)
             if self.strikes >= BANNED_AFTER:
@@ -124,16 +130,16 @@ class LinkCrawler:
             self._sleep(RATE_LIMIT_WAIT)
             return "blocked"
         except links.NetworkError as exc:
-            links.release(self.db, link["id"], delay=60)
+            queue.release(delay=60)
             log.warning("[%s] réseau : %s", row["source_name"], exc)
             self._sleep(RATE_LIMIT_WAIT)
             return "network"
         except links.LinkError as exc:
-            result = links.mark_failed(self.db, link["id"], str(exc))
+            result = queue.failed(str(exc))
             self.strikes = 0
             self._pause()
             return f"failed_{result}"
-        result = links.mark_ok(self.db, link["id"], url)
+        result = queue.ok(url)
         self.strikes = 0
         self.slowdown = max(1.0, self.slowdown * 0.9)   # on réaccélère doucement
         self._pause()
@@ -151,3 +157,37 @@ class LinkCrawler:
                 return
             if result in ("disabled", "no_egress", "proxy_unavailable", "egress_unavailable", "unsupported", "idle"):
                 self._sleep(IDLE_WAIT)
+
+
+class _OldQueue:
+    """Ancienne file (`episode_links`), le temps de la transition vers le plan v3."""
+
+    def __init__(self, db: Database, link):
+        self.db, self.id = db, link["id"]
+
+    def release(self, delay: int = 0) -> None:
+        links.release(self.db, self.id, delay=delay)
+
+    def failed(self, error: str) -> str:
+        return links.mark_failed(self.db, self.id, error)
+
+    def ok(self, url: str) -> str:
+        return links.mark_ok(self.db, self.id, url)
+
+
+class _NewQueue:
+    """File du plan v3 (`resolve_queue`). Une URL trouvée sert aussi à l'ancien catalogue."""
+
+    def __init__(self, db: Database, source_id: int, link):
+        self.db, self.source_id, self.link = db, source_id, link
+
+    def release(self, delay: int = 0) -> None:
+        resolve.release(self.db, self.link["id"], delay=delay)
+
+    def failed(self, error: str) -> str:
+        return resolve.mark_failed(self.db, self.link["id"], error)
+
+    def ok(self, url: str) -> str:
+        result = resolve.mark_ok(self.db, self.link["id"], url)
+        catalog.mark_old_links_resolved(self.db, self.source_id, self.link["season_path"], self.link["link_key"], url)
+        return result

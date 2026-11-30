@@ -95,7 +95,7 @@ class ParseTest(unittest.TestCase):
         self.assertEqual(fr.slugify("Ranma1/2 (2024)"), "ranma12-2024")
         self.assertEqual(fr.slugify("Shinja Zero no Megami-sama"), "shinja-zero-no-megamisama")
 
-    def test_series_keeps_tv_seasons_and_readable_players(self):
+    def test_series_keeps_tv_seasons_and_all_players(self):
         details = fr.parse_series(ANIMES[0])
         self.assertEqual(details.key, "13209")
         self.assertEqual([(s.kind, s.number, s.index, s.lang) for s in details.seasons],
@@ -106,10 +106,11 @@ class ParseTest(unittest.TestCase):
         page = fr.parse_season_lang(ANIMES[0], details.seasons[0], "vostfr")
         self.assertEqual(page.available_langs, ["vostfr", "vf"])
         self.assertEqual(page.path, "/anime/black-clover?s=1&lang=vo&anime_id=13209")
-        # filemoon ignoré (mp4mdl ne le lit pas) ; l'index du lecteur reste celui de l'API.
-        self.assertEqual([r.link_key for r in page.episodes[0]],
-                         ["/api/anime/13209/0/0/vo/1", "/api/anime/13209/0/0/vo/2"])
-        self.assertEqual(page.episodes[0][0].host, "video.sibnet.ru")
+        # Plan v3 : filemoon gardé (mp4mdl ne le lit pas, il ne sera pas envoyé) ; l'index du lecteur
+        # reste celui de l'API.
+        self.assertEqual([(r.link_key, r.host) for r in page.episodes[0]],
+                         [("/api/anime/13209/0/0/vo/0", "filemoon"), ("/api/anime/13209/0/0/vo/1", "video.sibnet.ru"),
+                          ("/api/anime/13209/0/0/vo/2", page.episodes[0][2].host)])
         vf = fr.parse_season_lang(ANIMES[0], details.seasons[0], "vf")
         self.assertEqual(vf.episode_count, 1)                  # l'épisode 2 n'existe pas en VF
         [ova] = fr.parse_series(ANIMES[1]).seasons

@@ -1,0 +1,93 @@
+"""Plan v3 : file de résolution des liens (§ 4 bis).
+
+Une seule place par lien du site. Ordre : les liens jamais résolus (nouveaux épisodes) d'abord,
+puis les revérifications, chacun par ordre d'arrivée dans la file. Les liens d'un épisode suivi
+par un client passent devant les autres dans chaque groupe.
+"""
+from __future__ import annotations
+
+import time
+
+from apps.server.core import sites
+from apps.shared.db import Database
+
+LOCK_TTL = 10 * 60
+MAX_ATTEMPTS = 5
+RETRY_BASE = 5 * 60
+RETRY_MAX = 24 * 3600
+
+
+def claim(db: Database, source_id: int, crawler_id: int, now: int | None = None):
+    """Réserve le prochain lien de cette source. Retourne une ligne avec les champs dont les
+    résolveurs ont besoin (`link_key`, `jeton`, `season_path`, `source_key`, `host`), ou None."""
+    now = int(time.time()) if now is None else now
+    with db.transaction():
+        row = db.one(
+            "SELECT q.link_key_id FROM resolve_queue q JOIN link_keys lk ON lk.id = q.link_key_id "
+            "JOIN site_langs sl ON sl.id = lk.site_lang_id JOIN site_seasons ss ON ss.id = sl.site_season_id "
+            "JOIN site_pages sp ON sp.id = ss.site_page_id "
+            "WHERE sp.source_id = ? AND q.next_try_at <= ? AND (q.locked_by IS NULL OR q.locked_at < ?) "
+            "ORDER BY q.first_time DESC, "
+            "EXISTS (SELECT 1 FROM client_follows cf JOIN works w ON w.media_id = ss.media_id "
+            "WHERE cf.lang = sl.lang AND (cf.media_id = w.media_id OR cf.franchise_id = w.franchise_id)) DESC, "
+            "q.queued_at, q.link_key_id LIMIT 1",
+            (source_id, now, now - LOCK_TTL))
+        if row is None:
+            return None
+        db.execute("UPDATE resolve_queue SET locked_by = ?, locked_at = ? WHERE link_key_id = ?",
+                   (crawler_id, now, row["link_key_id"]))
+    return db.one(
+        "SELECT lk.id, lk.key AS link_key, lk.host, lk.url AS previous_url, lk.episode_id, sl.lang, sl.jeton, "
+        "sl.path AS season_path, sp.key AS source_key, q.attempts, q.first_time FROM link_keys lk "
+        "JOIN resolve_queue q ON q.link_key_id = lk.id JOIN site_langs sl ON sl.id = lk.site_lang_id "
+        "JOIN site_seasons ss ON ss.id = sl.site_season_id JOIN site_pages sp ON sp.id = ss.site_page_id "
+        "WHERE lk.id = ?", (row["link_key_id"],))
+
+
+def mark_ok(db: Database, key_id: int, url: str, now: int | None = None) -> str:
+    """URL trouvée : ajoutée si nouvelle pour cet épisode (une URL connue garde sa note).
+    Retourne 'new' (URL ajoutée), 'same' (déjà connue) ou 'waiting' (saison pas encore reconnue)."""
+    now = int(time.time()) if now is None else now
+    with db.transaction():
+        db.execute("UPDATE link_keys SET url = ?, resolved_at = ? WHERE id = ?", (url, now, key_id))
+        db.execute("DELETE FROM resolve_queue WHERE link_key_id = ?", (key_id,))
+        key = db.one("SELECT episode_id FROM link_keys WHERE id = ?", (key_id,))
+        if key is None or key["episode_id"] is None:
+            return "waiting"
+        before = db.one("SELECT COUNT(*) AS n FROM player_urls WHERE episode_id = ?", (key["episode_id"],))["n"]
+        sites._attach_url(db, key_id, now)
+        after = db.one("SELECT COUNT(*) AS n FROM player_urls WHERE episode_id = ?", (key["episode_id"],))["n"]
+    return "new" if after > before else "same"
+
+
+def mark_failed(db: Database, key_id: int, error: str, now: int | None = None) -> str:
+    """Le lien ne se résout pas. Après MAX_ATTEMPTS, il sort de la file (il reviendra au prochain
+    scan) ; ses URL déjà trouvées restent envoyées."""
+    now = int(time.time()) if now is None else now
+    row = db.one("SELECT attempts FROM resolve_queue WHERE link_key_id = ?", (key_id,))
+    attempts = (row["attempts"] if row else 0) + 1
+    if attempts >= MAX_ATTEMPTS:
+        db.execute("DELETE FROM resolve_queue WHERE link_key_id = ?", (key_id,))
+        return "dropped"
+    wait = min(RETRY_BASE * 2 ** (attempts - 1), RETRY_MAX)
+    db.execute("UPDATE resolve_queue SET attempts = ?, next_try_at = ?, last_error = ?, locked_by = NULL "
+               "WHERE link_key_id = ?", (attempts, now + wait, error[:200], key_id))
+    return "retry"
+
+
+def release(db: Database, key_id: int, delay: int = 0, now: int | None = None) -> None:
+    now = int(time.time()) if now is None else now
+    db.execute("UPDATE resolve_queue SET locked_by = NULL, next_try_at = ? WHERE link_key_id = ?",
+               (now + delay, key_id))
+
+
+def progress(db: Database, source_id: int | None = None) -> dict:
+    where, params = "", ()
+    if source_id is not None:
+        where = ("WHERE q.link_key_id IN (SELECT lk.id FROM link_keys lk JOIN site_langs sl ON sl.id = lk.site_lang_id "
+                 "JOIN site_seasons ss ON ss.id = sl.site_season_id JOIN site_pages sp ON sp.id = ss.site_page_id "
+                 "WHERE sp.source_id = ?)")
+        params = (source_id,)
+    row = db.one(f"SELECT COUNT(*) AS queued, IFNULL(SUM(q.first_time), 0) AS new FROM resolve_queue q {where}",
+                 params)
+    return {"queued": row["queued"], "new": row["new"], "recheck": row["queued"] - row["new"]}

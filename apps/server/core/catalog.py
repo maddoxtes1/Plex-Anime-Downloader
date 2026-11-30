@@ -8,6 +8,7 @@ import unicodedata
 
 from apps.server.scrapers.base import PlanningItem, SeasonLangPage, SeasonRef, SeriesDetails
 from apps.shared.db import Database
+from apps.shared.hosts import is_supported_host
 
 
 # --- Règle « affichable » (D38) ---------------------------------------------------------
@@ -183,6 +184,8 @@ def store_season_lang(db: Database, series_id: int, entry_id: int, season: Seaso
             episode_id = db.one("SELECT id FROM episodes WHERE season_id = ? AND number = ?",
                                 (season_id, number))["id"]
             for ref in refs:
+                if not is_supported_host(ref.host):
+                    continue                 # l'ancien catalogue ne garde que les lecteurs lisibles (D5)
                 seen.append(ref.link_key)
                 db.execute(
                     "INSERT INTO episode_links (episode_id, source_season_id, lang, host, link_key, created_at) "
@@ -208,6 +211,28 @@ def store_season_lang(db: Database, series_id: int, entry_id: int, season: Seaso
                 (source_season_id,),
             ).rowcount
     return stats
+
+
+def old_url_finder(db: Database, entry_id: int, path: str):
+    """Plan v3, transition : URL déjà résolue dans l'ancien catalogue pour un lien de cette page
+    (évite de redemander au site les liens déjà connus)."""
+    def find(link_key: str):
+        row = db.one("SELECT el.url FROM episode_links el JOIN source_seasons ss ON ss.id = el.source_season_id "
+                     "WHERE ss.source_entry_id = ? AND ss.path = ? AND el.link_key = ? AND el.url IS NOT NULL",
+                     (entry_id, path, link_key))
+        return row["url"] if row else None
+    return find
+
+
+def mark_old_links_resolved(db: Database, source_id: int, season_path: str, link_key: str, url: str) -> int:
+    """Plan v3, transition : une URL trouvée par la nouvelle file sert aussi à l'ancien catalogue."""
+    rows = db.all("SELECT el.id FROM episode_links el JOIN source_seasons ss ON ss.id = el.source_season_id "
+                  "JOIN source_entries se ON se.id = ss.source_entry_id "
+                  "WHERE se.source_id = ? AND ss.path = ? AND el.link_key = ?", (source_id, season_path, link_key))
+    from apps.server.core import links
+    for row in rows:
+        links.mark_ok(db, row["id"], url)
+    return len(rows)
 
 
 def drop_if_empty(db: Database, series_id: int) -> bool:

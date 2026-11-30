@@ -24,7 +24,6 @@ from apps.server.scrapers.base import (
     CatalogItem, CatalogPage, EpisodeLinkRef, PlanningItem, SeasonLangPage, SeasonRef,
     SeriesDetails, Source,
 )
-from apps.shared.hosts import MP4MDL_HOSTS
 
 _SLUG = re.compile(r"/catalogue/([a-z0-9][a-z0-9\-]*)/?", re.I)
 _SEASON = re.compile(r"^(saison|oav|ova|film|special|speciaux)s?(\d*)(?:-(\d+))?$", re.I)
@@ -182,8 +181,7 @@ def parse_season_page(html: str, path: str, lang: str) -> SeasonLangPage:
             link_id = entry.split(":", 1)[-1].strip()
             domains = meta.get(link_id)
             host = domains[0].lower() if isinstance(domains, list) and domains else ""
-            if host not in MP4MDL_HOSTS:
-                continue  # D5 : seulement les lecteurs que mp4mdl sait lire
+            # Plan v3 : on garde tous les lecteurs ; seuls ceux que mp4mdl lit sont envoyés aux clients.
             if all(ref.link_key != link_id for ref in episodes[index]):
                 episodes[index].append(EpisodeLinkRef(link_key=link_id, host=host))
     # Les épisodes sans aucun lecteur lisible restent (liste vide) : la numérotation ne bouge pas.

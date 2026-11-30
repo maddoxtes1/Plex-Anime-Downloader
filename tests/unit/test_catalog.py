@@ -99,7 +99,12 @@ class ParserTest(unittest.TestCase):
         page = asm.parse_season_page(fixture("season.html"), "/catalogue/x/saison1/vostfr", "vostfr")
         self.assertEqual(page.available_langs, ["vostfr", "vf"])
         self.assertEqual(page.jeton, "jeton-de-test")
-        self.assertEqual([[r.link_key for r in ep] for ep in page.episodes], [["101", "201"], ["102"], ["103", "203"]])
+        # Plan v3 : tous les lecteurs sont gardés (301-303 = lecteur que mp4mdl ne lit pas).
+        self.assertEqual([[r.link_key for r in ep] for ep in page.episodes],
+                         [["101", "201", "301"], ["102", "302"], ["103", "203", "303"]])
+        from apps.shared.hosts import is_supported_host
+        self.assertEqual([[r.link_key for r in ep if is_supported_host(r.host)] for ep in page.episodes],
+                         [["101", "201"], ["102"], ["103", "203"]])
         empty = asm.parse_season_page(fixture("season_empty.html"), "/x", "vostfr")
         self.assertEqual(empty.episode_count, 0)
 

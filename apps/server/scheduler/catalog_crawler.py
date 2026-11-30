@@ -17,6 +17,7 @@ from typing import Callable
 
 from apps.server.core import catalog
 from apps.server.core import egress as eg
+from apps.server.core import sites
 from apps.server.scrapers.base import (
     BlockedError, CatalogItem, DirectFetcher, FetchError, FlaresolverrFetcher, NotFoundError, Pacer,
     SeasonLangPage, SeriesDetails, Source,
@@ -191,6 +192,8 @@ class CatalogCrawler:
             return
         series_id, entry_id = catalog.upsert_series(self.db, row["source_id"], details)
         catalog.link_planning_entries(self.db, row["source_id"], details.key, entry_id)
+        # Plan v3 : on range aussi la page dans les nouvelles tables (à côté de l'ancien catalogue).
+        page_id = sites.store_page(self.db, row["source_id"], details)
 
         offsets: dict[tuple[int, str], int] = {}   # (saison, langue) -> épisodes des parties précédentes
         total_links = 0
@@ -208,9 +211,12 @@ class CatalogCrawler:
                         pages.append(source.season_lang(season, lang))
                     except NotFoundError:
                         continue
+            site_season_id = sites.store_season(self.db, page_id, season)
             for page in pages:
                 if page.episode_count == 0:
                     continue                         # langue annoncée mais vide
+                sites.store_lang(self.db, site_season_id, page,
+                                 known_url=catalog.old_url_finder(self.db, entry_id, page.path))
                 key = (season.number, page.lang)
                 offset = offsets.get(key, 0) if season.part > 1 else 0
                 stats = catalog.store_season_lang(self.db, series_id, entry_id, season, page, offset)

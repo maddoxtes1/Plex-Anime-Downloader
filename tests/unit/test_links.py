@@ -84,6 +84,26 @@ class LinksTest(unittest.TestCase):
     def link(self, link_id):
         return self.db.one("SELECT * FROM episode_links WHERE id = ?", (link_id,))
 
+    def test_new_queue_first_and_feeds_old_catalogue(self):
+        """Plan v3, transition : la nouvelle file passe avant l'ancienne ; l'URL trouvée sert aux deux."""
+        from apps.server.core import sites
+        from apps.server.scrapers.base import EpisodeLinkRef, SeasonLangPage, SeasonRef, SeriesDetails
+        page_id = sites.store_page(self.db, 1, SeriesDetails(key="a", title="A", path="/catalogue/a/", seasons=[]))
+        season_id = sites.store_season(self.db, page_id, SeasonRef(label="S1", path="/catalogue/a/saison1",
+                                                                   lang="vostfr", number=1))
+        sites.store_lang(self.db, season_id, SeasonLangPage(
+            lang="vostfr", path="/catalogue/a/saison1/vostfr", available_langs=["vostfr"], jeton="JET",
+            episodes=[[EpisodeLinkRef(link_key="102", host="video.sibnet.ru")]]))
+        crawler, _ = self.crawler(["https://video.sibnet.ru/shell.php?videoid=2",
+                                   "https://video.sibnet.ru/shell.php?videoid=1"])
+        self.assertEqual(crawler.step(), "waiting")              # nouvelle file (saison pas encore reconnue)
+        self.assertEqual(self.db.one("SELECT url FROM link_keys WHERE key = '102'")["url"],
+                         "https://video.sibnet.ru/shell.php?videoid=2")
+        self.assertEqual(self.link(self.links[1])["status"], "ok")      # l'ancien catalogue en profite
+        self.assertEqual(self.db.one("SELECT COUNT(*) AS n FROM resolve_queue")["n"], 0)
+        self.assertEqual(crawler.step(), "ok")                   # nouvelle file vide : l'ancienne reprend
+        self.assertEqual(self.link(self.links[0])["status"], "ok")
+
     def test_claim_locks_and_expires(self):
         first = links.claim(self.db, 1, self.crawler_id)
         second = links.claim(self.db, 1, 999)
