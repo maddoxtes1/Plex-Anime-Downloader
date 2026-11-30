@@ -116,6 +116,28 @@ class RecognizeTest(unittest.TestCase):
         self.assertEqual((part2["media_id"], part2["episode_offset"]), (19163, 5))  # épisodes 6 à 10 de DAL II
         self.assertEqual(self.state(ids["Saison 3"]), (100722, "auto"))
 
+    def test_long_show_split_into_site_seasons(self):
+        """Un site découpe une longue série AniList en « saisons » : même œuvre, décalages cumulés."""
+        long_show = json.loads(json.dumps(MEDIA[15583]))
+        long_show["episodes"] = 36
+        MEDIA_BACKUP = MEDIA[15583]
+        MEDIA[15583] = long_show
+        try:
+            page_id, ids = self.page(ANIME_SAMA, "date-a-live", "Date A Live", [
+                ("Saison 1", "/dal/saison1", "tv", 1, 1, 12),
+                ("Saison 2", "/dal/saison2", "tv", 2, 1, 12),
+                ("Saison 3", "/dal/saison3", "tv", 3, 1, 12),
+                ("Saison 4", "/dal/saison4", "tv", 4, 1, 10),
+            ])
+            rc.recognize_page(self.db, self.client, page_id, NOW)
+        finally:
+            MEDIA[15583] = MEDIA_BACKUP
+        rows = {label: self.db.one("SELECT media_id, episode_offset FROM site_seasons WHERE id = ?", (sid,))
+                for label, sid in ids.items()}
+        self.assertEqual([(rows[f"Saison {n}"]["media_id"], rows[f"Saison {n}"]["episode_offset"]) for n in (1, 2, 3)],
+                         [(15583, 0), (15583, 12), (15583, 24)])
+        self.assertEqual(rows["Saison 4"]["media_id"], 19163)                     # l'œuvre est finie : la suite
+
     def test_episode_count_mismatch_goes_to_admin(self):
         page_id, ids = self.page(ANIME_SAMA, "date-a-live", "Date A Live", [
             ("Saison 1", "/dal/saison1", "tv", 1, 1, 12),

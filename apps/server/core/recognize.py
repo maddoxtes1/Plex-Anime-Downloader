@@ -285,13 +285,17 @@ def _fill_tv(db: Database, franchise_id: int, seasons, used: set, now: int) -> i
             nxt = tv[i + 1] if i + 1 < len(tv) else None
             if prev is not None and state[prev["id"]] is not None:
                 prev_media = state[prev["id"]]
-                if season["number"] == prev["number"] and season["part"] > prev["part"]:
-                    # « Saison 3 partie 2 » : même œuvre, épisodes à la suite de la partie 1.
-                    media = _media(db, prev_media)
-                    offset = offsets[prev["id"]] + prev["episode_count"]
-                    total = media["episodes"] if media else None
-                    if not total or offset + season["episode_count"] <= total + 1:
-                        choice = db.one("SELECT media_id, kind FROM works WHERE media_id = ?", (prev_media,))
+                media = _media(db, prev_media)
+                total = media["episodes"] if media else None
+                after_prev = offsets[prev["id"]] + prev["episode_count"]
+                same_part = season["number"] == prev["number"] and season["part"] > prev["part"]
+                # « Saison 3 partie 2 », ou une longue série qu'un site découpe en « saisons »
+                # (Yu-Gi-Oh! Duel Monsters : 224 épisodes sur AniList, 5 « saisons » sur le site) :
+                # même œuvre, épisodes à la suite, tant que l'œuvre en a encore assez.
+                still_room = bool(total) and total - after_prev >= max(3, season["episode_count"] - 1)
+                if (same_part and (not total or after_prev + season["episode_count"] <= total + 1)) or still_room:
+                    offset = after_prev
+                    choice = db.one("SELECT media_id, kind FROM works WHERE media_id = ?", (prev_media,))
                 if choice is None:
                     offset = 0
                     prev_kind = db.one("SELECT kind FROM works WHERE media_id = ?", (prev_media,))
