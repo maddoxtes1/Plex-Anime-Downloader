@@ -112,6 +112,10 @@ class ParserTest(unittest.TestCase):
         items = asm.parse_planning(fixture("planning.html"))
         self.assertEqual(items[0].release_ts, 1795438200)
         self.assertIsNone(items[1].release_ts)
+        # Image du site (vignette) + saison / épisode annoncés.
+        self.assertEqual(items[0].image_url, "https://cdn.jsdelivr.net/gh/Anime-Sama/IMG@img/contenu/thumb/alpha-show.webp")
+        self.assertEqual((items[0].season_label, items[0].episode), ("S2", 9))
+        self.assertEqual((items[1].image_url, items[1].season_label), (None, "S1"))       # page brute : chemin
 
     def test_season_target(self):
         self.assertEqual(asm.parse_season_target("saison3-2/vostfr", "x"), ("/catalogue/x/saison3-2", "vostfr", 3, 2, "tv"))
@@ -382,6 +386,13 @@ class CataloguePagesTest(unittest.TestCase):
                                        PlanningItem(0, "alpha-show", "Alpha Show", "/catalogue/alpha-show/saison2/vf", "vf")])
         [card] = catalog.planning_week(db)[0]
         self.assertEqual(card["langs"], ["vostfr", "vf"])    # une seule carte, deux langues
+        self.assertEqual([s["lang"] for s in card["slots"]], ["vostfr", "vf"])   # une heure par langue
+        catalog.store_planning(db, 1, [PlanningItem(0, "alpha-show", "Alpha Show", "/catalogue/alpha-show/saison2/vostfr",
+                                                    "vostfr", 1795438200, "https://img.example/a.webp", "S2", 9)])
+        html = self.http.get("/catalogue?view=planning").get_data(as_text=True)
+        self.assertIn("https://img.example/a.webp", html)                   # image du site d'abord
+        self.assertIn("S2 · Ép. 9", html)
+        self.assertIn("<b>VOSTFR</b>", html)
 
     def test_admin_crawlers(self):
         self.assertEqual(self.http.get("/admin/crawlers").status_code, 200)

@@ -56,8 +56,17 @@
                [("2020", none, "2020 – …", ""), ("2010", none, "2010 – 2019", ""), ("2000", none, "2000 – 2009", ""),
                 ("1990", none, "1990 – 1999", ""), ("older", none, t("browse.decade.older"), "")], filters.decades) }}
 
-      {% set sources = [] %}{% for v, n, label in tags.sources %}{% set _ = sources.append((v, n, label, "")) %}{% endfor %}
-      {% if sources|length > 1 %}{{ group("source", t("browse.source"), "grid", sources, filters.sources) }}{% endif %}
+      {% if tags.sources|length > 1 %}
+      <fieldset class="tag-group">
+        <legend>{{ icon("grid") }}{{ t("browse.source") }}</legend>
+        <div class="tag-chips">
+          {% for value, n, label in tags.sources %}
+          <label class="tag-chip"><input type="checkbox" name="source" value="{{ value }}" {% if value in filters.sources %}checked{% endif %}>
+            <span><img class="chip-logo" src="{{ url_for('static', filename='img/sources/' ~ value ~ '.png') }}" alt="">{{ label }} <small class="chip-count">{{ n }}</small></span></label>
+          {% endfor %}
+        </div>
+      </fieldset>
+      {% endif %}
 
       <fieldset class="tag-group only-catalogue">
         <legend>{{ icon("sort") }}{{ t("browse.sort") }}</legend>

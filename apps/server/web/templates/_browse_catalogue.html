@@ -10,7 +10,7 @@
         {% if s.cover_url %}<img src="{{ s.cover_url }}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">{% else %}<span class="poster-empty"></span>{% endif %}
         <span class="poster-badge" data-series-state hidden></span>
         {% if s.adult %}<span class="adult-badge">18+</span>{% endif %}
-        {% if s.langs %}<span class="poster-langs">{% for l in s.langs.split(",")|sort|reverse %}<span>{{ l|upper }}</span>{% endfor %}</span>{% endif %}
+        {% if s.langs %}<span class="poster-langs">{% for l in s.langs.split(",")|langsort %}<span>{{ l|upper }}</span>{% endfor %}</span>{% endif %}
       </span>
       <span class="poster-title">{{ s.title }}</span>
       {% if s.year %}<span class="poster-year muted small">{{ s.year }}</span>{% endif %}

@@ -1,16 +1,24 @@
-{# Carte d'un anime du planning. `p` = ligne de catalog.planning_week. #}
+{# Carte d'un anime du planning (refonte). `p` = carte de catalog.planning_week : image du site
+   (Anime-Sama / FrAnime), sinon l'affiche AniList ; langues et heures écrites, pas de drapeaux. #}
 {% set href = url_for('pages.anime', series_id=p.series_id) if p.series_id else p.base_url ~ p.season_path ~ '/' %}
-<a class="plan-card {% if not p.series_id %}unknown{% endif %}{% if p.adult %} adult{% endif %}" href="{{ href }}" {% if p.series_id %}data-series-id="{{ p.series_id }}"{% endif %}
+{% set image = p.image_url or p.cover_url %}
+<a class="plan-tile{% if not p.series_id %} unknown{% endif %}{% if p.adult %} adult{% endif %}" href="{{ href }}"
+   {% if p.series_id %}data-series-id="{{ p.series_id }}"{% endif %}
    {% if not p.series_id %}target="_blank" rel="noopener noreferrer" title="{{ t('planning.not_in_catalogue') }}"{% endif %}>
-  <span class="plan-cover">
-    {% if p.cover_url %}<img src="{{ p.cover_url }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% else %}<span class="poster-empty"></span>{% endif %}
+  <span class="plan-cover poster-frame">
+    {% if image %}<img src="{{ image }}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"
+         {% if p.cover_url and p.cover_url != image %}data-fallback="{{ p.cover_url }}"{% endif %}>{% else %}<span class="poster-empty"></span>{% endif %}
+    <span class="plan-langs">{% for l in p.langs|langsort %}<span>{{ l|upper }}</span>{% endfor %}</span>
+    <span class="plan-source">{% for s in p.sources %}<img src="{{ url_for('static', filename='img/sources/' ~ s ~ '.png') }}" alt="{{ s }}" title="{{ s }}" loading="lazy">{% endfor %}</span>
+    {% if p.adult %}<span class="adult-badge">18+</span>{% endif %}
     <span class="poster-badge" data-series-state hidden></span>
-    <span class="plan-lang">{{ p.langs|join(" · ")|upper }}</span>
   </span>
-  <span class="plan-info">
-    <span class="plan-title">{{ p.series_title or p.title }}</span>
-    <span class="muted small">
-      {% if p.release_ts %}{{ p.release_ts|hour }} · {% endif %}{{ p.sources|join(", ") }}{% if not p.series_id %} ↗{% endif %}
-    </span>
+  <span class="plan-title">{{ p.series_title or p.title }}</span>
+  <span class="plan-meta">
+    {% if p.season_label %}<span>{{ p.season_label }}{% if p.episode %} · {{ t("planning.episode", n=p.episode) }}{% endif %}</span>{% endif %}
+    {% for slot in p.slots %}
+    <span class="plan-slot">{% if slot.release_ts %}{{ slot.release_ts|hour }} {% endif %}<b>{{ slot.lang|upper }}</b></span>
+    {% endfor %}
+    {% if not p.series_id %}<span>↗</span>{% endif %}
   </span>
 </a>

@@ -6,8 +6,10 @@
     {% for d in days %}{% set items = week[d] %}
     {% if d < 7 or items %}
     <section class="day {% if d == today %}today{% endif %}" {% if d == today %}id="today"{% endif %}>
-      <h2>{{ t("planning.day." ~ weekdays[d]) }} <span class="muted small">{{ items|length }}</span></h2>
-      {% for p in items %}{% include "_planning_card.html" %}{% else %}<p class="muted small">{{ t("planning.nothing") }}</p>{% endfor %}
+      <h2>{{ t("planning.day." ~ weekdays[d]) }} <span class="day-count">({{ items|length }})</span></h2>
+      <div class="day-cards">
+        {% for p in items %}{% include "_planning_card.html" %}{% else %}<p class="muted small day-empty">{{ t("planning.nothing") }}</p>{% endfor %}
+      </div>
     </section>
     {% endif %}
     {% endfor %}

@@ -250,9 +250,9 @@ def store_planning(db: Database, source_id: int, items: list[PlanningItem]) -> l
                 missing.append(item.key)
             db.execute(
                 "INSERT INTO planning (source_id, source_key, source_entry_id, weekday, lang, title, season_path, "
-                "release_ts, fetched_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "release_ts, fetched_at, image_url, season_label, episode) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (source_id, item.key, entry["id"] if entry else None, item.weekday, item.lang, item.title,
-                 item.season_path, item.release_ts, now),
+                 item.season_path, item.release_ts, now, item.image_url, item.season_label, item.episode),
             )
     return missing
 
@@ -292,11 +292,14 @@ def planning_week(db: Database, indexed_only: bool = True, langs=(), series_ids:
         key = (r["weekday"], r["series_id"] or f"{r['source_name']}:{r['source_key']}")
         card = cards.get(key)
         if card is None:
-            card = {**dict(r), "langs": [], "sources": []}
+            card = {**dict(r), "langs": [], "sources": [], "slots": []}
             cards[key] = card
             days[r["weekday"]].append(card)
+        if not card["image_url"] and r["image_url"]:
+            card["image_url"] = r["image_url"]
         if r["lang"] not in card["langs"]:
             card["langs"].append(r["lang"])
+            card["slots"].append({"lang": r["lang"], "release_ts": r["release_ts"]})
         if r["source_name"] not in card["sources"]:
             card["sources"].append(r["source_name"])
     return days

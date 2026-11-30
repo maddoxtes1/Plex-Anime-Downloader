@@ -41,8 +41,4 @@
   <symbol id="empty" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
     <rect x="10" y="8" width="30" height="42" rx="4"/><path d="M17 18h16M17 25h10"/><circle cx="42" cy="40" r="10"/><path d="m49 47 7 7"/>
   </symbol>
-  <symbol id="logo" viewBox="0 0 32 32">
-    <rect x="1" y="1" width="30" height="30" rx="8" fill="currentColor"/>
-    <path d="M12.5 9.5v13l10-6.5z" fill="var(--logo-fg, #0b0b0c)"/>
-  </symbol>
 </svg>

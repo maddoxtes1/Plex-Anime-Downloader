@@ -84,6 +84,13 @@ def create_app(env: Env | None = None, start_local_client: bool = True,
         return Markup('<time datetime="{}" data-local-time>{} UTC</time>'.format(
             _time.strftime("%Y-%m-%dT%H:%M:%SZ", utc), _time.strftime("%H:%M", utc)))
 
+    LANG_ORDER = ("vostfr", "vf", "vf1", "vf2", "vqc", "va", "vj", "vkr", "vcn", "var")
+
+    @app.template_filter("langsort")
+    def _langsort(langs):
+        """VOSTFR, VF, VF1, VF2, puis les autres langues."""
+        return sorted(langs, key=lambda l: (LANG_ORDER.index(l) if l in LANG_ORDER else 99, l))
+
     @app.template_filter("b64")
     def _b64(data):
         import base64

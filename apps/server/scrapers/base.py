@@ -106,6 +106,9 @@ class PlanningItem:
     season_path: str              # /catalogue/<slug>/saison1/vostfr
     lang: str
     release_ts: int | None = None # heure de sortie annoncée (timestamp), si le site la donne
+    image_url: str | None = None  # affiche donnée par le site (refonte du planning)
+    season_label: str | None = None   # « S1 », « OAV », « Film »
+    episode: int | None = None    # prochain épisode
 
 
 # --- Accès HTTP ---------------------------------------------------------------

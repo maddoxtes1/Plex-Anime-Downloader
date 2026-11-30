@@ -590,5 +590,6 @@
   "lang.vqc": "VQC (québécois)",
   "lang.var": "VAR (arabe)",
   "source.anime-sama": "Anime-Sama",
-  "source.franime": "FrAnime"
+  "source.franime": "FrAnime",
+  "planning.episode": "Ép. {n}"
 }

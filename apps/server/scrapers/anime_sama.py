@@ -193,6 +193,28 @@ def parse_season_page(html: str, path: str, lang: str) -> SeasonLangPage:
 
 # --- Planning --------------------------------------------------------------------------
 
+_PLAN_INFO = re.compile(r"saison\s*(\d+)|(film|oav|ova|sp[ée]cial)|[ée]pisode\s*(\d+)", re.I)
+
+
+def planning_season_label(path: str, info: str = "") -> tuple[str | None, int | None]:
+    """« Saison 1 · Épisode 9 » / chemin « …/saison2/vf » -> (« S2 », 9)."""
+    label, episode = None, None
+    for season, other, ep in _PLAN_INFO.findall(info or ""):
+        if season and label is None:
+            label = f"S{int(season)}"
+        elif other and label is None:
+            label = "Film" if other.lower() == "film" else "OAV"
+        elif ep:
+            episode = int(ep)
+    if label is None:
+        part = (path.rstrip("/").split("/")[-2:-1] or [""])[0].lower()
+        match = re.match(r"(saison|film|oav|ova)(\d*)", part)
+        if match:
+            kind, number = match.groups()
+            label = f"S{int(number or 1)}" if kind == "saison" else ("Film" if kind == "film" else "OAV")
+    return label, episode
+
+
 def _planning_cards(container, weekday: int) -> list[PlanningItem]:
     found = []
     for card in container.select("div.planning-card[data-url]"):
@@ -207,9 +229,16 @@ def _planning_cards(container, weekday: int) -> list[PlanningItem]:
         if not key or not lang:
             continue
         release = card.get("data-heure-ts") or card.get("data-release-ts") or ""
+        # Image : la petite version du site (vignette), sinon l'affiche complète.
+        thumb = card.select_one(".as-carte-image img")
+        image = (thumb.get("src") if thumb else None) or card.get("data-img") or None
+        info = card.select_one(".as-carte-info [data-long]")
+        label, episode = planning_season_label(urlparse(target).path, info.get_text(" ", strip=True) if info else "")
         found.append(PlanningItem(weekday=weekday, key=key, title=(card.get("data-nom") or key).strip(),
                                   season_path=urlparse(target).path.rstrip("/"), lang=lang,
-                                  release_ts=int(release) if release.isdigit() else None))
+                                  release_ts=int(release) if release.isdigit() else None,
+                                  image_url=image if image and image.startswith("https://") else None,
+                                  season_label=label, episode=episode))
     return found
 
 

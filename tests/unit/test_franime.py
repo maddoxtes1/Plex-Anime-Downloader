@@ -44,7 +44,7 @@ ANIMES = [
 ]
 PLANNING = {"success": True, "data": [
     {"id_anime": 13209, "title_anime": "Black Clover", "saison": "2", "jour": "samedi", "heures": 16, "minutes": 25,
-     "lang": "vf", "url_access_anime_page": "https://franime.fr/anime/black-clover?s=2&ep=&lang=vf&anime_id=13209"},
+     "lang": "vf", "affiche": "https://media.kitsu.app/anime/poster_images/13209/small.jpg", "prochain_ep": 7, "url_access_anime_page": "https://franime.fr/anime/black-clover?s=2&ep=&lang=vf&anime_id=13209"},
     {"id_anime": 44629, "title_anime": "Ao ashi", "saison": "2", "jour": "dimanche", "heures": 10, "minutes": 18,
      "lang": "vo", "url_access_anime_page": "https://franime.fr/anime/ao-ashi?s=2&lang=vf&anime_id=44629"},
 ]}
@@ -122,6 +122,8 @@ class ParseTest(unittest.TestCase):
         self.assertEqual(black.season_path, "/anime/black-clover?s=2&lang=vf&anime_id=13209")
         self.assertEqual(time.localtime(black.release_ts)[3:5], (16, 25))
         self.assertEqual(items[1].season_path, "/anime/ao-ashi?s=2&lang=vo&anime_id=44629")   # inconnu : slug du site
+        self.assertEqual((black.image_url, black.season_label, black.episode),
+                         ("https://media.kitsu.app/anime/poster_images/13209/small.jpg", "S2", 7))
 
     def test_flaresolverr_body(self):
         source = fr.FranimeSource("https://franime.fr", FakeFetcher(flaresolverr=True))
