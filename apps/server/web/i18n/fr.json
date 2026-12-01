@@ -686,5 +686,10 @@
   "rc.state.unknown": "pas sur AniList",
   "rc.state.ignored": "ignorée",
   "rc.edit": "Modifier",
-  "rc.loading": "Chargement des œuvres…"
+  "rc.loading": "Chargement des œuvres…",
+  "rc.search_found": "{n} résultat(s) pour « {q} » : en premier ci-dessous.",
+  "rc.search_none": "Aucun résultat pour « {q} ». Essaie un autre titre (anglais, romaji…).",
+  "rc.search_error": "La recherche « {q} » n'a pas marché (AniList injoignable ?). Réessaie dans un moment.",
+  "rc.searching": "Recherche…",
+  "rc.search_found_shorter": "Rien pour « {q} » : {n} résultat(s) pour « {used} », en premier ci-dessous."
 }

@@ -478,6 +478,22 @@ class CataloguePagesTest(unittest.TestCase):
         self.assertIn('name="query" value="zeta"', html)                          # recherche AniList modifiable
         self.assertIn("Zeta Show", html)                                            # œuvres proposées pour changer
         self.assertIn(f'value="/admin/recognize/page/{page_id}"', html)            # retour à la fiche
+        # Recherche AniList sur place : la réponse est l'éditeur seul, avec les résultats en premier.
+        class FakeAniList:
+            def search(self, text):
+                return [{"id": 4444, "title": {"romaji": "Zeta Movie"}, "format": "MOVIE", "episodes": 1,
+                         "relations": {"edges": []}}]
+        self.app.config["ANILIST_CLIENT"] = FakeAniList()
+        response = self.http.post(f"/admin/recognize/{season_id}", data={"action": "search", "query": "zeta movie",
+                                  "next": f"/admin/recognize/page/{page_id}"},
+                                  headers={**HEADERS, "HX-Request": "true"}, base_url=f"http://{HOST}")
+        fragment = response.get_data(as_text=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(fragment.lstrip().startswith('<div class="rc-editor"'))
+        self.assertIn("1 résultat(s) pour « zeta movie »", fragment)
+        titles = [l for l in fragment.splitlines() if "rc-cand-title" in l]
+        self.assertIn("Zeta Movie", titles[0])                                     # nouveaux résultats en premier
+        self.assertTrue(any("Zeta Show" in t for t in titles))                     # l'œuvre actuelle reste proposée
         self.assertIn("Zeta Show", page)
         response = self.http.post(f"/admin/recognize/{season_id}",
                                   data={"action": "choose", "media_id": "4343", "next": f"/admin/recognize/page/{page_id}"},

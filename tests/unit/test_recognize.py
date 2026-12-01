@@ -256,6 +256,15 @@ class RecognizeTest(unittest.TestCase):
         self.assertEqual(candidates[0][0], 121034)                                 # proposé en premier
         self.assertEqual(self.state(ids["Saison 1"]), (None, "pending"))           # rien n'est décidé
 
+    def test_admin_search_drops_words_when_nothing_found(self):
+        _, ids = self.page(FRANIME, "9002", "Date A Bullet", [("Saison 1", "/b2/s1", "tv", 1, 1, 1)])
+        class Literal(FakeAniList):                  # comme AniList : le texte tel quel, sinon rien
+            def search(self, text):
+                return super().search(text) if text == "Date A Bullet" else []
+        found = rc.search_for_season(self.db, Literal(), ids["Saison 1"], "Date A Bullet Zzzzqqq", NOW)
+        self.assertEqual(rc.search_for_season.used, "Date A Bullet")
+        self.assertIn(111852, [c[0] for c in found])
+
     def test_anchor_not_found_waits(self):
         page_id, ids = self.page(ANIME_SAMA, "zzz-inconnu", "Zzz", [("Saison 1", "/zzz/saison1", "tv", 1, 1, 12),
                                                                     ("Saison 2", "/zzz/saison2", "tv", 2, 1, 12)])

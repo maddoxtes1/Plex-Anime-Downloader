@@ -1,13 +1,18 @@
 {# Éditeur d'une saison de site (Reconnaissance) : candidats, recherche AniList, ID manuel, autres actions.
    Rendu dans la page (saison en attente) ou chargé à la demande (HTMX) pour changer un choix. #}
 {% from "_media_links.html" import media_links %}
-{% macro editor(entry, back) %}{% set s = entry.season %}
-<div class="rc-editor">
+{% macro editor(entry, back, searched=none, found=none, error=false, used=none) %}{% set s = entry.season %}
+<div class="rc-editor" id="rc-editor-{{ s.id }}">
   <p class="rc-hint">
     {% if s.match_state in ("auto", "admin") %}{{ t("rc.change_hint", label=s.label) }}{% else %}{{ t("rc.choose_hint", label=s.label) }}{% endif %}
     <span class="muted">{{ t("rc.site_episodes", n=s.episode_count) }}</span>
   </p>
 
+  {% if searched is not none %}
+  <p class="rc-search-result {{ 'error' if error or not found else '' }}" role="status">
+    {% if error %}{{ t("rc.search_error", q=searched) }}{% elif found and used %}{{ t("rc.search_found_shorter", n=found, q=searched, used=used) }}{% elif found %}{{ t("rc.search_found", n=found, q=searched) }}{% else %}{{ t("rc.search_none", q=searched) }}{% endif %}
+  </p>
+  {% endif %}
   {% if entry.candidates %}
   <div class="rc-candidates">
     {% for c in entry.candidates %}{% set m = c.media %}
@@ -34,10 +39,12 @@
   {% else %}<p class="small muted">{{ t("recognize.no_candidates") }}</p>{% endif %}
 
   <div class="rc-tools">
-    <form method="post" action="{{ url_for('admin.recognize_decide', season_id=s.id) }}" class="rc-tool rc-search">
+    <form method="post" action="{{ url_for('admin.recognize_decide', season_id=s.id) }}" class="rc-tool rc-search"
+          hx-post="{{ url_for('admin.recognize_decide', season_id=s.id) }}" hx-target="#rc-editor-{{ s.id }}"
+          hx-swap="outerHTML" hx-indicator="#rc-editor-{{ s.id }}" hx-disabled-elt="find button">
       <input type="hidden" name="action" value="search"><input type="hidden" name="next" value="{{ back }}">
       <input type="search" name="query" value="{{ entry.query }}" aria-label="{{ t('recognize.search_anilist') }}" required>
-      <button type="submit" class="small-button">{{ t("recognize.search_anilist") }}</button>
+      <button type="submit" class="small-button"><span class="rc-idle">{{ t("recognize.search_anilist") }}</span><span class="rc-busy">{{ t("rc.searching") }}</span></button>
     </form>
     <form method="post" action="{{ url_for('admin.recognize_decide', season_id=s.id) }}" class="rc-tool">
       <input type="hidden" name="action" value="manual"><input type="hidden" name="next" value="{{ back }}">
@@ -84,4 +91,5 @@
   </details>
 </div>
 {% endmacro %}
-{% if standalone %}{{ editor(entry, back) }}{% endif %}
+{% if standalone %}{{ editor(entry, back, searched if searched is defined else none, found if found is defined else none,
+                              error if error is defined else false, used if used is defined else none) }}{% endif %}

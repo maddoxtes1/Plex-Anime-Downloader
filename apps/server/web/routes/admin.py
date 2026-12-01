@@ -264,13 +264,7 @@ def recognize_page(page_id: int):
 @admin_required
 def recognize_editor(season_id: int):
     """Fragment HTMX : l'éditeur d'une saison (ouvert à la demande, même pour une saison reconnue)."""
-    from apps.server.core import recognize as rc
-    entry = rc.season_view(_db(), season_id)
-    if entry is None:
-        return "", 404
-    back = request.args.get("next") or ""
-    return render_template("admin/_recognize_editor.html", entry=entry, standalone=True,
-                           back=back if back.startswith("/admin/recognize") else url_for("admin.recognize"))
+    return _editor_fragment(season_id)
 
 
 def _recognize_back():
@@ -306,7 +300,12 @@ def recognize_decide(season_id: int):
             if client is None:
                 from apps.server.core.anilist import AniListClient
                 client = AniListClient()
-            rc.search_for_season(db, client, season_id, request.form.get("query") or "")
+            text = (request.form.get("query") or "").strip()
+            found = rc.search_for_season(db, client, season_id, text)
+            if request.headers.get("HX-Request"):
+                used = getattr(rc.search_for_season, "used", text)
+                return _editor_fragment(season_id, searched=text, found=len(found),
+                                        used=used if used != text else None)
             flash("recognize.searched")
             return _recognize_back()
         elif action == "offset":
@@ -316,8 +315,22 @@ def recognize_decide(season_id: int):
         flash("recognize.saved")
     except Exception:  # AniList injoignable, ID inconnu, saison disparue…
         current_app.logger.exception("Reconnaissance : choix refusé")
+        if request.headers.get("HX-Request") and action == "search":
+            return _editor_fragment(season_id, searched=request.form.get("query") or "", error=True)
         flash("recognize.error")
     return _recognize_back()
+
+
+def _editor_fragment(season_id: int, **extra):
+    """L'éditeur d'une saison seul (réponse HTMX), avec le résultat de la recherche."""
+    from apps.server.core import recognize as rc
+    entry = rc.season_view(_db(), season_id)
+    if entry is None:
+        return "", 404
+    back = request.form.get("next") or request.args.get("next") or ""
+    return render_template("admin/_recognize_editor.html", entry=entry, standalone=True,
+                           back=back if back.startswith("/admin/recognize") else url_for("admin.recognize"),
+                           **extra)
 
 
 @bp.post("/recognize/undo/<int:history_id>")

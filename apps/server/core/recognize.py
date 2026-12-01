@@ -509,7 +509,11 @@ def default_query(db: Database, season_id: int) -> str:
 def search_for_season(db: Database, client: AniListClient, season_id: int, text: str,
                       now: int | None = None) -> list:
     """Recherche AniList faite par l'admin (texte modifiable) : les résultats deviennent les candidats
-    de la saison (en premier), notés comme d'habitude. Ne décide rien."""
+    de la saison (en premier), notés comme d'habitude. Ne décide rien.
+
+    AniList cherche le texte tel quel (« Oujisama » ne trouve pas « Ouji-sama ») : sans aucun résultat,
+    on réessaie avec un mot de moins à la fin, jusqu'à deux mots. Retourne les candidats notés ;
+    `search_for_season.used` donne le texte qui a vraiment servi."""
     now = int(time.time()) if now is None else now
     text = (text or "").strip()[:200]
     if not text:
@@ -519,8 +523,14 @@ def search_for_season(db: Database, client: AniListClient, season_id: int, text:
         "AS episode_count FROM site_seasons ss WHERE ss.id = ?", (season_id,))
     if season is None:
         raise ValueError("saison inconnue")
-    db.execute("DELETE FROM anilist_searches WHERE query = ?", (text,))      # toujours une recherche fraîche
-    ids = cached_search(db, client, text)
+    words, ids, used = text.split(), [], text
+    for size in range(len(words), 1 if len(words) > 1 else 0, -1):
+        used = " ".join(words[:size])
+        db.execute("DELETE FROM anilist_searches WHERE query = ?", (used,))  # toujours une recherche fraîche
+        ids = cached_search(db, client, used)
+        if ids:
+            break
+    search_for_season.used = used
     name = normalize(text)
     scored = []
     for rank, media_id in enumerate(ids):
