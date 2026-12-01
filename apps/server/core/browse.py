@@ -256,7 +256,10 @@ def franchise_detail(db: Database, franchise_id: int) -> dict | None:
     series = {"id": franchise["id"], "title": franchise["title"],
               "cover_url": cover["cover_url"] if cover else None, "year": cover["year"] if cover else None,
               "description": cover["description"] if cover else None}
-    return {"series": series, "franchise": franchise, "sources": sources, "seasons": entries,
+    # 18+ : même règle que le badge du catalogue (une œuvre adulte ou ecchi dans la franchise).
+    adult = bool(db.one(f"SELECT EXISTS (SELECT 1 FROM works aw JOIN anilist_media am ON am.id = aw.media_id "
+                        f"WHERE aw.franchise_id = ? AND {ADULT_SQL}) AS a", (franchise_id,))["a"])
+    return {"series": series, "franchise": franchise, "sources": sources, "seasons": entries, "adult": adult,
             "variant_entries": variant_entries,
             "main_media": cover, "genres": genres}
 

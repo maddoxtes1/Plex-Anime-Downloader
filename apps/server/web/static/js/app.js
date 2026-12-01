@@ -120,4 +120,18 @@
     const form = event.target;
     if (form.action && form.action.endsWith("/logout")) sessionStorage.removeItem("pad.keys");
   });
+
+  // Anime 18+ : « J'ai 18 ans ou plus » ouvre la page (retenu jusqu'à la fermeture du navigateur) ;
+  // « Non » ramène au catalogue (simple lien).
+  const ADULT_KEY = "pad.adult_ok";
+  const gate = document.querySelector("[data-adult-gate]");
+  if (gate) {
+    const open = () => { gate.remove(); document.body.classList.remove("adult-page"); };
+    if (sessionStorage.getItem(ADULT_KEY) === "1") open();
+    else {
+      const yes = gate.querySelector("[data-adult-yes]");
+      yes.addEventListener("click", () => { sessionStorage.setItem(ADULT_KEY, "1"); open(); });
+      yes.focus();
+    }
+  }
 })();

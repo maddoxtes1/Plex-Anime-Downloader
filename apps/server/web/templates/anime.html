@@ -2,7 +2,23 @@
 {% from "_media_links.html" import media_links, site_button, source_logo %}
 {% from "_hero_images.html" import hero_bg, hero_cover, hero_head, hero_anilist, hero_description with context %}
 {% block title %}{{ series.title }}{% endblock %}
+{% block body_class %}{% if adult %}adult-page{% endif %}{% endblock %}
 {% block content %}
+{% if adult %}
+{# Anime classé 18+ : on demande l'âge d'abord, tout le reste de la page est flouté derrière.
+   « Oui » est retenu pour la session du navigateur (app.js). #}
+<div class="adult-gate" data-adult-gate role="dialog" aria-modal="true" aria-labelledby="adult-gate-title">
+  <div class="adult-gate-box">
+    <span class="adult-gate-badge">18+</span>
+    <h2 id="adult-gate-title">{{ t("adult.title") }}</h2>
+    <p>{{ t("adult.text", title=series.title) }}</p>
+    <div class="adult-gate-actions">
+      <button type="button" class="button primary" data-adult-yes>{{ t("adult.yes") }}</button>
+      <a class="button ghost" href="{{ url_for('pages.catalogue') }}">{{ t("adult.no") }}</a>
+    </div>
+  </div>
+</div>
+{% endif %}
 <article class="hero">
   {{ hero_bg(series, main_media, current) }}
   <div class="hero-content">

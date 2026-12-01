@@ -768,5 +768,9 @@
   "anime.cat.ova": "OAV",
   "anime.cat.special": "Spéciaux",
   "anime.ova_count": "{n} OAV",
-  "anime.special_count": "{n} spécial(aux)"
+  "anime.special_count": "{n} spécial(aux)",
+  "adult.title": "Contenu pour adultes",
+  "adult.text": "« {title} » est classé 18+. As-tu 18 ans ou plus ?",
+  "adult.yes": "Oui, j'ai 18 ans ou plus",
+  "adult.no": "Non, retour au catalogue"
 }

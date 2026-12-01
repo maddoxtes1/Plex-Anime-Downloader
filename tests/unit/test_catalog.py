@@ -393,6 +393,13 @@ class CataloguePagesTest(unittest.TestCase):
         self.assertIn("<strong>6.</strong>", fragment)
         self.assertEqual(self.http.get("/anime/9999").status_code, 404)
         self.assertIn("img/sources/anime-sama.png", html)              # logos des sites
+        self.assertNotIn("data-adult-gate", html)                                # pas 18+ : pas de question
+        db = self.app.config["DB"]
+        db.execute("UPDATE anilist_media SET is_adult = 1 WHERE id = ?", (self.work(1),))
+        adult = self.http.get(f"/anime/{self.alpha}").get_data(as_text=True)
+        self.assertIn("data-adult-gate", adult)                                  # 18+ : « As-tu 18 ans ? »
+        self.assertIn('class="adult-page"', adult)                               # fond flouté derrière
+        db.execute("UPDATE anilist_media SET is_adult = 0 WHERE id = ?", (self.work(1),))
         self.app.config["DB"].execute("UPDATE anilist_media SET site_url = 'https://anilist.co/anime/1'")
         self.assertIn("img/sources/anilist.svg", self.http.get(f"/anime/{self.alpha}").get_data(as_text=True))
 
