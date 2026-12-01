@@ -69,9 +69,20 @@
     // Un nouveau choix d'œuvre (ou d'état) remplace le précédent pour la même saison.
     const group = ["choose", "manual"].includes(action) ? ["choose", "manual"] : STATES.includes(action) ? STATES : null;
     if (group) queue = queue.filter((q) => !(q.season === season && group.includes(q.action)));
+    const preview = {};
+    if (action === "choose") {
+      const img = form.querySelector("img.rc-cover");
+      preview.cover = img ? img.getAttribute("src") : "";
+      preview.title = ((form.querySelector(".rc-cand-title") || {}).textContent || "").trim();
+      preview.meta = ((form.querySelector(".rc-cand-meta") || {}).textContent || "").replace(/\s+/g, " ").trim();
+    }
+    if (STATES.includes(action) || action === "unvariant") {
+      preview.label = ((event.submitter || form.querySelector("button")) || {}).textContent.trim();
+    }
     // getAttribute : form.action serait le champ caché <input name="action">.
     queue.push({ id: ++seq, season, action, url: form.getAttribute("action"), data: [...data.entries()],
-                 media: data.get("media_id"), desc: describe(form, data, event.submitter), where: seasonLabel(li) });
+                 media: data.get("media_id"), desc: describe(form, data, event.submitter), where: seasonLabel(li),
+                 preview, fields: Object.fromEntries(data.entries()) });
     status.hidden = true;
     render();
   }, true);
@@ -94,6 +105,10 @@
       li.append(text, " ", remove);
       return li;
     }));
+    // Chaque saison touchée montre déjà le résultat (aperçu) ; une saison qui n'a plus de changement
+    // retrouve sa ligne d'origine.
+    Object.keys(originals).forEach((season) => restoreRow(season));
+    queue.forEach((q) => { if (q.season) previewRow(q); });
     // Sur chaque saison touchée : un badge « en attente » et le candidat choisi en surbrillance.
     document.querySelectorAll(".rc-draft-badge").forEach((b) => b.remove());
     document.querySelectorAll(".rc-cand.is-pick").forEach((c) => c.classList.remove("is-pick"));
@@ -119,6 +134,100 @@
         });
       }
     });
+  }
+
+  // --- Aperçu sur la ligne de la saison ---------------------------------------------------------------
+  const originals = {};          // saison -> ligne d'origine (œuvre, état) pour revenir en arrière
+
+  function rowParts(season) {
+    const li = document.querySelector(`li.rc-season[data-season="${season}"]`);
+    const row = li && li.querySelector(".rc-row");
+    return row ? { li, work: row.querySelector(".rc-work"), state: row.querySelector(".rc-state") } : null;
+  }
+
+  function remember(season) {
+    const parts = rowParts(season);
+    if (!parts || originals[season]) return;
+    originals[season] = { work: [...parts.work.childNodes].map((n) => n.cloneNode(true)),
+                          state: parts.state ? parts.state.textContent : "",
+                          stateClass: parts.state ? parts.state.className : "" };
+  }
+
+  function restoreRow(season) {
+    const parts = rowParts(season);
+    const saved = originals[season];
+    if (!parts || !saved) return;
+    parts.work.replaceChildren(...saved.work.map((n) => n.cloneNode(true)));
+    if (parts.state) { parts.state.textContent = saved.state; parts.state.className = saved.stateClass; }
+    parts.li.classList.remove("is-preview");
+  }
+
+  function el(tag, cls, text) {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function setState(parts, state) {
+    if (!parts.state) return;
+    parts.state.textContent = t("rc.state." + state);
+    parts.state.className = "rc-state " + state + " draft";
+  }
+
+  function workLine(title, sub, cover) {
+    const nodes = [];
+    if (cover) {
+      const img = el("img", "rc-thumb");
+      img.src = cover; img.alt = ""; img.referrerPolicy = "no-referrer";
+      nodes.push(img);
+    }
+    const text = el("span", "rc-work-text");
+    text.append(el("span", "rc-work-title", title));
+    if (sub) text.append(el("span", "rc-sub", sub));
+    nodes.push(text);
+    return nodes;
+  }
+
+  function previewRow(q) {
+    remember(q.season);
+    const parts = rowParts(q.season);
+    if (!parts) return;
+    parts.li.classList.add("is-preview");
+    const f = q.fields || {};
+    switch (q.action) {
+      case "choose":
+        parts.work.replaceChildren(...workLine(q.preview.title, q.preview.meta, q.preview.cover));
+        setState(parts, "admin");
+        break;
+      case "manual":
+        parts.work.replaceChildren(...workLine("AniList " + String(f.manual_id || "").trim(), t("rcd.manual_sub")));
+        setState(parts, "admin");
+        break;
+      case "pending": case "unknown": case "ignored":
+        parts.work.replaceChildren(el("span", "rc-empty", t("rc.state." + q.action)));
+        setState(parts, q.action);
+        break;
+      case "add_part":
+        parts.work.append(el("span", "rc-sub rc-draft-note", q.desc));
+        setState(parts, "admin");
+        break;
+      case "clear_parts": case "offset":
+        parts.work.append(el("span", "rc-sub rc-draft-note", q.desc));
+        break;
+      case "variant":
+        parts.work.querySelectorAll(".rc-variant").forEach((v) => v.remove());
+        parts.work.append(el("span", "rc-variant", t("rcd.variant_badge", { label: String(f.variant_label || "").trim() })));
+        break;
+      case "unvariant":
+        parts.work.querySelectorAll(".rc-variant").forEach((v) => v.remove());
+        parts.work.append(el("span", "rc-sub rc-draft-note", q.preview.label));
+        break;
+      case "undo":
+        parts.work.replaceChildren(el("span", "rc-empty", t("rcd.undo_preview")));
+        setState(parts, "pending");
+        break;
+    }
   }
 
   bar.addEventListener("click", (event) => {

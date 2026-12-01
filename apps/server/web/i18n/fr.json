@@ -759,5 +759,8 @@
   "rcd.leave_text": "Tu as {n} changement(s) non sauvegardé(s). Les sauvegarder avant de partir ?",
   "rcd.leave_save": "Sauvegarder et partir",
   "rcd.leave_discard": "Partir sans sauvegarder",
-  "rcd.leave_stay": "Rester"
+  "rcd.leave_stay": "Rester",
+  "rcd.manual_sub": "aperçu : titre chargé à la sauvegarde",
+  "rcd.variant_badge": "Variante « {label} »",
+  "rcd.undo_preview": "décision annulée (à vérifier)"
 }

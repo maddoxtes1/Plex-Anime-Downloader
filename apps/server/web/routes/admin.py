@@ -262,7 +262,7 @@ def recognize_page(page_id: int):
         return redirect(url_for("admin.recognize"))
     pending = sum(1 for v in group["views"] for e in v["seasons"] if e["season"]["match_state"] == "pending")
     return render_template("admin/recognize_page.html", group=group, page_id=page_id, pending=pending,
-                           next_item=rc.next_in_list(db, page_id), js_messages=("rcd.",))
+                           next_item=rc.next_in_list(db, page_id), js_messages=("rcd.", "rc.state."))
 
 
 @bp.get("/recognize/season/<int:season_id>/editor")
