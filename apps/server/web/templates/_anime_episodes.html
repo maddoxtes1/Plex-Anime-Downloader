@@ -10,9 +10,19 @@
     <label class="sr-only" for="season-select">{{ t("anime.seasons") }}</label>
     <select id="season-select" name="season" class="pill-select">
       {% for s in seasons %}
-      <option value="{{ s.season.id }}" {% if s.season.id == current.season.id %}selected{% endif %}>{{ s.season.label }}</option>
+      <option value="{{ s.season.id }}" {% if s.season.id == parent.season.id %}selected{% endif %}>{{ s.season.label }}</option>
       {% endfor %}
     </select>
+    {% if parent.variants %}
+    {# Variantes de cette saison (mini-épisodes, version Kai…) : seconde ligne de choix. #}
+    <label class="sr-only" for="version-select">{{ t("anime.version") }}</label>
+    <select id="version-select" name="version" class="pill-select" title="{{ t('anime.version') }}">
+      <option value="">{{ t("anime.version_original") }}</option>
+      {% for v in parent.variants %}
+      <option value="{{ v.season.id }}" {% if v.season.id == current.season.id %}selected{% endif %}>{{ v.season.label }}{% if v.note %} · {{ v.note }}{% endif %}</option>
+      {% endfor %}
+    </select>
+    {% endif %}
     {% if current.langs %}
     <label class="sr-only" for="lang-select">{{ t("anime.lang") }}</label>
     <select id="lang-select" name="lang" class="pill-select">
@@ -25,6 +35,7 @@
     <span class="muted small episode-bar-info">
       {% if current.media %}
       {{ current.media_title }} {{ media_links(current.media) }}
+      {% elif current.season.variant %}{{ current.media_title }}
       {% else %}{{ t("anime.no_anilist") }}{% endif %}
       · {{ t("anime.episodes", n=episodes|length) }}
     </span>

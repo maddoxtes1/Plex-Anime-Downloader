@@ -617,3 +617,4 @@ details[open] > .rc-row .rc-toggle::after { content: " \25B4"; }
 .rc-finish-actions { display: flex; gap: .6rem; flex-wrap: wrap; }
 @media (max-width: 640px) { .rc-list-meta .muted { display: none; } }
 .rc-count.empty { color: var(--muted); font-style: italic; }
+.rc-variant { display: inline-block; margin-left: .4rem; font-size: .72rem; padding: .1rem .5rem; border-radius: 999px; background: color-mix(in srgb, var(--accent, var(--ok)) 16%, transparent); color: var(--accent, var(--ok)); }

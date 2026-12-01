@@ -722,5 +722,19 @@
   "rc.no_episodes_help": "Le site liste cet anime mais n'a encore aucune vidéo (« Épisode indisponible ») : rien à reconnaître pour l'instant.",
   "rc.no_episodes_yet": "aucun épisode pour l'instant",
   "rc.episodes_partial": "{ok}/{n} ép. dispo",
-  "rc.site_no_episodes": "Le site n'a encore aucun épisode : tu peux déjà choisir l'œuvre, les épisodes seront rangés dès qu'ils arrivent."
+  "rc.site_no_episodes": "Le site n'a encore aucun épisode : tu peux déjà choisir l'œuvre, les épisodes seront rangés dès qu'ils arrivent.",
+  "rc.manual_work": "œuvre ajoutée à la main (pas sur AniList)",
+  "rc.variant_of": "Variante « {label} » de {parent}",
+  "rc.variant_title": "C'est une variante (mini-épisodes, version Kai…) ?",
+  "rc.variant_help": "Une autre version d'une saison : ses épisodes restent à part. Sur la page de l'anime, elle se choisit dans une seconde ligne « Version » sous la saison, et « tout l'anime » ne la télécharge pas.",
+  "rc.variant_parent": "Saison d'origine",
+  "rc.variant_label": "Type",
+  "rc.variant_label_ph": "Mini-épisodes",
+  "rc.variant_note": "Note",
+  "rc.variant_note_ph": "ex. ép. 100 à 300",
+  "rc.variant_save": "Enregistrer la variante",
+  "rc.variant_clear": "Ce n'est plus une variante",
+  "rc.variant_no_parent": "Reconnais d'abord une autre saison de cet anime : la variante s'y rattache.",
+  "anime.version": "Version",
+  "anime.version_original": "Originale"
 }

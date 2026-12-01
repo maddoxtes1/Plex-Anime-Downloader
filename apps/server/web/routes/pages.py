@@ -110,17 +110,26 @@ def planning():
     return redirect(url_for("pages.catalogue", view="planning", **request.args.to_dict(flat=False)))
 
 
-def _episode_context(detail: dict, media_id: int | None, lang: str | None) -> dict:
-    """Œuvre et langue choisies (par défaut : la première saison, sa première langue)."""
+def _episode_context(detail: dict, media_id: int | None, lang: str | None, version: int | None = None) -> dict:
+    """Œuvre et langue choisies (par défaut : la première saison, sa première langue). `version` :
+    une variante de la saison choisie (mini-épisodes, Kai…), sinon la version originale."""
     from apps.server.core.browse import episodes_for
     seasons = detail["seasons"]
-    current = next((s for s in seasons if s["season"]["id"] == media_id), seasons[0] if seasons else None)
-    if current is None:
-        return {"current": None, "lang": None, "episodes": []}
+    variants = {v["season"]["id"]: v for v in detail.get("variant_entries", [])}
+    parent = next((s for s in seasons if s["season"]["id"] == media_id), None)
+    if parent is None and media_id in variants:          # lien direct vers une variante
+        version = media_id
+        parent = next((s for s in seasons if s["season"]["id"] == variants[media_id]["parent_id"]), variants[media_id])
+    parent = parent or (seasons[0] if seasons else None)
+    if parent is None:
+        return {"current": None, "parent": None, "lang": None, "episodes": []}
+    current = parent
+    if version in variants and variants[version] in parent.get("variants", []):
+        current = variants[version]
     langs = [l["lang"] for l in current["langs"]]
     lang = lang if lang in langs else (langs[0] if langs else None)
     episodes = episodes_for(current_app.config["DB"], current["season"]["id"], lang) if lang else []
-    return {"current": current, "lang": lang, "episodes": episodes}
+    return {"current": current, "parent": parent, "lang": lang, "episodes": episodes}
 
 
 def _split_films(detail: dict) -> dict:
@@ -145,19 +154,25 @@ def anime(franchise_id: int):
     from apps.server.core.browse import airing_works
     from apps.shared.config_schema import LANGS
     detail = _franchise(franchise_id)
-    context = _episode_context(detail, request.args.get("season", type=int), request.args.get("lang"))
+    context = _episode_context(detail, request.args.get("season", type=int), request.args.get("lang"),
+                               request.args.get("version", type=int))
     airing = airing_works(current_app.config["DB"], franchise_id)
     # Popup « Ajouter » (plan v3) : « Tout l'anime » (saisons TV, + films / OAV si cochés, y compris
     # ce qui sortira plus tard) ou une œuvre précise.
-    add_seasons = [{"id": s["season"]["id"], "label": s["season"]["label"], "kind": s["season"]["kind"],
+    # Les variantes (mini-épisodes, Kai…) s'ajoutent une par une, jamais avec « tout l'anime ».
+    shown_ids = {s["season"]["id"] for s in detail["all_seasons"]}
+    add_seasons = [{"id": s["season"]["id"], "label": s.get("add_label") or s["season"]["label"],
+                    "kind": s["season"]["kind"], "variant": bool(s["season"].get("variant")),
                     "title": s["media_title"] or s["season"]["label"], "airing": s["season"]["id"] in airing,
-                    "langs": [l["lang"] for l in s["langs"] if l["lang"] in LANGS]} for s in detail["all_seasons"]]
+                    "langs": [l["lang"] for l in s["langs"] if l["lang"] in LANGS]}
+                   for s in detail["all_seasons"] + [v for v in detail["variant_entries"] if v["season"]["id"] not in shown_ids]]
     add_seasons = [s for s in add_seasons if s["langs"]]
-    kinds = {s["kind"] for s in add_seasons}
-    add_all = {"langs": sorted({l for s in add_seasons if s["kind"] == "tv" for l in s["langs"]} or
-                               {l for s in add_seasons for l in s["langs"]}),
+    main = [s for s in add_seasons if not s["variant"]]
+    kinds = {s["kind"] for s in main}
+    add_all = {"langs": sorted({l for s in main if s["kind"] == "tv" for l in s["langs"]} or
+                               {l for s in main for l in s["langs"]}),
                "films": "film" in kinds, "ova": bool(kinds & {"ova", "special"}),
-               "show": len(add_seasons) > 1 or "tv" in kinds}
+               "show": len(main) > 1 or "tv" in kinds}
     return render_template("anime.html", **detail, **context, add_seasons=add_seasons, add_all=add_all,
                            js_messages=("action.", "error."))
 
@@ -167,7 +182,8 @@ def anime(franchise_id: int):
 def anime_episodes(franchise_id: int):
     """Fragment HTMX : sélecteurs œuvre / langue + rangée d'épisodes."""
     detail = _franchise(franchise_id)
-    context = _episode_context(detail, request.args.get("season", type=int), request.args.get("lang"))
+    context = _episode_context(detail, request.args.get("season", type=int), request.args.get("lang"),
+                               request.args.get("version", type=int))
     return render_template("_anime_episodes.html", **detail, **context, oob_hero=True)
 
 

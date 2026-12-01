@@ -104,6 +104,44 @@ class RecognizeTest(unittest.TestCase):
         # Rien à refaire ensuite.
         self.assertEqual(rc.recognize_page(self.db, self.client, page_id, NOW + 10), 0)
 
+    def test_variant_mini_episodes(self):
+        """« Mini Episodes » (pas sur AniList) = variante de la saison 1 : œuvre à part, ses épisodes
+        restent séparés ; page de l'anime : seconde ligne « Version » ; « tout l'anime » ne la prend pas."""
+        from apps.server.core import browse, jobs
+        page_id, ids = self.anime_sama_dal()
+        rc.recognize_page(self.db, self.client, page_id, NOW)
+        mini = sites.store_season(self.db, page_id, SeasonRef(label="Mini Episodes", path="/date-a-live/mini",
+                                                              lang="vostfr", number=1, kind="ova"), NOW)
+        sites.store_lang(self.db, mini, SeasonLangPage(
+            lang="vostfr", path="/date-a-live/mini/vostfr", available_langs=["vostfr"], jeton=None,
+            episodes=[[EpisodeLinkRef(link_key=f"/mini#{n}", host="vidmoly.to")] for n in range(1, 4)]), NOW)
+        rc.set_state(self.db, mini, "unknown", None)
+        work = rc.make_variant(self.db, mini, DAL_TV[0], "Mini-épisodes", "ép. 1 à 3", None, now=NOW)
+        self.assertLess(work, 0)
+        row = self.db.one("SELECT * FROM works WHERE media_id = ?", (work,))
+        self.assertEqual((row["variant_of"], row["variant_label"], row["variant_note"]), (DAL_TV[0], "Mini-épisodes", "ép. 1 à 3"))
+        numbers = [r["number"] for r in self.db.all(
+            "SELECT we.number FROM link_keys lk JOIN work_episodes we ON we.id = lk.episode_id "
+            "WHERE lk.key LIKE '/mini#%' ORDER BY we.number")]
+        self.assertEqual(numbers, [1, 2, 3])                                       # pas mélangés à la saison 1
+        entry = next(e for e in rc.page_view(self.db, page_id)["seasons"] if e["season"]["id"] == mini)
+        self.assertEqual(entry["variant"]["label"], "Mini-épisodes")
+        franchise = self.db.one("SELECT franchise_id FROM site_pages WHERE id = ?", (page_id,))["franchise_id"]
+        detail = browse.franchise_detail(self.db, franchise)
+        self.assertNotIn(work, [s["season"]["id"] for s in detail["seasons"]])     # pas une « Saison 6 »
+        first = next(s for s in detail["seasons"] if s["season"]["id"] == DAL_TV[0])
+        self.assertEqual([v["season"]["id"] for v in first["variants"]], [work])
+        self.assertNotIn(work, jobs.work_numbers(self.db, franchise))             # ne décale pas les saisons Plex
+        self.assertEqual(self.db.one("SELECT title FROM franchises WHERE id = ?", (franchise,))["title"], "Date A Live")
+        payload = jobs._episode_payload(self.db, {
+            "id": 1, "franchise_id": franchise, "media_id": work, "kind": "ova", "number": 2, "title": None,
+            "lang": "vostfr", "franchise_title": "Date A Live", "franchise_year": 2013, "work_year": None,
+            "work_title": None, "variant_of": DAL_TV[0], "variant_label": "Mini-épisodes"}, {})
+        self.assertEqual((payload["series_title"], payload["season_number"], payload["season_kind"]),
+                         ("Date A Live (Mini-épisodes)", 1, "tv"))                # série à part dans Plex
+        rc.clear_variant(self.db, mini, None, now=NOW)
+        self.assertEqual(self.state(mini), (None, "pending"))
+
     def test_parts_are_the_same_work(self):
         page_id, ids = self.page(ANIME_SAMA, "date-a-live", "Date A Live", [
             ("Saison 1", "/dal/saison1", "tv", 1, 1, 12),

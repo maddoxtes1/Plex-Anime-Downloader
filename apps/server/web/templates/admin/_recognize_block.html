@@ -72,8 +72,12 @@
                 <span class="{{ 'rc-fit' if entry.work_fits else 'rc-misfit' }}">{{ m.episodes or "?" }} ép.</span>
                 {% if s.episode_offset %} · {{ t("recognize.offset", n=s.episode_offset) }}{% endif %}</span>
             </span>
+            {% elif entry.manual_title and s.match_state in ("auto", "admin") %}
+            <span class="rc-work-text"><span class="rc-work-title">{{ entry.manual_title }}</span>
+              <span class="rc-sub">{{ t("rc.manual_work") }}</span></span>
             {% elif pending %}<span class="rc-empty">{{ t("rc.to_choose") }}</span>
             {% else %}<span class="rc-empty">{{ t("recognize.state." ~ s.match_state) }}</span>{% endif %}
+            {% if entry.variant %}<span class="rc-variant">{{ t("rc.variant_of", label=entry.variant.label, parent=entry.variant.parent_title) }}{% if entry.variant.note %} · {{ entry.variant.note }}{% endif %}</span>{% endif %}
           </span>
           <span class="rc-state {{ s.match_state }}">{{ t("rc.state." ~ s.match_state) }}</span>
           <span class="rc-toggle" aria-hidden="true">{{ t("rc.edit") }}</span>

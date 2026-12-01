@@ -187,7 +187,8 @@ def refresh_display(db: Database, franchise_id: int, now: int | None = None) -> 
     first = db.one(
         "SELECT w.media_id, w.manual_title, m.title_english, m.title_romaji, m.title_native FROM works w "
         "LEFT JOIN anilist_media m ON m.id = w.media_id WHERE w.franchise_id = ? "
-        "ORDER BY w.kind != 'tv', w.start_date IS NULL, w.start_date, w.media_id LIMIT 1", (franchise_id,))
+        "ORDER BY w.variant_of IS NOT NULL, w.kind != 'tv', w.start_date IS NULL, w.start_date, w.media_id LIMIT 1",
+        (franchise_id,))
     if first is None:
         return
     title = first["manual_title"] or best_title(first) or f"AniList {first['media_id']}"

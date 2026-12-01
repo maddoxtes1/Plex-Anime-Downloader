@@ -746,7 +746,21 @@ def season_entry(db: Database, s, base: str, franchise_id: int | None, all_works
     parts = season_parts(db, s, work) if s["match_state"] in ("auto", "admin") else []
     work_for_range = work if s["match_state"] in ("auto", "admin") else None
     next_from, next_to = next_free_range(s, work_for_range, parts)
+    wrow = db.one("SELECT * FROM works WHERE media_id = ?", (s["media_id"],)) if s["media_id"] else None
+    variant = None
+    if wrow and wrow["variant_of"]:
+        parent = db.one("SELECT w.media_id, w.manual_title, m.title_english, m.title_romaji, m.title_native "
+                        "FROM works w LEFT JOIN anilist_media m ON m.id = w.media_id WHERE w.media_id = ?",
+                        (wrow["variant_of"],))
+        variant = {"label": wrow["variant_label"], "note": wrow["variant_note"], "parent_id": wrow["variant_of"],
+                   "parent_title": (parent["manual_title"] or best_title(parent)) if parent else "?"}
+    # Saisons d'origine possibles pour une variante : les œuvres de la franchise (pas les variantes).
+    parents = [{"id": w["media_id"], "title": w["manual_title"] or best_title(w) or f"AniList {w['media_id']}",
+                "kind": w["kind"]} for w in (fr.works_of(db, franchise_id) if franchise_id else [])
+               if not w["variant_of"] and not (wrow and w["media_id"] == wrow["media_id"] and variant)]
     return {"season": s, "candidates": candidates, "langs": langs, "history": history, "work": work,
+            "variant": variant, "parents": parents,
+            "manual_title": wrow["manual_title"] if wrow and wrow["media_id"] < 0 else None,
             "parts": parts, "next_from": next_from, "next_to": next_to,
             "work_title": best_title(work) if work else None,
             "work_fits": episodes_ok(s["episode_count"] + s["episode_offset"], work["episodes"]) if work else True,
@@ -772,6 +786,62 @@ def page_view(db: Database, page_id: int, all_works: bool = False, siblings: lis
     recognized = sum(1 for e in seasons if e["season"]["match_state"] in ("auto", "admin"))
     return {"page": page, "url": base + page["path"], "info": info, "franchise": franchise, "seasons": seasons,
             "recognized": recognized}
+
+
+def make_variant(db: Database, season_id: int, parent_id: int, label: str | None, note: str | None = None,
+                 user_id: int | None = None, now: int | None = None) -> int:
+    """Cette saison du site est une variante de l'œuvre `parent_id` (mini-épisodes, version Kai…).
+    - saison reconnue comme une autre œuvre AniList (une version Kai a sa fiche) : cette œuvre est
+      marquée variante et rangée dans la franchise de la saison d'origine ;
+    - sinon (pas sur AniList, ou reconnue comme la saison d'origine elle-même) : une œuvre manuelle
+      (ID < 0) est créée pour elle, ses épisodes restent à part.
+    Retourne l'œuvre de la variante."""
+    now = int(time.time()) if now is None else now
+    label = (label or "").strip()[:60] or "Variante"
+    note = (note or "").strip()[:120] or None
+    season = db.one("SELECT * FROM site_seasons WHERE id = ?", (season_id,))
+    parent = db.one("SELECT * FROM works WHERE media_id = ?", (parent_id,))
+    if season is None or parent is None or parent["variant_of"]:
+        raise ValueError("saison ou œuvre d'origine inconnue")
+    current = season["media_id"] if season["match_state"] in ("auto", "admin") else None
+    work = db.one("SELECT * FROM works WHERE media_id = ?", (current,)) if current else None
+    if work is not None and current != parent_id:
+        if work["franchise_id"] != parent["franchise_id"]:
+            fr.attach(db, current, parent["franchise_id"], user_id, now)
+        db.execute("UPDATE works SET variant_of = ?, variant_label = ?, variant_note = ?, updated_at = ? "
+                   "WHERE media_id = ?", (parent_id, label, note, now, current))
+        fr.refresh_display(db, parent["franchise_id"], now)
+        return current
+    title = db.one("SELECT w.manual_title, m.title_english, m.title_romaji, m.title_native FROM works w "
+                   "LEFT JOIN anilist_media m ON m.id = w.media_id WHERE w.media_id = ?", (parent_id,))
+    parent_title = title["manual_title"] or best_title(title) or f"AniList {parent_id}"
+    with db.transaction():
+        new_id = min(db.one("SELECT MIN(media_id) AS m FROM works")["m"] or 0, 0) - 1
+        db.execute("INSERT INTO works (media_id, franchise_id, kind, start_date, detached, manual_title, variant_of, "
+                   "variant_label, variant_note, created_at, updated_at) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)",
+                   (new_id, parent["franchise_id"], parent["kind"], parent["start_date"], f"{parent_title} ({label})",
+                    parent_id, label, note, now, now))
+        _recognized(db, season_id, new_id, None, "admin", user_id, offset=0, now=now)
+        db.execute("DELETE FROM episode_map WHERE site_season_id = ?", (season_id,))
+    sites.rebind_season(db, season_id, now)
+    return new_id
+
+
+def clear_variant(db: Database, season_id: int, user_id: int | None = None, now: int | None = None) -> None:
+    """Ce n'est plus une variante : une œuvre AniList redevient une œuvre normale ; une œuvre manuelle
+    est quittée (la saison revient « à vérifier »)."""
+    now = int(time.time()) if now is None else now
+    season = db.one("SELECT media_id FROM site_seasons WHERE id = ?", (season_id,))
+    work = db.one("SELECT * FROM works WHERE media_id = ?", (season["media_id"],)) if season and season["media_id"] else None
+    if work is None or not work["variant_of"]:
+        raise ValueError("pas une variante")
+    if work["media_id"] > 0:
+        db.execute("UPDATE works SET variant_of = NULL, variant_label = NULL, variant_note = NULL, updated_at = ? "
+                   "WHERE media_id = ?", (now, work["media_id"]))
+        return
+    with db.transaction():
+        _set(db, season_id, None, "pending", None, "admin", user_id, now=now)
+    sites.rebind_season(db, season_id, now)
 
 
 def season_view(db: Database, season_id: int) -> dict | None:

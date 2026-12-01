@@ -328,6 +328,11 @@ def recognize_decide(season_id: int):
             rc.clear_parts(db, season_id, g.user["id"])
         elif action == "offset":
             rc.set_offset(db, season_id, int(request.form.get("offset") or 0), g.user["id"])
+        elif action == "variant":
+            rc.make_variant(db, season_id, int(request.form.get("parent") or 0), request.form.get("variant_label"),
+                            request.form.get("variant_note"), g.user["id"])
+        elif action == "unvariant":
+            rc.clear_variant(db, season_id, g.user["id"])
         else:
             raise ValueError(action)
         notice, failed = "recognize.saved", False

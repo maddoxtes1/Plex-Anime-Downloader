@@ -95,7 +95,7 @@ def work_numbers(db: Database, franchise_id: int) -> dict[int, tuple[str, int]]:
     """{media_id: (catégorie, numéro)} : saisons TV 1, 2, 3… par date de sortie, et de même pour
     les OAV, les spéciaux et les films. C'est la « Saison N » des dossiers Plex."""
     numbers, counters = {}, {}
-    for w in db.all("SELECT media_id, kind FROM works WHERE franchise_id = ? "
+    for w in db.all("SELECT media_id, kind FROM works WHERE franchise_id = ? AND variant_of IS NULL "
                     "ORDER BY start_date IS NULL, start_date, media_id", (franchise_id,)):
         counters[w["kind"]] = counters.get(w["kind"], 0) + 1
         numbers[w["media_id"]] = (w["kind"], counters[w["kind"]])
@@ -135,15 +135,19 @@ def library_lookup(db: Database, anilist_ids) -> dict:
 
 def _episode_payload(db: Database, row, numbers: dict) -> dict:
     kind, number = numbers.get(row["media_id"], (row["kind"], 1))
+    series = row["franchise_title"]
+    if row["variant_of"]:
+        # Variante (mini-épisodes, Kai…) : une série à part dans Plex, « Titre (Mini-épisodes) / Season 01 ».
+        kind, number, series = "tv", 1, f"{row['franchise_title']} ({row['variant_label'] or 'Variante'})"
     label = f"{KIND_LABELS.get(kind, 'Saison')} {number}"
     return {
         "id": row["id"], "franchise_id": row["franchise_id"], "media_id": row["media_id"],
-        "series_title": row["franchise_title"], "season_number": number,
+        "series_title": series, "season_number": number,
         "episode_number": row["number"], "episode_title": row["title"] or "",
         "lang": row["lang"], "year": row["franchise_year"] or 0,
         # Catégorie (tv / ova / film / special), « OAV 1 », et le titre propre de l'OAV / du film.
         "season_kind": kind, "season_label": label,
-        "season_title": row["work_title"] or row["franchise_title"],
+        "season_title": series if row["variant_of"] else (row["work_title"] or row["franchise_title"]),
         "season_year": row["work_year"] or row["franchise_year"] or 0,
     }
 
@@ -159,11 +163,12 @@ def jobs_for_client(db: Database, client_id: int, since: int = 0) -> list[dict]:
     URL apparue depuis ce moment (envoi incrémental)."""
     rows = db.all(
         "SELECT DISTINCT we.id, we.number, we.title, w.media_id, w.kind, w.franchise_id, cf.lang, "
+        "w.variant_of, w.variant_label, "
         "f.title AS franchise_title, fm.year AS franchise_year, wm.year AS work_year, "
         "COALESCE(wm.title_english, wm.title_romaji) AS work_title "
         "FROM client_follows cf "
         "JOIN works w ON (cf.media_id = w.media_id) OR (cf.media_id IS NULL AND cf.franchise_id = w.franchise_id "
-        "  AND (w.kind = 'tv' OR (w.kind = 'film' AND cf.include_films = 1) "
+        "  AND w.variant_of IS NULL AND (w.kind = 'tv' OR (w.kind = 'film' AND cf.include_films = 1) "
         "       OR (w.kind IN ('ova', 'special') AND cf.include_ova = 1))) "
         "JOIN franchises f ON f.id = w.franchise_id LEFT JOIN anilist_media fm ON fm.id = f.cover_media_id "
         "LEFT JOIN anilist_media wm ON wm.id = w.media_id "

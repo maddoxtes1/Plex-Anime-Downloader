@@ -206,11 +206,21 @@ def franchise_detail(db: Database, franchise_id: int) -> dict | None:
         "w.start_date IS NULL, w.start_date, w.media_id", (franchise_id,))
     counters: dict[str, int] = {}
     entries = []
+    variants: dict[int, list] = {}           # œuvre d'origine -> ses variantes (mini-épisodes, Kai…)
     # Deux œuvres avec le même titre anglais (Date A Bullet : « Dead or Bullet & Nightmare or Queen »
     # pour les deux films) : on prend leur titre romaji pour les distinguer.
     english = [w["title_english"] for w in works if w["title_english"]]
     for w in works:
         media = db.one("SELECT * FROM anilist_media WHERE id = ?", (w["media_id"],))
+        if w["variant_of"]:
+            langs = _work_langs(db, w["media_id"])
+            variants.setdefault(w["variant_of"], []).append({
+                "season": {"id": w["media_id"], "label": w["variant_label"] or "Variante", "kind": w["kind"],
+                           "variant": True},
+                "note": w["variant_note"], "parent_id": w["variant_of"], "langs": langs, "variants": [],
+                "episode_count": max((l["episodes"] for l in langs), default=0), "media": media,
+                "media_title": w["manual_title"] or (media["title_english"] or media["title_romaji"] if media else None)})
+            continue
         counters[w["kind"]] = counters.get(w["kind"], 0) + 1
         if media is None:
             title = w["manual_title"]
@@ -222,7 +232,18 @@ def franchise_detail(db: Database, franchise_id: int) -> dict | None:
         langs = _work_langs(db, w["media_id"])
         entries.append({"season": {"id": w["media_id"], "label": label, "kind": w["kind"]},
                         "langs": langs, "episode_count": max((l["episodes"] for l in langs), default=0),
-                        "media": media, "media_title": title})
+                        "media": media, "media_title": title, "variants": []})
+    by_id = {e["season"]["id"]: e for e in entries}
+    variant_entries = []
+    for parent_id, found in variants.items():
+        parent = by_id.get(parent_id)
+        for v in found:
+            v["add_label"] = f"{parent['season']['label']} · {v['season']['label']}" if parent else v["season"]["label"]
+            variant_entries.append(v)
+        if parent is not None:
+            parent["variants"] = found
+        else:                                # saison d'origine pas (encore) sur un site : montrée seule
+            entries.extend(found)
     sources = db.all(
         "SELECT sp.*, so.name AS source_name, so.base_url FROM site_pages sp JOIN sources so ON so.id = sp.source_id "
         "WHERE sp.franchise_id = ? ORDER BY so.name, sp.id", (franchise_id,))
@@ -236,6 +257,7 @@ def franchise_detail(db: Database, franchise_id: int) -> dict | None:
               "cover_url": cover["cover_url"] if cover else None, "year": cover["year"] if cover else None,
               "description": cover["description"] if cover else None}
     return {"series": series, "franchise": franchise, "sources": sources, "seasons": entries,
+            "variant_entries": variant_entries,
             "main_media": cover, "genres": genres}
 
 
