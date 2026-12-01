@@ -142,6 +142,23 @@ class RecognizeTest(unittest.TestCase):
         rc.clear_variant(self.db, mini, None, now=NOW)
         self.assertEqual(self.state(mini), (None, "pending"))
 
+    def test_site_variants_are_filed_under_their_season(self):
+        """Anime-Sama « Kai » / « Sans fillers » : jamais une saison normale ; rangées d'office comme
+        variantes de la saison 1, leurs épisodes à part."""
+        page_id, ids = self.anime_sama_dal()
+        kai = sites.store_season(self.db, page_id, SeasonRef(label="Kai", path="/date-a-live/kai", lang="vostfr",
+                                                             number=1, variant="Version Kai"), NOW)
+        sites.store_lang(self.db, kai, SeasonLangPage(
+            lang="vostfr", path="/date-a-live/kai/vostfr", available_langs=["vostfr"], jeton=None,
+            episodes=[[EpisodeLinkRef(link_key=f"/kai#{n}", host="vidmoly.to")] for n in range(1, 3)]), NOW)
+        rc.recognize_page(self.db, self.client, page_id, NOW)
+        self.assertEqual(self.state(ids["Saison 1"]), (DAL_TV[0], "auto"))           # pas dérangée par Kai
+        media, state = self.state(kai)
+        self.assertEqual(state, "auto")
+        work = self.db.one("SELECT * FROM works WHERE media_id = ?", (media,))
+        self.assertEqual((work["variant_of"], work["variant_label"]), (DAL_TV[0], "Version Kai"))
+        self.assertLess(media, 0)
+
     def test_parts_are_the_same_work(self):
         page_id, ids = self.page(ANIME_SAMA, "date-a-live", "Date A Live", [
             ("Saison 1", "/dal/saison1", "tv", 1, 1, 12),

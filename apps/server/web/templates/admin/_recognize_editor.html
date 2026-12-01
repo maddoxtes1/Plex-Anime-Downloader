@@ -88,9 +88,10 @@
   </details>
   {% endif %}
 
-  <details class="rc-split rc-variant-box"{% if entry.variant %} open{% endif %}>
+  <details class="rc-split rc-variant-box"{% if entry.variant or s.variant_hint %} open{% endif %}>
     <summary>{{ t("rc.variant_title") }}</summary>
     <p class="small muted">{{ t("rc.variant_help") }}</p>
+    {% if s.variant_hint and not entry.variant %}<p class="small"><strong>{{ t("rc.variant_site_hint", label=s.variant_hint) }}</strong></p>{% endif %}
     {% if entry.variant %}<p class="small"><strong>{{ t("rc.variant_of", label=entry.variant.label, parent=entry.variant.parent_title) }}</strong>{% if entry.variant.note %} · {{ entry.variant.note }}{% endif %}</p>{% endif %}
     {% if entry.parents %}
     <form method="post" action="{{ url_for('admin.recognize_decide', season_id=s.id) }}" data-draft class="rc-tool rc-range">
@@ -100,9 +101,9 @@
           {% for w in entry.parents %}<option value="{{ w.id }}"{% if entry.variant and entry.variant.parent_id == w.id %} selected{% endif %}>{{ w.title }}</option>{% endfor %}
         </select></label>
       <label class="small">{{ t("rc.variant_label") }}
-        <input name="variant_label" list="rc-variant-kinds-{{ s.id }}" required value="{{ entry.variant.label if entry.variant else '' }}" placeholder="{{ t('rc.variant_label_ph') }}"></label>
+        <input name="variant_label" list="rc-variant-kinds-{{ s.id }}" required value="{{ entry.variant.label if entry.variant else (s.variant_hint or '') }}" placeholder="{{ t('rc.variant_label_ph') }}"></label>
       <datalist id="rc-variant-kinds-{{ s.id }}">
-        {% for k in ("Mini-épisodes", "Version Kai", "Version censurée", "Version non censurée", "Récap", "Version courte") %}<option value="{{ k }}">{% endfor %}
+        {% for k in ("Mini-épisodes", "Version Kai", "Sans fillers", "Version censurée", "Version non censurée", "Récap", "Version courte") %}<option value="{{ k }}">{% endfor %}
       </datalist>
       <label class="small">{{ t("rc.variant_note") }}
         <input name="variant_note" value="{{ (entry.variant.note or '') if entry.variant else '' }}" placeholder="{{ t('rc.variant_note_ph') }}"></label>

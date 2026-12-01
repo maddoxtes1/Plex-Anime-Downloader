@@ -67,6 +67,7 @@ class SeasonRef:
     part: int = 1                 # saison3-2 -> number 3, part 2
     kind: str = "tv"              # tv | ova | film | special (D53)
     announced: int = 0            # épisodes annoncés par le site, même sans lecteur (FrAnime) ; 0 = inconnu
+    variant: str = ""             # autre version d'une saison annoncée par le site (« Version Kai », « Sans fillers »)
 
 
 @dataclass

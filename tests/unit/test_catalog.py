@@ -120,6 +120,17 @@ class ParserTest(unittest.TestCase):
         self.assertEqual(asm.parse_season_target("oav/vf", "x"), ("/catalogue/x/oav", "vf", 1, 1, "ova"))
         self.assertIsNone(asm.parse_season_target("saison/vf", "x"))
         self.assertIsNone(asm.parse_season_target("scan/vf", "x"))
+        # Autres versions (Bleach) : « Kai » et « Sans fillers » (saison1hs).
+        self.assertEqual(asm.parse_variant_target("kai/vostfr", "bleach"), ("/catalogue/bleach/kai", "vostfr", 1, 1, "kai"))
+        self.assertEqual(asm.parse_variant_target("/catalogue/bleach/saison1hs/vostfr", "bleach"),
+                         ("/catalogue/bleach/saison1hs", "vostfr", 1, 1, "hs"))
+        self.assertIsNone(asm.parse_variant_target("scan/vf", "bleach"))
+        html = ('<a class="oe-panneau" href="/catalogue/bleach/saison1/vostfr"><span class="oe-panneau-nom">Avec fillers</span></a>'
+                '<a class="oe-panneau" href="/catalogue/bleach/saison1hs/vostfr"><span class="oe-panneau-nom">Sans fillers</span></a>'
+                '<a class="oe-panneau" href="/catalogue/bleach/kai/vostfr"><span class="oe-panneau-nom">Kai</span></a>')
+        seasons = asm.parse_series_page(html, asm.CatalogItem(key="bleach", title="Bleach", path="/catalogue/bleach/")).seasons
+        self.assertEqual([(s.label, s.variant) for s in seasons],
+                         [("Avec fillers", ""), ("Sans fillers", "Sans fillers"), ("Kai", "Version Kai")])
 
 
 @unittest.skipUnless(READY, "beautifulsoup4 absent (lancer dans Docker)")

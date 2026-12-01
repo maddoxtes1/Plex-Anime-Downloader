@@ -44,11 +44,12 @@ def store_season(db: Database, page_id: int, season: SeasonRef, now: int | None 
     reconnaissance (media_id, match_state) n'est jamais touchée ici."""
     now = now or int(time.time())
     db.execute(
-        "INSERT INTO site_seasons (site_page_id, label, path, number, part, kind, announced, first_seen, last_seen) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(site_page_id, path) DO UPDATE SET label = excluded.label, "
-        "number = excluded.number, part = excluded.part, kind = excluded.kind, announced = excluded.announced, "
-        "last_seen = excluded.last_seen",
-        (page_id, season.label, season.path, season.number, season.part, season.kind, season.announced, now, now))
+        "INSERT INTO site_seasons (site_page_id, label, path, number, part, kind, announced, variant_hint, "
+        "first_seen, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(site_page_id, path) DO UPDATE SET "
+        "label = excluded.label, number = excluded.number, part = excluded.part, kind = excluded.kind, "
+        "announced = excluded.announced, variant_hint = excluded.variant_hint, last_seen = excluded.last_seen",
+        (page_id, season.label, season.path, season.number, season.part, season.kind, season.announced,
+         season.variant or None, now, now))
     return db.one("SELECT id FROM site_seasons WHERE site_page_id = ? AND path = ?", (page_id, season.path))["id"]
 
 

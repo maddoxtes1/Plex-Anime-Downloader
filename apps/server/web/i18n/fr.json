@@ -772,5 +772,6 @@
   "adult.title": "Contenu pour adultes",
   "adult.text": "« {title} » est classé 18+. As-tu 18 ans ou plus ?",
   "adult.yes": "Oui, j'ai 18 ans ou plus",
-  "adult.no": "Non, retour au catalogue"
+  "adult.no": "Non, retour au catalogue",
+  "rc.variant_site_hint": "Le site présente cette saison comme une autre version (« {label} ») : choisis sa saison d'origine."
 }

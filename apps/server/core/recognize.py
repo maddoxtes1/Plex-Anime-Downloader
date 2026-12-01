@@ -448,9 +448,12 @@ def recognize_page(db: Database, client: AniListClient | None, page_id: int, now
     page = _page(db, page_id)
     if page is None:
         return 0
-    seasons = _seasons(db, page_id)
-    if not any(_auto_allowed(s, now) for s in seasons):
+    if not any(_auto_allowed(s, now) for s in _seasons(db, page_id)):
         return 0
+    # Les variantes annoncées par le site (Kai, sans fillers) ne sont jamais des saisons normales :
+    # elles sont rangées à la fin sous leur saison d'origine.
+    main = lambda: [s for s in _seasons(db, page_id) if not s["variant_hint"]]  # noqa: E731
+    seasons = main()
     franchise_id = page["franchise_id"]
     known = [s for s in seasons if s["match_state"] in ("auto", "admin") and s["media_id"]]
     if franchise_id is None and known:
@@ -473,7 +476,7 @@ def recognize_page(db: Database, client: AniListClient | None, page_id: int, now
                 db.execute("UPDATE site_seasons SET checked_at = ? WHERE site_page_id = ? AND match_state = 'pending' "
                            "AND checked_at IS NULL", (now, page_id))
             return 0
-        seasons = _seasons(db, page_id)
+        seasons = main()
     elif client is not None:
         fr.build(db, client, known[0]["media_id"] if known else _first_work(db, franchise_id), now)
     used = {s["media_id"] for s in seasons if s["match_state"] in ("auto", "admin") and s["media_id"]
@@ -481,13 +484,39 @@ def recognize_page(db: Database, client: AniListClient | None, page_id: int, now
     used.update(r["media_id"] for r in db.all("SELECT em.media_id FROM episode_map em JOIN site_seasons ss "
                                               "ON ss.id = em.site_season_id WHERE ss.site_page_id = ?", (page_id,)))
     done += _fill_tv(db, franchise_id, seasons, used, now)
-    done += _fill_others(db, franchise_id, _seasons(db, page_id), used, now)
+    done += _fill_others(db, franchise_id, main(), used, now)
+    done += _auto_variants(db, page_id, now)
     # Ce qui reste : candidats de la franchise, pour l'admin.
     with db.transaction():
         for season in _seasons(db, page_id):
             if season["match_state"] == "pending" and (season["checked_at"] or 0) < now:
                 _pending(db, season["id"], _franchise_candidates(db, franchise_id, GROUPS.get(season["kind"], ("tv",)),
                                                                  season["label"]), now)
+    return done
+
+
+def _auto_variants(db: Database, page_id: int, now: int) -> int:
+    """Variantes annoncées par le site (« Version Kai », « Sans fillers ») : rangées sous la saison TV
+    de même numéro de la page, si elle est reconnue (sinon elles attendent l'admin)."""
+    done = 0
+    seasons = _seasons(db, page_id)
+    for season in seasons:
+        if not season["variant_hint"] or not _auto_allowed(season, now):
+            continue
+        parent = next((s for s in seasons if not s["variant_hint"] and s["kind"] == "tv"
+                       and s["number"] == season["number"] and s["part"] == season["part"]
+                       and s["match_state"] in ("auto", "admin") and s["media_id"]), None)
+        if parent is None:
+            parent = next((s for s in seasons if not s["variant_hint"] and s["kind"] == "tv"
+                           and s["match_state"] in ("auto", "admin") and s["media_id"]), None)
+        if parent is None:
+            continue
+        try:
+            make_variant(db, season["id"], parent["media_id"], season["variant_hint"], None, None, now=now,
+                         actor="auto")
+            done += 1
+        except ValueError:
+            continue
     return done
 
 
@@ -789,7 +818,7 @@ def page_view(db: Database, page_id: int, all_works: bool = False, siblings: lis
 
 
 def make_variant(db: Database, season_id: int, parent_id: int, label: str | None, note: str | None = None,
-                 user_id: int | None = None, now: int | None = None) -> int:
+                 user_id: int | None = None, now: int | None = None, actor: str = "admin") -> int:
     """Cette saison du site est une variante de l'œuvre `parent_id` (mini-épisodes, version Kai…).
     - saison reconnue comme une autre œuvre AniList (une version Kai a sa fiche) : cette œuvre est
       marquée variante et rangée dans la franchise de la saison d'origine ;
@@ -821,7 +850,7 @@ def make_variant(db: Database, season_id: int, parent_id: int, label: str | None
                    "variant_label, variant_note, created_at, updated_at) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)",
                    (new_id, parent["franchise_id"], parent["kind"], parent["start_date"], f"{parent_title} ({label})",
                     parent_id, label, note, now, now))
-        _recognized(db, season_id, new_id, None, "admin", user_id, offset=0, now=now)
+        _recognized(db, season_id, new_id, None, actor, user_id, offset=0, now=now)
         db.execute("DELETE FROM episode_map WHERE site_season_id = ?", (season_id,))
     sites.rebind_season(db, season_id, now)
     return new_id
