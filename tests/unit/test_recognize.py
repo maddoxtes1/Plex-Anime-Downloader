@@ -153,9 +153,35 @@ class RecognizeTest(unittest.TestCase):
         self.assertEqual(season["match_state"], "pending")
         self.assertEqual(json.loads(season["candidates"])[0][0], 19163)   # proposée en premier à l'admin
         queue = rc.review_queue(self.db)
-        self.assertEqual(queue[0]["page"]["id"], page_id)
+        self.assertEqual(queue[0]["views"][0]["page"]["id"], page_id)
 
     # --- FrAnime : la deuxième fiche rejoint la même franchise -------------------------------------
+
+    def test_same_anime_on_two_sites_is_one_request(self):
+        """FrAnime et Anime-Sama du même anime : une seule demande, et l'œuvre choisie sur une
+        fiche est proposée sur l'autre (« choisi sur … »)."""
+        sama, sama_ids = self.page(ANIME_SAMA, "date-a-live", "Date A Live", [
+            ("Saison 1", "/dal/saison1", "tv", 1, 1, 12),
+            ("Saison 2", "/dal/saison2", "tv", 2, 1, 25),          # pas DAL II : à vérifier
+        ])
+        rc.recognize_page(self.db, self.client, sama, NOW)
+        fra, fra_ids = self.page(FRANIME, "7839", "Date A Live II", [
+            ("Saison 1", "/anime/dal2?s=1", "tv", 1, 1, 30),        # pas cohérent non plus
+        ])
+        rc.recognize_page(self.db, self.client, fra, NOW)
+        self.assertEqual(self.state(fra_ids["Saison 1"])[1], "pending")
+        self.assertEqual(self.state(sama_ids["Saison 2"])[1], "pending")
+        queue = rc.review_queue(self.db)
+        self.assertEqual(len(queue), 1)
+        self.assertEqual(sorted(v["page"]["id"] for v in queue[0]["views"]), sorted([sama, fra]))
+        self.assertEqual(queue[0]["sources"], ["anime-sama", "franime"])
+        # Choix fait sur Anime-Sama → proposé sur FrAnime.
+        rc.approve(self.db, self.client, sama_ids["Saison 2"], 19163, None)
+        group = rc.group_for(self.db, fra)
+        fra_view = next(v for v in group["views"] if v["page"]["id"] == fra)
+        suggested = {c["media"]["id"]: c["from_site"] for c in fra_view["seasons"][0]["candidates"]}
+        self.assertEqual(suggested.get(19163), "anime-sama")
+        self.assertEqual(rc.group_for(self.db, fra, main=fra)["views"][0]["page"]["id"], fra)
 
     def test_two_sites_one_franchise(self):
         sama, _ = self.anime_sama_dal()
@@ -229,7 +255,7 @@ class RecognizeTest(unittest.TestCase):
                                      (ids["Saison 3"],))["n"], 0)
         rc.recognize_page(self.db, self.client, page_id, NOW + 2)                  # pas refaite toute seule
         self.assertEqual(self.state(ids["Saison 3"]), (None, "pending"))
-        self.assertIn(page_id, [p["page"]["id"] for p in rc.review_queue(self.db)])
+        self.assertIn(page_id, [v["page"]["id"] for g in rc.review_queue(self.db) for v in g["views"]])
         later = NOW + rc.RETRY_AFTER + 10
         self.assertEqual(rc.pages_to_check(self.db, now=later), [])               # jamais repris automatiquement
 

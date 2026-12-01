@@ -703,5 +703,9 @@
   "rc.split_to": "à",
   "rc.split_start": "en commençant à son épisode",
   "rc.split_start_help": "Le premier épisode de la plage correspond à cet épisode de l'œuvre (1 en général).",
-  "rc.part_main": "œuvre principale"
+  "rc.part_main": "œuvre principale",
+  "rc.group_pages": "{n} fiches du même anime",
+  "rc.group_more": "{n} autres non montrées",
+  "rc.from_site": "choisi sur {site}",
+  "rc.from_site_help": "Œuvre déjà choisie pour une saison du même genre sur l'autre fiche de cet anime."
 }

@@ -1,6 +1,8 @@
 """Pages d'administration du serveur (D27). Phase 3 : vue d'ensemble, sorties, réglages."""
 from __future__ import annotations
 
+import re
+
 from flask import Blueprint, current_app, flash, redirect, render_template, request, url_for
 
 from apps.server.core import egress as eg
@@ -254,10 +256,10 @@ def recognize():
 @admin_required
 def recognize_page(page_id: int):
     from apps.server.core import recognize as rc
-    view = rc.page_view(_db(), page_id, all_works=True)
-    if view is None:
+    group = rc.group_for(_db(), page_id, main=page_id)
+    if group is None:
         return redirect(url_for("admin.recognize"))
-    return render_template("admin/recognize_page.html", view=view)
+    return render_template("admin/recognize_page.html", group=group, page_id=page_id)
 
 
 @bp.get("/recognize/season/<int:season_id>/editor")
@@ -338,20 +340,21 @@ def recognize_decide(season_id: int):
 
 
 def _page_fragment(season_id: int, notice: str, failed: bool = False):
-    """Réponse HTMX d'un choix : la fiche du site entière, à jour (les saisons reconnues par la
-    chaîne apparaissent aussi), la saison modifiée restant ouverte avec le message."""
+    """Réponse HTMX d'un choix : la demande entière (toutes les fiches du même anime), à jour (les
+    saisons reconnues par la chaîne apparaissent aussi), la saison modifiée restant ouverte avec le message."""
     from apps.server.core import recognize as rc
     db = _db()
     row = db.one("SELECT site_page_id FROM site_seasons WHERE id = ?", (season_id,))
     back = request.form.get("next") or ""
     if not back.startswith("/admin/recognize"):
         back = url_for("admin.recognize")
-    detail = back.startswith("/admin/recognize/page/")
-    view = rc.page_view(db, row["site_page_id"], all_works=detail) if row else None
-    if view is None:  # fiche disparue : rechargement complet
+    main = re.match(r"/admin/recognize/page/(\d+)", back)
+    main = int(main.group(1)) if main else None
+    group = rc.group_for(db, main or row["site_page_id"], main=main) if row else None
+    if group is None:  # fiche disparue : rechargement complet
         flash(notice)
         return "", 200, {"HX-Redirect": back}
-    return render_template("admin/_recognize_page_fragment.html", view=view, detail=detail, back=back,
+    return render_template("admin/_recognize_page_fragment.html", group=group, main=main, back=back,
                            open_season=season_id, notice=notice, notice_error=failed)
 
 

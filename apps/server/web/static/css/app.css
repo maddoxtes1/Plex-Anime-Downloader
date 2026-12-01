@@ -588,3 +588,12 @@ details[open] > .rc-row .rc-toggle::after { content: " \25B4"; }
 .rc-split .rc-tool { margin-top: .4rem; }
 .rc-split select { width: auto; max-width: 22rem; }
 .rc-split-list { margin: .3rem 0 .5rem; padding-left: 1.1rem; }
+
+/* Reconnaissance : une demande = les fiches du même anime (FrAnime, Anime-Sama…) */
+.rc-group.multi { border: 1px solid var(--border); border-left: 4px solid var(--accent, var(--ok)); border-radius: 16px; padding: .8rem .8rem .1rem; margin-bottom: 1.4rem; background: color-mix(in srgb, var(--surface) 55%, transparent); }
+.rc-group-head { display: flex; align-items: center; gap: .7rem; flex-wrap: wrap; margin: 0 .2rem .7rem; }
+.rc-group-title { margin: 0; font-size: 1.15rem; }
+.rc-group-sites { display: inline-flex; align-items: center; gap: .3rem; font-size: .85rem; }
+.rc-group-sites .site-logo { width: 18px; height: 18px; }
+.rc-group.multi .rc-page { margin-bottom: .7rem; }
+.rc-from { font-size: .72rem; padding: .1rem .45rem; border-radius: 999px; background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }

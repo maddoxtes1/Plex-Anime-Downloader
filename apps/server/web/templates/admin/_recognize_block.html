@@ -4,7 +4,7 @@
    `view` = recognize.page_view ; `detail` = page de la fiche ; `back` = où revenir après un choix.
    Les choix se font sur place (HTMX) : la fiche est rendue de nouveau seule, avec `open_season`
    (la saison qu'on vient de modifier reste ouverte) et `notice` (message, `notice_error` si refusé). #}
-{% from "_media_links.html" import media_links, source_logo %}
+{% from "_media_links.html" import media_links, source_logo, SITE_NAMES %}
 {% from "admin/_recognize_editor.html" import editor with context %}
 {% macro recognize_block(view, detail=False, back="", open_season=none, notice=none, notice_error=false) %}
 {% set p = view.page %}{% set info = view.info %}
@@ -81,4 +81,19 @@
     {% endfor %}
   </ol>
 </article>
+{% endmacro %}
+
+{# Une demande : toutes les fiches du même anime (FrAnime, Anime-Sama…). Les choix sur place
+   rechargent toute la demande (les œuvres choisies sur une fiche sont suggérées aux autres). #}
+{% macro recognize_group(group, back="", main=none, open_season=none, notice=none, notice_error=false) %}
+<section class="rc-group{{ ' multi' if group.views|length > 1 else '' }}" id="rc-group-{{ group.views[0].page.id }}">
+  {% if group.views|length > 1 %}
+  <header class="rc-group-head">
+    <h2 class="rc-group-title">{{ group.title }}</h2>
+    <span class="rc-group-sites">{% for name in group.sources %}{{ source_logo(name) }}{{ SITE_NAMES.get(name, name) }}{% if not loop.last %} · {% endif %}{% endfor %}</span>
+    <span class="muted small">{{ t("rc.group_pages", n=group.views|length + group.more) }}{% if group.more %} · {{ t("rc.group_more", n=group.more) }}{% endif %}</span>
+  </header>
+  {% endif %}
+  {% for view in group.views %}{{ recognize_block(view, detail=view.page.id == main, back=back, open_season=open_season, notice=notice, notice_error=notice_error) }}{% endfor %}
+</section>
 {% endmacro %}

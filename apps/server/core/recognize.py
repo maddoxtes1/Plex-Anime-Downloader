@@ -68,8 +68,29 @@ def _auto_allowed(season, now: int) -> bool:
             and (season["checked_at"] is None or season["checked_at"] < now - RETRY_AFTER))
 
 
+_memo = threading.local()
+
+
 def _media(db: Database, media_id: int):
-    return db.one("SELECT * FROM anilist_media WHERE id = ?", (media_id,))
+    cache = getattr(_memo, "media", None)
+    if cache is None:
+        return db.one("SELECT * FROM anilist_media WHERE id = ?", (media_id,))
+    if media_id not in cache:
+        cache[media_id] = db.one("SELECT * FROM anilist_media WHERE id = ?", (media_id,))
+    return cache[media_id]
+
+
+class _media_memo:
+    """Pendant la construction des vues admin : chaque fiche AniList lue une seule fois."""
+
+    def __enter__(self):
+        self.outer = getattr(_memo, "media", None)
+        if self.outer is None:
+            _memo.media = {}
+
+    def __exit__(self, *exc):
+        if self.outer is None:
+            _memo.media = None
 
 
 def _relations(db: Database, media_id: int) -> list[dict]:
@@ -684,9 +705,12 @@ def _site_base(db: Database, source_id: int) -> str:
     return db.one("SELECT base_url FROM sources WHERE id = ?", (source_id,))["base_url"].rstrip("/")
 
 
-def season_entry(db: Database, s, base: str, franchise_id: int | None, all_works: bool = False) -> dict:
+def season_entry(db: Database, s, base: str, franchise_id: int | None, all_works: bool = False,
+                 siblings: list | None = None) -> dict:
     """Une saison de site pour l'admin : liens par langue, œuvre choisie, candidats, historique.
-    `all_works` : propose aussi toutes les œuvres de la franchise (pour changer un choix)."""
+    `all_works` : propose aussi toutes les œuvres de la franchise (pour changer un choix).
+    `siblings` : œuvres déjà choisies sur les autres fiches du même anime (autre site), proposées
+    en plus pour les saisons du même genre (« choisi sur Anime-Sama »)."""
     stored = json.loads(s["candidates"] or "[]")
     ids = [media_id for media_id, _score in stored]
     scores = dict((m, sc) for m, sc in stored)
@@ -694,12 +718,20 @@ def season_entry(db: Database, s, base: str, franchise_id: int | None, all_works
         ids.insert(0, s["media_id"])
     if all_works and franchise_id:
         ids += [w["media_id"] for w in fr.works_of(db, franchise_id) if w["media_id"] not in ids]
+    ids = ids[: (40 if all_works else 6)]
+    from_site: dict[int, str] = {}
+    for sib in siblings or []:
+        if sib["kind"] in GROUPS.get(s["kind"], (s["kind"],)) and sib["media_id"] not in from_site:
+            from_site[sib["media_id"]] = sib["source_name"]
+            if sib["media_id"] not in ids:
+                ids.append(sib["media_id"])
     candidates = []
-    for media_id in ids[: (40 if all_works else 6)]:
+    for media_id in ids:
         media = _media(db, media_id)
         if media:
             candidates.append({"media": media, "score": scores.get(media_id), "title": best_title(media),
                                "fits": episodes_ok(s["episode_count"], media["episodes"]),
+                               "from_site": from_site.get(media_id),
                                "current": media_id == s["media_id"] and s["match_state"] in ("auto", "admin")})
     langs = [{"lang": l["lang"], "episodes": l["episode_count"],
               "url": base + l["path"] + ("" if "?" in l["path"] else "/")}
@@ -719,7 +751,7 @@ def season_entry(db: Database, s, base: str, franchise_id: int | None, all_works
             "query": default_query(db, s["id"])}
 
 
-def page_view(db: Database, page_id: int, all_works: bool = False) -> dict | None:
+def page_view(db: Database, page_id: int, all_works: bool = False, siblings: list | None = None) -> dict | None:
     """Tout ce qu'il faut à l'admin pour une fiche de site : infos du site, chaque saison (voir
     season_entry) et le compte des saisons reconnues."""
     page = _page(db, page_id)
@@ -731,7 +763,10 @@ def page_view(db: Database, page_id: int, all_works: bool = False) -> dict | Non
         info = json.loads(page["info"] or "{}")
     except (ValueError, KeyError, IndexError):
         info = {}
-    seasons = [season_entry(db, s, base, page["franchise_id"], all_works) for s in _seasons(db, page_id)]
+    rows = _seasons(db, page_id)
+    used = {s["media_id"] for s in rows if s["media_id"] and s["match_state"] in ("auto", "admin")}
+    others = [r for r in siblings or [] if r["site_page_id"] != page_id and r["media_id"] not in used]
+    seasons = [season_entry(db, s, base, page["franchise_id"], all_works, others) for s in rows]
     recognized = sum(1 for e in seasons if e["season"]["match_state"] in ("auto", "admin"))
     return {"page": page, "url": base + page["path"], "info": info, "franchise": franchise, "seasons": seasons,
             "recognized": recognized}
@@ -747,14 +782,116 @@ def season_view(db: Database, season_id: int) -> dict | None:
     return season_entry(db, season, _site_base(db, page["source_id"]), page["franchise_id"], all_works=True)
 
 
-def review_queue(db: Database, limit: int = 40):
-    """Pages qui ont des saisons à vérifier, avec leurs candidats, liens et infos du site."""
+GROUP_MAX_PAGES = 12               # fiches montrées au plus dans une demande (grosses franchises)
+GROUP_MIN_SCORE = 55               # candidat assez sûr pour rapprocher une fiche sans franchise
+
+
+def page_groups(db: Database) -> dict[int, str]:
+    """Le même anime vu par plusieurs fiches (FrAnime et Anime-Sama, ou plusieurs fiches FrAnime) :
+    une clé de groupe par fiche. Fiche rattachée : sa franchise. Fiche sans franchise : la franchise
+    de son œuvre reconnue ou de son meilleur candidat, sinon ce candidat, sinon son titre simplifié."""
+    work_franchise = {r["media_id"]: r["franchise_id"] for r in db.all("SELECT media_id, franchise_id FROM works")}
+    keys: dict[int, str] = {}
+    orphans = {}
+    for r in db.all("SELECT id, franchise_id, key, title FROM site_pages"):
+        if r["franchise_id"]:
+            keys[r["id"]] = f"f{r['franchise_id']}"
+        else:
+            orphans[r["id"]] = r
+    if not orphans:
+        return keys
+    best: dict[int, int] = {}
+    for r in db.all("SELECT ss.site_page_id AS pid, ss.media_id, ss.match_state, ss.candidates FROM site_seasons ss "
+                    "JOIN site_pages sp ON sp.id = ss.site_page_id WHERE sp.franchise_id IS NULL "
+                    "ORDER BY ss.number, ss.part, ss.id"):
+        if r["pid"] in best:
+            continue
+        if r["match_state"] in ("auto", "admin") and r["media_id"]:
+            best[r["pid"]] = r["media_id"]
+            continue
+        try:
+            stored = json.loads(r["candidates"] or "[]")
+        except ValueError:
+            stored = []
+        if stored and (stored[0][1] or 0) >= GROUP_MIN_SCORE:
+            best[r["pid"]] = stored[0][0]
+    for pid, page in orphans.items():
+        media_id = best.get(pid)
+        if media_id and work_franchise.get(media_id):
+            keys[pid] = f"f{work_franchise[media_id]}"
+        elif media_id:
+            keys[pid] = f"m{media_id}"
+        else:
+            keys[pid] = "t" + normalize(search_name(page))
+    return keys
+
+
+def _group_members(keys: dict[int, str], page_id: int) -> list[int]:
+    key = keys.get(page_id)
+    return sorted(pid for pid, k in keys.items() if k == key) if key else [page_id]
+
+
+def group_view(db: Database, page_ids: list[int], main: int | None = None) -> dict | None:
+    """Une « demande » de l'admin : toutes les fiches du même anime, côte à côte. Les fiches qui
+    attendent un choix passent en premier ; `main` (page de la fiche) en tête et avec toute la
+    franchise proposée. Les œuvres choisies sur une fiche sont suggérées aux autres."""
+    if not page_ids:
+        return None
+    marks = ",".join("?" * len(page_ids))
+    pending = {r["site_page_id"] for r in db.all(
+        f"SELECT DISTINCT site_page_id FROM site_seasons WHERE site_page_id IN ({marks}) AND +match_state = 'pending'",
+        tuple(page_ids))}
+    ordered = sorted(page_ids, key=lambda pid: (pid != main, pid not in pending, pid))[:GROUP_MAX_PAGES]
+    marks = ",".join("?" * len(ordered))
+    siblings = db.all(
+        "SELECT ss.site_page_id, ss.kind, ss.media_id, s.name AS source_name FROM site_seasons ss "
+        "JOIN site_pages sp ON sp.id = ss.site_page_id JOIN sources s ON s.id = sp.source_id "
+        f"WHERE ss.site_page_id IN ({marks}) AND +ss.match_state IN ('auto', 'admin') AND ss.media_id IS NOT NULL "
+        "ORDER BY ss.number, ss.id", tuple(ordered))
+    with _media_memo():
+        views = [v for pid in ordered if (v := page_view(db, pid, all_works=pid == main, siblings=siblings)) is not None]
+    if not views:
+        return None
+    franchise = next((v["franchise"] for v in views if v["franchise"]), None)
+    return {"views": views, "title": franchise["title"] if franchise else views[0]["page"]["title"],
+            "sources": sorted({v["page"]["source_name"] for v in views}), "more": max(0, len(page_ids) - len(ordered))}
+
+
+def group_for(db: Database, page_id: int, main: int | None = None) -> dict | None:
+    """La demande qui contient cette fiche."""
+    return group_view(db, _group_members(page_groups(db), page_id), main=main)
+
+
+def review_queue(db: Database, limit: int = 15):
+    """Les demandes qui ont des saisons à vérifier : chaque anime une seule fois, avec toutes ses
+    fiches (FrAnime et Anime-Sama ensemble)."""
     pages = db.all(
         "SELECT DISTINCT sp.id FROM site_seasons ss JOIN site_pages sp ON sp.id = ss.site_page_id "
         "WHERE ss.match_state = 'pending' AND ss.checked_at IS NOT NULL "
         "AND EXISTS (SELECT 1 FROM site_langs sx WHERE sx.site_season_id = ss.id) ORDER BY sp.franchise_id IS NULL, sp.id "
-        "LIMIT ?", (limit,))
-    return [view for p in pages if (view := page_view(db, p["id"])) is not None]
+        "LIMIT ?", (limit * 8,))
+    if not pages:
+        return []
+    keys = page_groups(db)
+    members: dict[str, list[int]] = {}
+    for pid, key in keys.items():
+        members.setdefault(key, []).append(pid)
+    with _media_memo():
+        return _queue_groups(db, pages, keys, members, limit)
+
+
+def _queue_groups(db: Database, pages, keys: dict, members: dict, limit: int) -> list:
+    groups, seen = [], set()
+    for p in pages:
+        key = keys.get(p["id"], f"p{p['id']}")
+        if key in seen:
+            continue
+        seen.add(key)
+        if (group := group_view(db, sorted(members.get(key, [p["id"]])))) is not None:
+            groups.append(group)
+        if len(groups) >= limit:
+            break
+    return groups
 
 
 def search_pages(db: Database, query: str, limit: int = 50):

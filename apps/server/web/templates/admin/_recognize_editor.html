@@ -1,6 +1,6 @@
 {# Éditeur d'une saison de site (Reconnaissance) : candidats, recherche AniList, ID manuel, autres actions.
    Rendu dans la page (saison en attente) ou chargé à la demande (HTMX) pour changer un choix. #}
-{% from "_media_links.html" import media_links %}
+{% from "_media_links.html" import media_links, SITE_NAMES %}
 {% macro editor(entry, back, searched=none, found=none, error=false, used=none) %}{% set s = entry.season %}
 <div class="rc-editor" id="rc-editor-{{ s.id }}">
   <p class="rc-hint">
@@ -16,7 +16,7 @@
   {% if entry.candidates %}
   <div class="rc-candidates">
     {% for c in entry.candidates %}{% set m = c.media %}
-    <form method="post" action="{{ url_for('admin.recognize_decide', season_id=s.id) }}" hx-post="{{ url_for('admin.recognize_decide', season_id=s.id) }}" hx-target="#rc-page-{{ s.site_page_id }}" hx-swap="outerHTML" hx-disabled-elt="find button"
+    <form method="post" action="{{ url_for('admin.recognize_decide', season_id=s.id) }}" hx-post="{{ url_for('admin.recognize_decide', season_id=s.id) }}" hx-target="closest .rc-group" hx-swap="outerHTML" hx-disabled-elt="find button"
           class="rc-cand{% if c.current %} is-current{% elif loop.first and s.match_state == 'pending' %} is-best{% endif %}">
       <input type="hidden" name="action" value="choose"><input type="hidden" name="media_id" value="{{ m.id }}">
       <input type="hidden" name="next" value="{{ back }}">
@@ -27,6 +27,7 @@
         <span class="rc-cand-meta">{{ m.format or "?" }} · {{ m.year or "?" }}
           · <span class="{{ 'rc-fit' if c.fits else 'rc-misfit' }}" title="{{ t('rc.fit_help') if c.fits else t('rc.misfit_help') }}">{{ m.episodes or "?" }} ép.</span></span>
         <span class="rc-cand-foot">
+          {% if c.from_site %}<span class="rc-from" title="{{ t('rc.from_site_help') }}">{{ t("rc.from_site", site=SITE_NAMES.get(c.from_site, c.from_site)) }}</span>{% endif %}
           {% if c.score is not none %}<span class="rc-score {{ 'hi' if c.score >= 85 else 'mid' if c.score >= 55 else 'lo' }}">{{ c.score|round|int }}</span>{% endif %}
           {{ media_links(m) }}
         </span>
@@ -46,7 +47,7 @@
       <input type="search" name="query" value="{{ entry.query }}" aria-label="{{ t('recognize.search_anilist') }}" required>
       <button type="submit" class="small-button"><span class="rc-idle">{{ t("recognize.search_anilist") }}</span><span class="rc-busy">{{ t("rc.searching") }}</span></button>
     </form>
-    <form method="post" action="{{ url_for('admin.recognize_decide', season_id=s.id) }}" hx-post="{{ url_for('admin.recognize_decide', season_id=s.id) }}" hx-target="#rc-page-{{ s.site_page_id }}" hx-swap="outerHTML" hx-disabled-elt="find button" class="rc-tool">
+    <form method="post" action="{{ url_for('admin.recognize_decide', season_id=s.id) }}" hx-post="{{ url_for('admin.recognize_decide', season_id=s.id) }}" hx-target="closest .rc-group" hx-swap="outerHTML" hx-disabled-elt="find button" class="rc-tool">
       <input type="hidden" name="action" value="manual"><input type="hidden" name="next" value="{{ back }}">
       <input name="manual_id" placeholder="{{ t('recognize.manual_placeholder') }}" required>
       <button type="submit" class="small-button">{{ t("recognize.manual") }}</button>
@@ -62,7 +63,7 @@
       {% for part in entry.parts %}<li><strong>{{ t("rc.part_range", first=part.first, last=part.last) }}</strong> → {{ part.title }}{% if part.main %} <span class="muted">({{ t("rc.part_main") }})</span>{% endif %}</li>{% endfor %}
     </ul>
     {% endif %}
-    <form method="post" action="{{ url_for('admin.recognize_decide', season_id=s.id) }}" hx-post="{{ url_for('admin.recognize_decide', season_id=s.id) }}" hx-target="#rc-page-{{ s.site_page_id }}" hx-swap="outerHTML" hx-disabled-elt="find button" class="rc-tool rc-range">
+    <form method="post" action="{{ url_for('admin.recognize_decide', season_id=s.id) }}" hx-post="{{ url_for('admin.recognize_decide', season_id=s.id) }}" hx-target="closest .rc-group" hx-swap="outerHTML" hx-disabled-elt="find button" class="rc-tool rc-range">
       <input type="hidden" name="action" value="add_part"><input type="hidden" name="next" value="{{ back }}">
       <label class="small">{{ t("rc.split_from") }}
         <input name="part_from" type="number" min="1" max="{{ s.episode_count }}" value="{{ entry.next_from or '' }}" required class="rc-offset"></label>
@@ -79,7 +80,7 @@
       <button type="submit" class="small-button">{{ t("rc.split_add") }}</button>
     </form>
     {% if entry.parts %}
-    <form method="post" action="{{ url_for('admin.recognize_decide', season_id=s.id) }}" hx-post="{{ url_for('admin.recognize_decide', season_id=s.id) }}" hx-target="#rc-page-{{ s.site_page_id }}" hx-swap="outerHTML" hx-disabled-elt="find button">
+    <form method="post" action="{{ url_for('admin.recognize_decide', season_id=s.id) }}" hx-post="{{ url_for('admin.recognize_decide', season_id=s.id) }}" hx-target="closest .rc-group" hx-swap="outerHTML" hx-disabled-elt="find button">
       <input type="hidden" name="action" value="clear_parts"><input type="hidden" name="next" value="{{ back }}">
       <button type="submit" class="small-button danger">{{ t("rc.split_clear") }}</button>
     </form>
@@ -91,7 +92,7 @@
     <summary>{{ t("rc.more") }}</summary>
     <div class="rc-more-body">
       {% if s.media_id %}
-      <form method="post" action="{{ url_for('admin.recognize_decide', season_id=s.id) }}" hx-post="{{ url_for('admin.recognize_decide', season_id=s.id) }}" hx-target="#rc-page-{{ s.site_page_id }}" hx-swap="outerHTML" hx-disabled-elt="find button" class="rc-tool" title="{{ t('recognize.offset_help') }}">
+      <form method="post" action="{{ url_for('admin.recognize_decide', season_id=s.id) }}" hx-post="{{ url_for('admin.recognize_decide', season_id=s.id) }}" hx-target="closest .rc-group" hx-swap="outerHTML" hx-disabled-elt="find button" class="rc-tool" title="{{ t('recognize.offset_help') }}">
         <input type="hidden" name="action" value="offset"><input type="hidden" name="next" value="{{ back }}">
         <label class="small">{{ t("recognize.set_offset") }}
           <input name="offset" type="number" value="{{ s.episode_offset }}" class="rc-offset"></label>
@@ -102,7 +103,7 @@
       <div class="rc-tool">
         {% for action, key, cls in (("pending", "recognize.retry", ""), ("unknown", "recognize.unknown", ""), ("ignored", "recognize.ignore", "danger")) %}
         {% if s.match_state != action %}
-        <form method="post" action="{{ url_for('admin.recognize_decide', season_id=s.id) }}" hx-post="{{ url_for('admin.recognize_decide', season_id=s.id) }}" hx-target="#rc-page-{{ s.site_page_id }}" hx-swap="outerHTML" hx-disabled-elt="find button">
+        <form method="post" action="{{ url_for('admin.recognize_decide', season_id=s.id) }}" hx-post="{{ url_for('admin.recognize_decide', season_id=s.id) }}" hx-target="closest .rc-group" hx-swap="outerHTML" hx-disabled-elt="find button">
           <input type="hidden" name="action" value="{{ action }}"><input type="hidden" name="next" value="{{ back }}">
           <button type="submit" class="small-button {{ cls }}">{{ t(key) }}</button>
         </form>
@@ -115,7 +116,7 @@
         <li>{{ h.ts|datetime }} · {{ t("recognize.actor." ~ h.actor) }} → {{ h.new_title or t("recognize.state." ~ h.new_state) }}
           {% if h.actor != "undo" and loop.first %}
           <form method="post" action="{{ url_for('admin.recognize_undo', history_id=h.id) }}" class="inline"
-                hx-post="{{ url_for('admin.recognize_undo', history_id=h.id) }}" hx-target="#rc-page-{{ s.site_page_id }}" hx-swap="outerHTML">
+                hx-post="{{ url_for('admin.recognize_undo', history_id=h.id) }}" hx-target="closest .rc-group" hx-swap="outerHTML">
             <input type="hidden" name="next" value="{{ back }}"><button type="submit" class="link-button">{{ t("recognize.undo") }}</button>
           </form>{% endif %}
         </li>

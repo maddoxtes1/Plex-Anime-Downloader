@@ -1,6 +1,6 @@
 {% extends "admin/_layout.html" %}
 {% from "_media_links.html" import source_logo %}
-{% from "admin/_recognize_block.html" import recognize_block with context %}
+{% from "admin/_recognize_block.html" import recognize_group with context %}
 {% block title %}{{ t("admin.tab.recognize") }}{% endblock %}
 {% block admin_content %}
 <p class="muted">{{ t("recognize.intro") }}</p>
@@ -38,7 +38,7 @@
 <h2>{{ t("recognize.title") }}</h2>
 {% if not queue %}<p class="muted">{{ t("recognize.nothing") }}</p>{% endif %}
 <div class="table">
-  {% for view in queue %}{{ recognize_block(view, back=url_for('admin.recognize')) }}{% endfor %}
+  {% for group in queue %}{{ recognize_group(group, back=url_for('admin.recognize')) }}{% endfor %}
 </div>
 
 {% if recent %}

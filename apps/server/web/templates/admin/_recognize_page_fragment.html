@@ -1,3 +1,3 @@
-{# Réponse HTMX après un choix de Reconnaissance : la fiche du site seule, mise à jour. #}
-{% from "admin/_recognize_block.html" import recognize_block with context %}
-{{ recognize_block(view, detail=detail, back=back, open_season=open_season, notice=notice, notice_error=notice_error) }}
+{# Réponse HTMX après un choix de Reconnaissance : la demande (fiches du même anime), mise à jour. #}
+{% from "admin/_recognize_block.html" import recognize_group with context %}
+{{ recognize_group(group, back=back, main=main, open_season=open_season, notice=notice, notice_error=notice_error) }}
