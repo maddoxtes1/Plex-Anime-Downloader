@@ -24,7 +24,6 @@
     {% else %}<span class="rc-count empty" title="{{ t('rc.no_episodes_help') }}">{{ t("rc.no_episodes") }}</span>{% endif %}
     <span class="rc-links">
       <a href="{{ view.url }}" target="_blank" rel="noopener noreferrer">{{ t("recognize.site_page") }} ↗</a>
-      {% if info.kitsu %}<a href="{{ info.kitsu }}" target="_blank" rel="noopener noreferrer">{{ t("recognize.kitsu") }} ↗</a>{% endif %}
     </span>
   </summary>
 
@@ -44,7 +43,7 @@
   <ol class="rc-seasons">
     {% for entry in view.seasons %}{% set s = entry.season %}{% set pending = s.match_state == "pending" %}
     {% set here = (open_season is not none and s.id == open_season) or s.id in keep_open %}
-    <li class="rc-season state-{{ s.match_state }}">
+    <li class="rc-season state-{{ s.match_state }}" data-season="{{ s.id }}">
       {% if notice and open_season is not none and s.id == open_season %}<p class="alert {{ 'error' if notice_error else 'ok' }} rc-notice" role="status">{{ t(notice) }}</p>{% endif %}
       <details{% if pending or here %} open{% endif %}>
         <summary class="rc-row">

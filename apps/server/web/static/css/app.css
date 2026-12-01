@@ -618,3 +618,16 @@ details[open] > .rc-row .rc-toggle::after { content: " \25B4"; }
 @media (max-width: 640px) { .rc-list-meta .muted { display: none; } }
 .rc-count.empty { color: var(--muted); font-style: italic; }
 .rc-variant { display: inline-block; margin-left: .4rem; font-size: .72rem; padding: .1rem .5rem; border-radius: 999px; background: color-mix(in srgb, var(--accent, var(--ok)) 16%, transparent); color: var(--accent, var(--ok)); }
+
+/* Reconnaissance : brouillon (rien n'est enregistré avant « Sauvegarder ») */
+.rc-draftbar { position: sticky; bottom: .6rem; z-index: 5; box-shadow: 0 6px 24px rgb(0 0 0 / .35); }
+.rc-draftbar.dirty { border-color: var(--warn, #d9a400); }
+.rc-draft-state { display: flex; flex-direction: column; gap: .2rem; min-width: 0; }
+.rc-draft-list ol { margin: .3rem 0 0; padding-left: 1.2rem; max-height: 10rem; overflow: auto; }
+.rc-draft-badge { font-size: .72rem; padding: .1rem .5rem; border-radius: 999px; max-width: 18rem; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; background: color-mix(in srgb, var(--warn, #d9a400) 18%, transparent);
+  color: var(--warn, #d9a400); }
+li.rc-season.has-draft > details > summary { box-shadow: inset 3px 0 0 var(--warn, #d9a400); }
+.rc-cand.is-pick { outline: 2px solid var(--warn, #d9a400); outline-offset: -2px; }
+.rc-leave { max-width: 30rem; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: inherit; }
+.rc-leave::backdrop { background: rgb(0 0 0 / .55); }

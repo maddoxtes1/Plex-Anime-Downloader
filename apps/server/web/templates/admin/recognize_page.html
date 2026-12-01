@@ -1,7 +1,7 @@
 {% extends "admin/_layout.html" %}
 {% from "admin/_recognize_block.html" import recognize_group with context %}
-{# Un anime à la fois : toutes ses fiches (FrAnime, Anime-Sama…). Chaque choix est enregistré tout
-   de suite (sur place) ; « Terminé » ramène à la liste, « Anime suivant » ouvre le prochain. #}
+{# Un anime à la fois : toutes ses fiches (FrAnime, Anime-Sama…). Les choix restent en brouillon
+   (recognize.js) jusqu'à « Sauvegarder » ; quitter avec des changements en attente demande d'abord. #}
 {% block title %}{{ group.title }} · {{ t("admin.tab.recognize") }}{% endblock %}
 {% block admin_content %}
 <nav class="rc-focus-nav">
@@ -10,11 +10,28 @@
   {% else %}<span class="rc-state admin">{{ t("rc.all_done") }}</span>{% endif %}
 </nav>
 <div class="table">{{ recognize_group(group, back=url_for('admin.recognize_page', page_id=page_id), main=page_id) }}</div>
-<footer class="rc-finish">
-  <p class="small muted">{{ t("rc.finish_help") }}</p>
+<footer class="rc-finish rc-draftbar" data-draftbar>
+  <div class="rc-draft-state">
+    <strong data-draft-count>{{ t("rcd.none") }}</strong>
+    <span class="small muted">{{ t("rcd.hint") }}</span>
+    <details class="rc-draft-list" data-draft-details hidden><summary class="small">{{ t("rcd.show") }}</summary><ol class="small" data-draft-items></ol></details>
+    <p class="small" data-draft-status role="status" hidden></p>
+  </div>
   <div class="rc-finish-actions">
-    <a class="button" href="{{ url_for('admin.recognize') }}">{{ t("rc.finish") }}</a>
-    {% if next_item %}<a class="button ghost" href="{{ url_for('admin.recognize_page', page_id=next_item.page_id) }}">{{ t("rc.next", title=next_item.title) }}</a>{% endif %}
+    <button type="button" class="button ghost" data-draft-discard hidden>{{ t("rcd.discard") }}</button>
+    <button type="button" class="button ghost" data-draft-go="">{{ t("rcd.save") }}</button>
+    {% if next_item %}<button type="button" class="button" data-draft-go="{{ url_for('admin.recognize_page', page_id=next_item.page_id) }}">{{ t("rcd.save_next", title=next_item.title) }}</button>{% endif %}
+    <button type="button" class="button" data-draft-go="{{ url_for('admin.recognize') }}">{{ t("rcd.save_done") }}</button>
   </div>
 </footer>
+<dialog class="rc-leave" data-leave-dialog>
+  <h3>{{ t("rcd.leave_title") }}</h3>
+  <p data-leave-count></p>
+  <div class="rc-finish-actions">
+    <button type="button" class="button" data-leave="save">{{ t("rcd.leave_save") }}</button>
+    <button type="button" class="button ghost danger" data-leave="discard">{{ t("rcd.leave_discard") }}</button>
+    <button type="button" class="button ghost" data-leave="stay">{{ t("rcd.leave_stay") }}</button>
+  </div>
+</dialog>
+<script src="{{ url_for('static', filename='js/recognize.js') }}" defer></script>
 {% endblock %}

@@ -262,7 +262,7 @@ def recognize_page(page_id: int):
         return redirect(url_for("admin.recognize"))
     pending = sum(1 for v in group["views"] for e in v["seasons"] if e["season"]["match_state"] == "pending")
     return render_template("admin/recognize_page.html", group=group, page_id=page_id, pending=pending,
-                           next_item=rc.next_in_list(db, page_id))
+                           next_item=rc.next_in_list(db, page_id), js_messages=("rcd.",))
 
 
 @bp.get("/recognize/season/<int:season_id>/editor")
@@ -341,6 +341,8 @@ def recognize_decide(season_id: int):
         if request.headers.get("HX-Request") and action == "search":
             return _editor_fragment(season_id, searched=request.form.get("query") or "", error=True)
         notice, failed = "recognize.error", True
+    if request.headers.get("X-Draft"):          # sauvegarde du brouillon (recognize.js)
+        return ("", 204) if not failed else ("refusé", 422)
     if request.headers.get("HX-Request"):
         return _page_fragment(season_id, notice, failed)
     flash(notice)
@@ -394,6 +396,8 @@ def recognize_undo(history_id: int):
         notice, failed = "recognize.undone", False
     except ValueError:
         notice, failed = "recognize.error", True
+    if request.headers.get("X-Draft"):
+        return ("", 204) if not failed else ("refusé", 422)
     if request.headers.get("HX-Request") and row:
         return _page_fragment(row["site_season_id"], notice, failed)
     flash(notice)

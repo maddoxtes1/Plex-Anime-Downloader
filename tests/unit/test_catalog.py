@@ -458,10 +458,16 @@ class CataloguePagesTest(unittest.TestCase):
         self.assertIn("1 à vérifier", html)
         html = self.http.get(f"/admin/recognize/page/{page_id}").get_data(as_text=True)
         self.assertIn("Zeta Show", html)                                         # ses candidats, sur sa page
-        self.assertIn("Terminé ✓", html)
+        self.assertIn("Sauvegarder et terminer ✓", html)                         # brouillon : sauvegarde à la main
+        self.assertIn("data-draft", html)
+        self.assertNotIn('hx-target="closest .rc-group"', html)                  # plus d'envoi à chaque clic
+        self.assertEqual(html.count('hx-post="/admin/recognize/'), 1)             # seule la recherche reste immédiate
         response = self.http.post(f"/admin/recognize/{season_id}", data={"action": "choose", "media_id": "4242"},
-                                  headers=HEADERS, base_url=f"http://{HOST}")
-        self.assertEqual(response.status_code, 302)
+                                  headers={**HEADERS, "X-Draft": "1"}, base_url=f"http://{HOST}")
+        self.assertEqual(response.status_code, 204)                               # sauvegarde du brouillon
+        bad = self.http.post(f"/admin/recognize/{season_id}", data={"action": "manual", "manual_id": "rien"},
+                             headers={**HEADERS, "X-Draft": "1"}, base_url=f"http://{HOST}")
+        self.assertEqual(bad.status_code, 422)
         row = db.one("SELECT media_id, match_state FROM site_seasons WHERE id = ?", (season_id,))
         self.assertEqual((row["media_id"], row["match_state"]), (4242, "admin"))
         self.assertEqual(db.one("SELECT f.title FROM franchises f JOIN works w ON w.franchise_id = f.id "
