@@ -447,6 +447,8 @@ class CataloguePagesTest(unittest.TestCase):
         page_id = sites.store_page(db, 1, SeriesDetails(key="zeta", title="Zeta", path="/catalogue/zeta/", seasons=[]))
         season_id = sites.store_season(db, page_id, SeasonRef(label="Saison 1", path="/catalogue/zeta/saison1",
                                                               lang="vostfr", number=1))
+        db.execute("INSERT INTO site_langs (site_season_id, lang, path, episode_count) "
+                   "VALUES (?, 'vostfr', '/catalogue/zeta/saison1/vostfr', 12)", (season_id,))
         db.execute("INSERT INTO anilist_media (id, title_romaji, format, episodes, updated_at, relations, "
                    "details_version) VALUES (4242, 'Zeta Show', 'TV', 12, 9999999999, '[]', 99)")
         db.execute("UPDATE site_seasons SET checked_at = 1, candidates = '[[4242, 70]]' WHERE id = ?", (season_id,))

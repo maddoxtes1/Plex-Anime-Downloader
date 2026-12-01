@@ -172,6 +172,15 @@ class SitesTest(unittest.TestCase):
             "SELECT pu.url, we.media_id, we.number FROM player_urls pu JOIN work_episodes we ON we.id = pu.episode_id")}
         self.assertEqual(rows, {"embed-a.html": (15583, 1), "embed-b.html": (20741, 1)})
 
+    def test_franime_ghost_season_removed(self):
+        """Une ancienne saison sans marqueur (?s=3), vide, disparaît quand la saison ?s=3&k=ova est rangée."""
+        ghost = sites.store_season(self.db, self.page_id, season(path="/anime/x?s=3", number=3), NOW)
+        kept = sites.store_season(self.db, self.page_id, season(path="/anime/y?s=3", number=3), NOW)   # autre chemin
+        sites.store_season(self.db, self.page_id, season(path="/anime/x?s=3&k=ova", number=3), NOW)
+        ids = {r["id"] for r in self.db.all("SELECT id FROM site_seasons")}
+        self.assertNotIn(ghost, ids)
+        self.assertIn(kept, ids)
+
     def test_failures_leave_the_queue(self):
         sites.store_lang(self.db, self.season_id, lang_page([[("a", VIDMOLY)]]), NOW)
         key = self.db.one("SELECT id FROM link_keys")["id"]

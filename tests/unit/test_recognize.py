@@ -292,6 +292,17 @@ class RecognizeTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             rc.add_part(self.db, self.client, season, 19163, 20, 10, user_id=None, now=NOW)   # plage à l'envers
 
+    def test_season_without_episodes_is_ignored(self):
+        page_id, ids = self.anime_sama_dal()
+        empty = sites.store_season(self.db, page_id, SeasonRef(label="OAV 9", path="/dal/oav9", lang="vostfr",
+                                                               number=9, kind="ova"), NOW)
+        rc.recognize_page(self.db, self.client, page_id, NOW)
+        labels = [e["season"]["label"] for e in rc.page_view(self.db, page_id)["seasons"]]
+        self.assertNotIn("OAV 9", labels)                                         # rien sur le site : pas affiché
+        self.assertEqual(self.db.one("SELECT match_state FROM site_seasons WHERE id = ?", (empty,))["match_state"],
+                         "pending")
+        self.assertEqual(rc.pages_to_check(self.db, now=NOW + rc.RETRY_AFTER + 1), [])
+
     def test_anchor_not_found_waits(self):
         page_id, ids = self.page(ANIME_SAMA, "zzz-inconnu", "Zzz", [("Saison 1", "/zzz/saison1", "tv", 1, 1, 12),
                                                                     ("Saison 2", "/zzz/saison2", "tv", 2, 1, 12)])

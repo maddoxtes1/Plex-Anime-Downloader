@@ -57,6 +57,7 @@ def _seasons(db: Database, page_id: int):
         "SELECT ss.*, IFNULL((SELECT MAX(sl.episode_count) FROM site_langs sl WHERE sl.site_season_id = ss.id), 0) "
         "AS episode_count, EXISTS (SELECT 1 FROM match_history h WHERE h.site_season_id = ss.id "
         "AND h.actor = 'undo') AS undone FROM site_seasons ss WHERE ss.site_page_id = ? "
+        "AND EXISTS (SELECT 1 FROM site_langs sx WHERE sx.site_season_id = ss.id) "
         "ORDER BY ss.number, ss.part, ss.id", (page_id,))
 
 
@@ -95,6 +96,7 @@ def pages_to_check(db: Database, limit: int = 20, now: int | None = None):
     now = int(time.time()) if now is None else now
     return db.all(
         "SELECT DISTINCT ss.site_page_id AS id FROM site_seasons ss WHERE ss.match_state = 'pending' "
+        "AND EXISTS (SELECT 1 FROM site_langs sx WHERE sx.site_season_id = ss.id) "
         "AND (ss.checked_at IS NULL OR ss.checked_at < ?) "
         "AND NOT EXISTS (SELECT 1 FROM match_history h WHERE h.site_season_id = ss.id AND h.actor = 'undo') "
         "ORDER BY ss.checked_at IS NOT NULL, ss.site_page_id LIMIT ?",
@@ -737,7 +739,8 @@ def review_queue(db: Database, limit: int = 40):
     """Pages qui ont des saisons à vérifier, avec leurs candidats, liens et infos du site."""
     pages = db.all(
         "SELECT DISTINCT sp.id FROM site_seasons ss JOIN site_pages sp ON sp.id = ss.site_page_id "
-        "WHERE ss.match_state = 'pending' AND ss.checked_at IS NOT NULL ORDER BY sp.franchise_id IS NULL, sp.id "
+        "WHERE ss.match_state = 'pending' AND ss.checked_at IS NOT NULL "
+        "AND EXISTS (SELECT 1 FROM site_langs sx WHERE sx.site_season_id = ss.id) ORDER BY sp.franchise_id IS NULL, sp.id "
         "LIMIT ?", (limit,))
     return [view for p in pages if (view := page_view(db, p["id"])) is not None]
 
@@ -774,8 +777,9 @@ def stats(db: Database) -> dict:
     rows = db.all("SELECT match_state, COUNT(*) AS n FROM site_seasons GROUP BY match_state")
     counts = {r["match_state"]: r["n"] for r in rows}
     counts["franchises"] = db.one("SELECT COUNT(*) AS n FROM franchises")["n"]
-    counts["to_review"] = db.one("SELECT COUNT(*) AS n FROM site_seasons WHERE match_state = 'pending' "
-                                 "AND checked_at IS NOT NULL")["n"]
+    counts["to_review"] = db.one("SELECT COUNT(*) AS n FROM site_seasons ss WHERE match_state = 'pending' "
+                                 "AND checked_at IS NOT NULL AND EXISTS (SELECT 1 FROM site_langs sx "
+                                 "WHERE sx.site_season_id = ss.id)")["n"]
     return counts
 
 
