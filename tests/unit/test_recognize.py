@@ -292,6 +292,23 @@ class RecognizeTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             rc.add_part(self.db, self.client, season, 19163, 20, 10, user_id=None, now=NOW)   # plage à l'envers
 
+    def test_pending_season_split_into_two_works(self):
+        """Une « OAV 3 » de 5 épisodes = OAV A (3 ép.) puis OAV B (2 ép.), saison encore à vérifier."""
+        _, ids = self.page(FRANIME, "7777", "Date A Live", [("OAV 3", "/anime/dal?s=3&k=ova", "ova", 3, 1, 3)])
+        season = ids["OAV 3"]
+        self.assertEqual(self.state(season), (None, "pending"))
+        entry = rc.season_view(self.db, season)
+        self.assertEqual((entry["next_from"], entry["next_to"]), (1, 3))
+        rc.add_part(self.db, self.client, season, 17641, 1, 1, user_id=None, now=NOW)     # 1re plage : œuvre principale
+        self.assertEqual(self.state(season), (17641, "admin"))
+        rc.add_part(self.db, self.client, season, 20767, 2, 3, user_id=None, now=NOW)
+        parts = rc.season_view(self.db, season)["parts"]
+        self.assertEqual([(p["media_id"], p["first"], p["last"]) for p in parts], [(17641, 1, 1), (20767, 2, 3)])
+        mapping = {r["site_episode"]: (r["media_id"], r["number"]) for r in self.db.all(
+            "SELECT lk.site_episode, we.media_id, we.number FROM link_keys lk JOIN work_episodes we ON we.id = lk.episode_id "
+            "JOIN site_langs sl ON sl.id = lk.site_lang_id WHERE sl.site_season_id = ?", (season,))}
+        self.assertEqual(mapping, {1: (17641, 1), 2: (20767, 1), 3: (20767, 2)})
+
     def test_season_without_episodes_is_ignored(self):
         page_id, ids = self.anime_sama_dal()
         empty = sites.store_season(self.db, page_id, SeasonRef(label="OAV 9", path="/dal/oav9", lang="vostfr",

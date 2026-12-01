@@ -556,14 +556,22 @@ def add_part(db: Database, client: AniListClient | None, season_id: int, media_i
     season = db.one(
         "SELECT ss.*, IFNULL((SELECT MAX(sl.episode_count) FROM site_langs sl WHERE sl.site_season_id = ss.id), 0) "
         "AS episode_count FROM site_seasons ss WHERE ss.id = ?", (season_id,))
-    if season is None or season["match_state"] not in ("auto", "admin") or not season["media_id"]:
-        raise ValueError("saison pas reconnue")
+    if season is None:
+        raise ValueError("saison inconnue")
     last = season["episode_count"] if last is None else last
     if not (1 <= first <= last <= max(season["episode_count"], first)) or start < 1:
         raise ValueError("plage d'épisodes invalide")
     fr.build(db, client, media_id, now)
     if db.one("SELECT 1 FROM works WHERE media_id = ?", (media_id,)) is None:
         raise ValueError("fiche AniList inconnue")
+    if season["match_state"] not in ("auto", "admin") or not season["media_id"]:
+        # Saison pas encore reconnue : la première plage choisie donne son œuvre principale.
+        with db.transaction():
+            _recognized(db, season_id, media_id, None, "admin", user_id, offset=0, now=now)
+            db.execute("DELETE FROM episode_map WHERE site_season_id = ?", (season_id,))
+        season = db.one(
+            "SELECT ss.*, IFNULL((SELECT MAX(sl.episode_count) FROM site_langs sl WHERE sl.site_season_id = ss.id), 0) "
+            "AS episode_count FROM site_seasons ss WHERE ss.id = ?", (season_id,))
     with db.transaction():
         db.execute("DELETE FROM episode_map WHERE site_season_id = ? AND site_episode BETWEEN ? AND ?",
                    (season_id, first, last))
@@ -613,10 +621,13 @@ def season_parts(db: Database, season, work) -> list[dict]:
 
 
 def next_free_range(entry_season, work, parts) -> tuple[int | None, int | None]:
-    """Proposition pour la prochaine plage : après les épisodes que l'œuvre principale peut couvrir."""
+    """Proposition pour la prochaine plage : après les épisodes que l'œuvre principale peut couvrir
+    (saison pas encore reconnue : depuis l'épisode 1)."""
     total = entry_season["episode_count"]
     if not total:
         return None, None
+    if work is None:
+        return 1, total
     if parts:
         main_runs = [p for p in parts if p["main"]]
         if main_runs and work and work["episodes"]:
@@ -699,7 +710,8 @@ def season_entry(db: Database, s, base: str, franchise_id: int | None, all_works
                      "ORDER BY h.id DESC LIMIT 5", (s["id"],))
     work = _media(db, s["media_id"]) if s["media_id"] else None
     parts = season_parts(db, s, work) if s["match_state"] in ("auto", "admin") else []
-    next_from, next_to = next_free_range(s, work, parts)
+    work_for_range = work if s["match_state"] in ("auto", "admin") else None
+    next_from, next_to = next_free_range(s, work_for_range, parts)
     return {"season": s, "candidates": candidates, "langs": langs, "history": history, "work": work,
             "parts": parts, "next_from": next_from, "next_to": next_to,
             "work_title": best_title(work) if work else None,

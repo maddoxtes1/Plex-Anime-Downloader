@@ -53,7 +53,7 @@
     </form>
   </div>
 
-  {% if s.match_state in ("auto", "admin") and s.media_id %}
+  {% if s.episode_count > 1 %}
   <details class="rc-split"{% if entry.parts %} open{% endif %}>
     <summary>{{ t("rc.split_title") }}</summary>
     <p class="small muted">{{ t("rc.split_help") }}</p>
@@ -71,7 +71,7 @@
       <label class="small">{{ t("rc.split_work") }}
         <select name="part_media">
           <option value="">—</option>
-          {% for c in entry.candidates %}<option value="{{ c.media.id }}">{{ c.title }} ({{ c.media.format or "?" }} · {{ c.media.episodes or "?" }} ép.)</option>{% endfor %}
+          {% for c in entry.candidates %}<option value="{{ c.media.id }}"{% if not entry.parts and s.match_state == "pending" and loop.first %} selected{% endif %}>{{ c.title }} ({{ c.media.format or "?" }} · {{ c.media.episodes or "?" }} ép.)</option>{% endfor %}
         </select></label>
       <input name="part_manual" placeholder="{{ t('rc.split_or_id') }}">
       <label class="small" title="{{ t('rc.split_start_help') }}">{{ t("rc.split_start") }}
