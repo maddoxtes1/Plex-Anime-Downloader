@@ -247,7 +247,7 @@ def recognize():
     from apps.server.core import recognize as rc
     db = _db()
     query = (request.args.get("q") or "").strip()[:100]
-    return render_template("admin/recognize.html", queue=[] if query else rc.review_queue(db), stats=rc.stats(db),
+    return render_template("admin/recognize.html", queue=[] if query else rc.review_list(db), stats=rc.stats(db),
                            recent=[] if query else rc.recent_decisions(db), query=query,
                            results=rc.search_pages(db, query) if query else [])
 
@@ -256,10 +256,13 @@ def recognize():
 @admin_required
 def recognize_page(page_id: int):
     from apps.server.core import recognize as rc
-    group = rc.group_for(_db(), page_id, main=page_id)
+    db = _db()
+    group = rc.group_for(db, page_id, main=page_id, all_works=True)
     if group is None:
         return redirect(url_for("admin.recognize"))
-    return render_template("admin/recognize_page.html", group=group, page_id=page_id)
+    pending = sum(1 for v in group["views"] for e in v["seasons"] if e["season"]["match_state"] == "pending")
+    return render_template("admin/recognize_page.html", group=group, page_id=page_id, pending=pending,
+                           next_item=rc.next_in_list(db, page_id))
 
 
 @bp.get("/recognize/season/<int:season_id>/editor")
@@ -350,7 +353,7 @@ def _page_fragment(season_id: int, notice: str, failed: bool = False):
         back = url_for("admin.recognize")
     main = re.match(r"/admin/recognize/page/(\d+)", back)
     main = int(main.group(1)) if main else None
-    group = rc.group_for(db, main or row["site_page_id"], main=main) if row else None
+    group = rc.group_for(db, main or row["site_page_id"], main=main, all_works=bool(main)) if row else None
     if group is None:  # fiche disparue : rechargement complet
         flash(notice)
         return "", 200, {"HX-Redirect": back}

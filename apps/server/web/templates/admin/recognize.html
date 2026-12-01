@@ -1,6 +1,6 @@
 {% extends "admin/_layout.html" %}
 {% from "_media_links.html" import source_logo %}
-{% from "admin/_recognize_block.html" import recognize_group with context %}
+{% from "_media_links.html" import SITE_NAMES %}
 {% block title %}{{ t("admin.tab.recognize") }}{% endblock %}
 {% block admin_content %}
 <p class="muted">{{ t("recognize.intro") }}</p>
@@ -35,11 +35,24 @@
   {% endfor %}
 </div>
 {% else %}
-<h2>{{ t("recognize.title") }}</h2>
-{% if not queue %}<p class="muted">{{ t("recognize.nothing") }}</p>{% endif %}
-<div class="table">
-  {% for group in queue %}{{ recognize_group(group, back=url_for('admin.recognize')) }}{% endfor %}
-</div>
+<h2>{{ t("recognize.title") }} {% if queue %}<span class="muted small">· {{ t("rc.list_count", n=queue|length) }}</span>{% endif %}</h2>
+{% if not queue %}<p class="muted">{{ t("recognize.nothing") }}</p>
+{% else %}<p class="small muted">{{ t("rc.list_help") }}</p>{% endif %}
+<ul class="rc-list">
+  {% for item in queue %}
+  <li>
+    <a class="rc-list-item" href="{{ url_for('admin.recognize_page', page_id=item.page_id) }}">
+      <span class="rc-list-logos">{% for name in item.sources %}{{ source_logo(name) }}{% endfor %}</span>
+      <span class="rc-list-title">{{ item.title }}</span>
+      <span class="rc-list-meta">
+        {% if item.pages > 1 %}<span class="muted small">{{ t("rc.list_pages", n=item.pages) }} · {% for name in item.sources %}{{ SITE_NAMES.get(name, name) }}{% if not loop.last %} + {% endif %}{% endfor %}</span>{% endif %}
+        <span class="rc-state pending">{{ t("rc.list_pending", n=item.pending) }}</span>
+      </span>
+      <span class="rc-list-go" aria-hidden="true">›</span>
+    </a>
+  </li>
+  {% endfor %}
+</ul>
 
 {% if recent %}
 <h2>{{ t("recognize.recent") }}</h2>

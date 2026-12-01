@@ -597,3 +597,18 @@ details[open] > .rc-row .rc-toggle::after { content: " \25B4"; }
 .rc-group-sites .site-logo { width: 18px; height: 18px; }
 .rc-group.multi .rc-page { margin-bottom: .7rem; }
 .rc-from { font-size: .72rem; padding: .1rem .45rem; border-radius: 999px; background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
+
+/* Reconnaissance : liste des animes (un lien par anime) et page « un anime à la fois » */
+.rc-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: .45rem; }
+.rc-list-item { display: flex; align-items: center; gap: .8rem; padding: .7rem 1rem; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: inherit; text-decoration: none; }
+.rc-list-item:hover { border-color: var(--ok); }
+.rc-list-logos { display: inline-flex; gap: .25rem; flex: none; }
+.rc-list-logos .site-logo { width: 20px; height: 20px; }
+.rc-list-title { font-weight: 600; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rc-list-meta { display: inline-flex; align-items: center; gap: .6rem; flex: none; }
+.rc-list-go { font-size: 1.4rem; line-height: 1; opacity: .5; }
+.rc-focus-nav { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+.rc-finish { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin: 1.2rem 0 2rem; padding: 1rem; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+.rc-finish p { margin: 0; }
+.rc-finish-actions { display: flex; gap: .6rem; flex-wrap: wrap; }
+@media (max-width: 640px) { .rc-list-meta .muted { display: none; } }

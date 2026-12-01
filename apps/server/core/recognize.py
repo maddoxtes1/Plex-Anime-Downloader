@@ -831,7 +831,7 @@ def _group_members(keys: dict[int, str], page_id: int) -> list[int]:
     return sorted(pid for pid, k in keys.items() if k == key) if key else [page_id]
 
 
-def group_view(db: Database, page_ids: list[int], main: int | None = None) -> dict | None:
+def group_view(db: Database, page_ids: list[int], main: int | None = None, all_works: bool = False) -> dict | None:
     """Une « demande » de l'admin : toutes les fiches du même anime, côte à côte. Les fiches qui
     attendent un choix passent en premier ; `main` (page de la fiche) en tête et avec toute la
     franchise proposée. Les œuvres choisies sur une fiche sont suggérées aux autres."""
@@ -849,7 +849,8 @@ def group_view(db: Database, page_ids: list[int], main: int | None = None) -> di
         f"WHERE ss.site_page_id IN ({marks}) AND +ss.match_state IN ('auto', 'admin') AND ss.media_id IS NOT NULL "
         "ORDER BY ss.number, ss.id", tuple(ordered))
     with _media_memo():
-        views = [v for pid in ordered if (v := page_view(db, pid, all_works=pid == main, siblings=siblings)) is not None]
+        views = [v for pid in ordered
+                 if (v := page_view(db, pid, all_works=all_works or pid == main, siblings=siblings)) is not None]
     if not views:
         return None
     franchise = next((v["franchise"] for v in views if v["franchise"]), None)
@@ -857,9 +858,56 @@ def group_view(db: Database, page_ids: list[int], main: int | None = None) -> di
             "sources": sorted({v["page"]["source_name"] for v in views}), "more": max(0, len(page_ids) - len(ordered))}
 
 
-def group_for(db: Database, page_id: int, main: int | None = None) -> dict | None:
+def group_for(db: Database, page_id: int, main: int | None = None, all_works: bool = False) -> dict | None:
     """La demande qui contient cette fiche."""
-    return group_view(db, _group_members(page_groups(db), page_id), main=main)
+    return group_view(db, _group_members(page_groups(db), page_id), main=main, all_works=all_works)
+
+
+def review_list(db: Database) -> list[dict]:
+    """La liste légère des animes à reconnaître (une ligne par demande) : titre, sites, fiches et
+    saisons à vérifier. `page_id` = la fiche à ouvrir (la première qui attend un choix)."""
+    pending = db.all(
+        "SELECT ss.site_page_id AS pid, COUNT(*) AS n FROM site_seasons ss "
+        "WHERE ss.match_state = 'pending' AND ss.checked_at IS NOT NULL "
+        "AND EXISTS (SELECT 1 FROM site_langs sx WHERE sx.site_season_id = ss.id) GROUP BY ss.site_page_id")
+    if not pending:
+        return []
+    keys = page_groups(db)
+    pages = {r["id"]: r for r in db.all("SELECT sp.id, sp.title, sp.franchise_id, s.name AS source_name "
+                                        "FROM site_pages sp JOIN sources s ON s.id = sp.source_id")}
+    titles = {r["id"]: r["title"] for r in db.all("SELECT id, title FROM franchises")}
+    members: dict[str, list[int]] = {}
+    for pid, key in keys.items():
+        members.setdefault(key, []).append(pid)
+    items: dict[str, dict] = {}
+    for row in pending:
+        page = pages.get(row["pid"])
+        if page is None:
+            continue
+        key = keys.get(row["pid"], f"p{row['pid']}")
+        item = items.get(key)
+        if item is None:
+            group = [pages[p] for p in members.get(key, [row["pid"]]) if p in pages]
+            franchise = next((p["franchise_id"] for p in group if p["franchise_id"]), None)
+            item = items[key] = {"key": key, "page_id": row["pid"], "pending": 0, "pages": len(group),
+                                 "title": titles.get(franchise) or page["title"],
+                                 "sources": sorted({p["source_name"] for p in group}),
+                                 "linked": franchise is not None}
+        item["pending"] += row["n"]
+        item["page_id"] = min(item["page_id"], row["pid"])
+    # Comme avant : les animes déjà rattachés à une franchise d'abord, puis par fiche.
+    return sorted(items.values(), key=lambda i: (not i["linked"], i["page_id"]))
+
+
+def next_in_list(db: Database, page_id: int) -> dict | None:
+    """L'anime suivant de la liste après celui de cette fiche (pour « Anime suivant »)."""
+    keys = page_groups(db)
+    key = keys.get(page_id, f"p{page_id}")
+    items = review_list(db)
+    for index, item in enumerate(items):
+        if item["key"] == key:
+            return items[index + 1] if index + 1 < len(items) else None
+    return items[0] if items else None
 
 
 def review_queue(db: Database, limit: int = 15):

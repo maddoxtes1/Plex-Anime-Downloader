@@ -453,8 +453,12 @@ class CataloguePagesTest(unittest.TestCase):
                    "details_version) VALUES (4242, 'Zeta Show', 'TV', 12, 9999999999, '[]', 99)")
         db.execute("UPDATE site_seasons SET checked_at = 1, candidates = '[[4242, 70]]' WHERE id = ?", (season_id,))
         html = self.http.get("/admin/recognize").get_data(as_text=True)
-        self.assertIn("Zeta Show", html)
         self.assertIn("À reconnaître", html)
+        self.assertIn(f'href="/admin/recognize/page/{page_id}"', html)          # un lien par anime
+        self.assertIn("1 à vérifier", html)
+        html = self.http.get(f"/admin/recognize/page/{page_id}").get_data(as_text=True)
+        self.assertIn("Zeta Show", html)                                         # ses candidats, sur sa page
+        self.assertIn("Terminé ✓", html)
         response = self.http.post(f"/admin/recognize/{season_id}", data={"action": "choose", "media_id": "4242"},
                                   headers=HEADERS, base_url=f"http://{HOST}")
         self.assertEqual(response.status_code, 302)
