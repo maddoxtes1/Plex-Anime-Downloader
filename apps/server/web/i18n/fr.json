@@ -717,5 +717,7 @@
   "rc.finish": "Terminé ✓",
   "rc.finish_help": "Chaque choix est déjà enregistré. « Terminé » te ramène à la liste.",
   "rc.next": "Anime suivant : {title} →",
-  "rc.fold_help": "Cliquer pour replier ou déplier cette fiche"
+  "rc.fold_help": "Cliquer pour replier ou déplier cette fiche",
+  "rc.no_episodes": "aucun épisode sur le site",
+  "rc.no_episodes_help": "Le site liste cet anime mais n'a encore aucune vidéo (« Épisode indisponible ») : rien à reconnaître pour l'instant."
 }

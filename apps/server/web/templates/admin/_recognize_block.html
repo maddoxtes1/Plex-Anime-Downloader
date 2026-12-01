@@ -20,7 +20,8 @@
     <h3 class="rc-title">{{ p.title }}</h3>
     {% if view.franchise %}<span class="rc-franchise" title="{{ t('rc.franchise') }}">{{ view.franchise.title }}</span>
     {% else %}<span class="rc-franchise none">{{ t("recognize.no_franchise") }}</span>{% endif %}
-    <span class="rc-count {{ 'done' if view.recognized == view.seasons|length else '' }}">{{ t("rc.count", ok=view.recognized, n=view.seasons|length) }}</span>
+    {% if view.seasons %}<span class="rc-count {{ 'done' if view.recognized == view.seasons|length else '' }}">{{ t("rc.count", ok=view.recognized, n=view.seasons|length) }}</span>
+    {% else %}<span class="rc-count empty" title="{{ t('rc.no_episodes_help') }}">{{ t("rc.no_episodes") }}</span>{% endif %}
     <span class="rc-links">
       <a href="{{ view.url }}" target="_blank" rel="noopener noreferrer">{{ t("recognize.site_page") }} ↗</a>
       {% if info.kitsu %}<a href="{{ info.kitsu }}" target="_blank" rel="noopener noreferrer">{{ t("recognize.kitsu") }} ↗</a>{% endif %}
