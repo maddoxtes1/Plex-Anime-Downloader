@@ -325,13 +325,34 @@ def recognize_decide(season_id: int):
             rc.set_offset(db, season_id, int(request.form.get("offset") or 0), g.user["id"])
         else:
             raise ValueError(action)
-        flash("recognize.saved")
+        notice, failed = "recognize.saved", False
     except Exception:  # AniList injoignable, ID inconnu, saison disparue…
         current_app.logger.exception("Reconnaissance : choix refusé")
         if request.headers.get("HX-Request") and action == "search":
             return _editor_fragment(season_id, searched=request.form.get("query") or "", error=True)
-        flash("recognize.error")
+        notice, failed = "recognize.error", True
+    if request.headers.get("HX-Request"):
+        return _page_fragment(season_id, notice, failed)
+    flash(notice)
     return _recognize_back()
+
+
+def _page_fragment(season_id: int, notice: str, failed: bool = False):
+    """Réponse HTMX d'un choix : la fiche du site entière, à jour (les saisons reconnues par la
+    chaîne apparaissent aussi), la saison modifiée restant ouverte avec le message."""
+    from apps.server.core import recognize as rc
+    db = _db()
+    row = db.one("SELECT site_page_id FROM site_seasons WHERE id = ?", (season_id,))
+    back = request.form.get("next") or ""
+    if not back.startswith("/admin/recognize"):
+        back = url_for("admin.recognize")
+    detail = back.startswith("/admin/recognize/page/")
+    view = rc.page_view(db, row["site_page_id"], all_works=detail) if row else None
+    if view is None:  # fiche disparue : rechargement complet
+        flash(notice)
+        return "", 200, {"HX-Redirect": back}
+    return render_template("admin/_recognize_page_fragment.html", view=view, detail=detail, back=back,
+                           open_season=season_id, notice=notice, notice_error=failed)
 
 
 def _editor_fragment(season_id: int, **extra):
@@ -352,11 +373,15 @@ def recognize_undo(history_id: int):
     from flask import g
 
     from apps.server.core import recognize as rc
+    row = _db().one("SELECT site_season_id FROM match_history WHERE id = ?", (history_id,))
     try:
         rc.undo(_db(), history_id, g.user["id"])
-        flash("recognize.undone")
+        notice, failed = "recognize.undone", False
     except ValueError:
-        flash("recognize.error")
+        notice, failed = "recognize.error", True
+    if request.headers.get("HX-Request") and row:
+        return _page_fragment(row["site_season_id"], notice, failed)
+    flash(notice)
     return _recognize_back()
 
 

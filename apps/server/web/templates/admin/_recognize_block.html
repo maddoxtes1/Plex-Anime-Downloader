@@ -1,12 +1,14 @@
 {# Une fiche de site dans l'admin « Reconnaissance ». Chaque saison est une ligne : saison du site
    → œuvre AniList. Un clic sur la ligne ouvre son éditeur (ouvert d'office pour une saison en
    attente ; chargé à la demande pour changer un choix automatique ou fait à la main).
-   `view` = recognize.page_view ; `detail` = page de la fiche ; `back` = où revenir après un choix. #}
+   `view` = recognize.page_view ; `detail` = page de la fiche ; `back` = où revenir après un choix.
+   Les choix se font sur place (HTMX) : la fiche est rendue de nouveau seule, avec `open_season`
+   (la saison qu'on vient de modifier reste ouverte) et `notice` (message, `notice_error` si refusé). #}
 {% from "_media_links.html" import media_links, source_logo %}
 {% from "admin/_recognize_editor.html" import editor with context %}
-{% macro recognize_block(view, detail=False, back="") %}
+{% macro recognize_block(view, detail=False, back="", open_season=none, notice=none, notice_error=false) %}
 {% set p = view.page %}{% set info = view.info %}
-<article class="rc-page">
+<article class="rc-page" id="rc-page-{{ p.id }}">
   <header class="rc-head">
     {{ source_logo(p.source_name) }}
     <h3 class="rc-title">{% if detail %}{{ p.title }}{% else %}<a href="{{ url_for('admin.recognize_page', page_id=p.id) }}">{{ p.title }}</a>{% endif %}</h3>
@@ -34,8 +36,10 @@
 
   <ol class="rc-seasons">
     {% for entry in view.seasons %}{% set s = entry.season %}{% set pending = s.match_state == "pending" %}
+    {% set here = open_season is not none and s.id == open_season %}
     <li class="rc-season state-{{ s.match_state }}">
-      <details{% if pending %} open{% endif %}>
+      {% if here and notice %}<p class="alert {{ 'error' if notice_error else 'ok' }} rc-notice" role="status">{{ t(notice) }}</p>{% endif %}
+      <details{% if pending or here %} open{% endif %}>
         <summary class="rc-row">
           <span class="rc-site">
             <strong>{{ s.label }}</strong>
@@ -67,7 +71,7 @@
           <span class="rc-state {{ s.match_state }}">{{ t("rc.state." ~ s.match_state) }}</span>
           <span class="rc-toggle" aria-hidden="true">{{ t("rc.edit") }}</span>
         </summary>
-        {% if pending %}{{ editor(entry, back) }}
+        {% if pending or here %}{{ editor(entry, back) }}
         {% else %}
         <div hx-get="{{ url_for('admin.recognize_editor', season_id=s.id, next=back) }}" hx-trigger="intersect once"
              hx-swap="outerHTML" class="rc-loading muted small">{{ t("rc.loading") }}</div>
