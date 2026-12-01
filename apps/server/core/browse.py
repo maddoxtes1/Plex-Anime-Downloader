@@ -19,9 +19,14 @@ from apps.shared.db import Database
 
 RECOGNIZED = "ss.match_state IN ('auto', 'admin')"
 # Saisons de site reconnues qui donnent l'œuvre `{w}` (directement, ou épisode par épisode).
-WORK_SEASONS = ("SELECT ss.id FROM site_seasons ss WHERE " + RECOGNIZED + " AND (ss.media_id = {w} OR EXISTS "
-                "(SELECT 1 FROM episode_map em WHERE em.site_season_id = ss.id AND em.media_id = {w}))")
-AVAILABLE_WORK = "EXISTS (" + WORK_SEASONS + ")"
+# Deux recherches indexées (site_seasons.media_id, episode_map.media_id) plutôt qu'un OR : avec un
+# OR, SQLite relisait toutes les saisons de site pour chaque œuvre (catalogue en 6-8 s).
+WORK_SEASONS = ("SELECT ss.id FROM site_seasons ss WHERE ss.media_id = {w} AND " + RECOGNIZED +
+                " UNION SELECT em.site_season_id FROM episode_map em JOIN site_seasons ss ON ss.id = em.site_season_id "
+                "WHERE em.media_id = {w} AND " + RECOGNIZED)
+AVAILABLE_WORK = ("(EXISTS (SELECT 1 FROM site_seasons ss WHERE ss.media_id = {w} AND " + RECOGNIZED + ") "
+                  "OR EXISTS (SELECT 1 FROM episode_map em JOIN site_seasons ss ON ss.id = em.site_season_id "
+                  "WHERE em.media_id = {w} AND " + RECOGNIZED + "))")
 VISIBLE = ("{f}.hidden = 0 AND EXISTS (SELECT 1 FROM works vw WHERE vw.franchise_id = {f}.id AND "
            + AVAILABLE_WORK.format(w="vw.media_id") + ")")
 KIND_LABELS = {"tv": "Saison", "ova": "OAV", "special": "Spécial", "film": "Film"}
