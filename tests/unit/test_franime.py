@@ -133,6 +133,19 @@ class ParseTest(unittest.TestCase):
         source = fr.FranimeSource("https://franime.fr", FakeFetcher(flaresolverr=True))
         self.assertEqual(source.series(source.item("99")).title, "Devil's Crest")
 
+    def test_empty_vf_is_not_a_language(self):
+        """FrAnime annonce `"vf": {"lecteurs": []}` sur des séries sans VF : pas de VF."""
+        anime = {"id": 4696, "title": "Durarara!!", "titleO": "Durarara!!", "titles": {},
+                 "saisons": [{"title": "Saison 1", "episodes": [episode(["sibnet"], []), episode(["vidmoly"], [])]}]}
+        [season] = fr.parse_series(anime).seasons
+        self.assertEqual(season.lang, "vostfr")
+        vo = fr.parse_season_lang(anime, season, "vostfr")
+        self.assertEqual(vo.available_langs, ["vostfr"])
+        self.assertEqual(len(vo.episodes), 2)
+        self.assertIsNone(fr.parse_season_lang(anime, season, "vf"))
+        only_vf = {**anime, "saisons": [{"title": "Saison 1", "episodes": [episode([], [])]}]}
+        self.assertEqual(fr.parse_series(only_vf).seasons, [])                     # aucun lecteur du tout
+
     def test_without_lang(self):
         self.assertEqual(catalog.without_lang("/anime/x?s=1&lang=vo&anime_id=3"),
                          catalog.without_lang("/anime/x?s=1&lang=vf&anime_id=3"))

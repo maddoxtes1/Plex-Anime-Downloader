@@ -76,6 +76,12 @@ def parse_json(body: str):
         raise FetchError("FrAnime : réponse illisible") from exc
 
 
+def has_players(episode: dict, code: str) -> bool:
+    """FrAnime liste souvent une langue sans aucun lecteur (`"vf": {"lecteurs": []}`) : ce n'est pas
+    une VF disponible."""
+    return bool(((episode.get("lang") or {}).get(code) or {}).get("lecteurs"))
+
+
 def season_path(slug: str, number: int, lang: str, anime_id, tag: str = "") -> str:
     path = f"/anime/{slug}?s={number}&lang={SITE_LANGS.get(lang, lang)}&anime_id={anime_id}"
     return path + (f"&k={tag}" if tag else "")
@@ -113,7 +119,7 @@ def parse_series(anime: dict) -> SeriesDetails:
         if not match:
             continue                                    # saga, version censurée, « Saison 2.5 »…
         number = int(match.group(1))
-        langs = [lang for lang in LANGS if any(lang in (e.get("lang") or {}) for e in saison.get("episodes") or [])]
+        langs = [lang for lang in LANGS if any(has_players(e, lang) for e in saison.get("episodes") or [])]
         if not langs or (order[kind], number) in seasons:
             continue
         seasons[(order[kind], number)] = FranimeSeasonRef(
@@ -150,8 +156,10 @@ def parse_season_lang(anime: dict, season: FranimeSeasonRef, lang: str) -> Seaso
     if code is None or season.index >= len(saisons):
         return None
     episodes_raw = saisons[season.index].get("episodes") or []
-    available = [LANGS[c] for c in LANGS if any(c in (e.get("lang") or {}) for e in episodes_raw)]
-    last = max((i for i, e in enumerate(episodes_raw) if code in (e.get("lang") or {})), default=-1)
+    available = [LANGS[c] for c in LANGS if any(has_players(e, c) for e in episodes_raw)]
+    if lang not in available:
+        return None                                     # langue annoncée mais sans aucun lecteur
+    last = max((i for i, e in enumerate(episodes_raw) if has_players(e, code)), default=-1)
     episodes: list[list[EpisodeLinkRef]] = []
     for e_index in range(last + 1):
         players = ((episodes_raw[e_index].get("lang") or {}).get(code) or {}).get("lecteurs") or []
