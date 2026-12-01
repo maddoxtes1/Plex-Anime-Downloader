@@ -1,0 +1,87 @@
+{# Éditeur d'une saison de site (Reconnaissance) : candidats, recherche AniList, ID manuel, autres actions.
+   Rendu dans la page (saison en attente) ou chargé à la demande (HTMX) pour changer un choix. #}
+{% from "_media_links.html" import media_links %}
+{% macro editor(entry, back) %}{% set s = entry.season %}
+<div class="rc-editor">
+  <p class="rc-hint">
+    {% if s.match_state in ("auto", "admin") %}{{ t("rc.change_hint", label=s.label) }}{% else %}{{ t("rc.choose_hint", label=s.label) }}{% endif %}
+    <span class="muted">{{ t("rc.site_episodes", n=s.episode_count) }}</span>
+  </p>
+
+  {% if entry.candidates %}
+  <div class="rc-candidates">
+    {% for c in entry.candidates %}{% set m = c.media %}
+    <form method="post" action="{{ url_for('admin.recognize_decide', season_id=s.id) }}"
+          class="rc-cand{% if c.current %} is-current{% elif loop.first and s.match_state == 'pending' %} is-best{% endif %}">
+      <input type="hidden" name="action" value="choose"><input type="hidden" name="media_id" value="{{ m.id }}">
+      <input type="hidden" name="next" value="{{ back }}">
+      {% if m.cover_url %}<img class="rc-cover" src="{{ m.cover_url }}" alt="" loading="lazy" referrerpolicy="no-referrer">
+      {% else %}<span class="rc-cover rc-cover-empty"></span>{% endif %}
+      <span class="rc-cand-body">
+        <span class="rc-cand-title" title="{{ c.title }}">{{ c.title }}</span>
+        <span class="rc-cand-meta">{{ m.format or "?" }} · {{ m.year or "?" }}
+          · <span class="{{ 'rc-fit' if c.fits else 'rc-misfit' }}" title="{{ t('rc.fit_help') if c.fits else t('rc.misfit_help') }}">{{ m.episodes or "?" }} ép.</span></span>
+        <span class="rc-cand-foot">
+          {% if c.score is not none %}<span class="rc-score {{ 'hi' if c.score >= 85 else 'mid' if c.score >= 55 else 'lo' }}">{{ c.score|round|int }}</span>{% endif %}
+          {{ media_links(m) }}
+        </span>
+      </span>
+      {% if c.current %}<span class="rc-cand-action current">{{ t("recognize.current") }}</span>
+      {% else %}<button type="submit" class="rc-cand-action">{{ t("recognize.choose") if s.match_state == "pending" else t("recognize.change") }}</button>{% endif %}
+    </form>
+    {% endfor %}
+  </div>
+  {% else %}<p class="small muted">{{ t("recognize.no_candidates") }}</p>{% endif %}
+
+  <div class="rc-tools">
+    <form method="post" action="{{ url_for('admin.recognize_decide', season_id=s.id) }}" class="rc-tool rc-search">
+      <input type="hidden" name="action" value="search"><input type="hidden" name="next" value="{{ back }}">
+      <input type="search" name="query" value="{{ entry.query }}" aria-label="{{ t('recognize.search_anilist') }}" required>
+      <button type="submit" class="small-button">{{ t("recognize.search_anilist") }}</button>
+    </form>
+    <form method="post" action="{{ url_for('admin.recognize_decide', season_id=s.id) }}" class="rc-tool">
+      <input type="hidden" name="action" value="manual"><input type="hidden" name="next" value="{{ back }}">
+      <input name="manual_id" placeholder="{{ t('recognize.manual_placeholder') }}" required>
+      <button type="submit" class="small-button">{{ t("recognize.manual") }}</button>
+    </form>
+  </div>
+
+  <details class="rc-more">
+    <summary>{{ t("rc.more") }}</summary>
+    <div class="rc-more-body">
+      {% if s.media_id %}
+      <form method="post" action="{{ url_for('admin.recognize_decide', season_id=s.id) }}" class="rc-tool" title="{{ t('recognize.offset_help') }}">
+        <input type="hidden" name="action" value="offset"><input type="hidden" name="next" value="{{ back }}">
+        <label class="small">{{ t("recognize.set_offset") }}
+          <input name="offset" type="number" value="{{ s.episode_offset }}" class="rc-offset"></label>
+        <button type="submit" class="small-button">OK</button>
+        <span class="muted small">{{ t("recognize.offset_help") }}</span>
+      </form>
+      {% endif %}
+      <div class="rc-tool">
+        {% for action, key, cls in (("pending", "recognize.retry", ""), ("unknown", "recognize.unknown", ""), ("ignored", "recognize.ignore", "danger")) %}
+        {% if s.match_state != action %}
+        <form method="post" action="{{ url_for('admin.recognize_decide', season_id=s.id) }}">
+          <input type="hidden" name="action" value="{{ action }}"><input type="hidden" name="next" value="{{ back }}">
+          <button type="submit" class="small-button {{ cls }}">{{ t(key) }}</button>
+        </form>
+        {% endif %}
+        {% endfor %}
+      </div>
+      {% if entry.history %}
+      <ul class="small muted rc-history">
+        {% for h in entry.history %}
+        <li>{{ h.ts|datetime }} · {{ t("recognize.actor." ~ h.actor) }} → {{ h.new_title or t("recognize.state." ~ h.new_state) }}
+          {% if h.actor != "undo" and loop.first %}
+          <form method="post" action="{{ url_for('admin.recognize_undo', history_id=h.id) }}" class="inline">
+            <input type="hidden" name="next" value="{{ back }}"><button type="submit" class="link-button">{{ t("recognize.undo") }}</button>
+          </form>{% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </div>
+  </details>
+</div>
+{% endmacro %}
+{% if standalone %}{{ editor(entry, back) }}{% endif %}

@@ -572,42 +572,67 @@ def undo(db: Database, history_id: int, user_id: int | None, now: int | None = N
 
 # --- Admin : listes -----------------------------------------------------------------------------------
 
-def page_view(db: Database, page_id: int, all_works: bool = False) -> dict | None:
-    """Tout ce qu'il faut à l'admin pour une fiche de site : infos du site, liens de chaque saison
-    (par langue, avec le nombre d'épisodes), état et œuvre de chaque saison, candidats, historique.
+def _site_base(db: Database, source_id: int) -> str:
+    return db.one("SELECT base_url FROM sources WHERE id = ?", (source_id,))["base_url"].rstrip("/")
+
+
+def season_entry(db: Database, s, base: str, franchise_id: int | None, all_works: bool = False) -> dict:
+    """Une saison de site pour l'admin : liens par langue, œuvre choisie, candidats, historique.
     `all_works` : propose aussi toutes les œuvres de la franchise (pour changer un choix)."""
+    stored = json.loads(s["candidates"] or "[]")
+    ids = [media_id for media_id, _score in stored]
+    scores = dict((m, sc) for m, sc in stored)
+    if s["media_id"] and s["media_id"] not in ids:
+        ids.insert(0, s["media_id"])
+    if all_works and franchise_id:
+        ids += [w["media_id"] for w in fr.works_of(db, franchise_id) if w["media_id"] not in ids]
+    candidates = []
+    for media_id in ids[: (40 if all_works else 6)]:
+        media = _media(db, media_id)
+        if media:
+            candidates.append({"media": media, "score": scores.get(media_id), "title": best_title(media),
+                               "fits": episodes_ok(s["episode_count"], media["episodes"]),
+                               "current": media_id == s["media_id"] and s["match_state"] in ("auto", "admin")})
+    langs = [{"lang": l["lang"], "episodes": l["episode_count"],
+              "url": base + l["path"] + ("" if "?" in l["path"] else "/")}
+             for l in db.all("SELECT lang, path, episode_count FROM site_langs WHERE site_season_id = ? "
+                             "ORDER BY lang", (s["id"],))]
+    history = db.all("SELECT h.*, COALESCE(m.title_english, m.title_romaji) AS new_title FROM match_history h "
+                     "LEFT JOIN anilist_media m ON m.id = h.new_media_id WHERE h.site_season_id = ? "
+                     "ORDER BY h.id DESC LIMIT 5", (s["id"],))
+    work = _media(db, s["media_id"]) if s["media_id"] else None
+    return {"season": s, "candidates": candidates, "langs": langs, "history": history, "work": work,
+            "work_title": best_title(work) if work else None,
+            "work_fits": episodes_ok(s["episode_count"] + s["episode_offset"], work["episodes"]) if work else True,
+            "query": default_query(db, s["id"])}
+
+
+def page_view(db: Database, page_id: int, all_works: bool = False) -> dict | None:
+    """Tout ce qu'il faut à l'admin pour une fiche de site : infos du site, chaque saison (voir
+    season_entry) et le compte des saisons reconnues."""
     page = _page(db, page_id)
     if page is None:
         return None
-    base = db.one("SELECT base_url FROM sources WHERE id = ?", (page["source_id"],))["base_url"].rstrip("/")
+    base = _site_base(db, page["source_id"])
     franchise = db.one("SELECT * FROM franchises WHERE id = ?", (page["franchise_id"],)) if page["franchise_id"] else None
     try:
         info = json.loads(page["info"] or "{}")
     except (ValueError, KeyError, IndexError):
         info = {}
-    seasons = []
-    for s in _seasons(db, page_id):
-        ids = [media_id for media_id, _score in json.loads(s["candidates"] or "[]")]
-        scores = dict((m, sc) for m, sc in json.loads(s["candidates"] or "[]"))
-        if all_works and franchise:
-            ids += [w["media_id"] for w in fr.works_of(db, franchise["id"]) if w["media_id"] not in ids]
-        candidates = []
-        for media_id in ids[: (40 if all_works else 6)]:
-            media = _media(db, media_id)
-            if media:
-                candidates.append({"media": media, "score": scores.get(media_id), "title": best_title(media)})
-        langs = [{"lang": l["lang"], "episodes": l["episode_count"],
-                  "url": base + l["path"] + ("" if "?" in l["path"] else "/")}
-                 for l in db.all("SELECT lang, path, episode_count FROM site_langs WHERE site_season_id = ? "
-                                 "ORDER BY lang", (s["id"],))]
-        history = db.all("SELECT h.*, COALESCE(m.title_english, m.title_romaji) AS new_title FROM match_history h "
-                         "LEFT JOIN anilist_media m ON m.id = h.new_media_id WHERE h.site_season_id = ? "
-                         "ORDER BY h.id DESC LIMIT 5", (s["id"],))
-        work = _media(db, s["media_id"]) if s["media_id"] else None
-        seasons.append({"season": s, "candidates": candidates, "langs": langs, "history": history,
-                        "work": work, "work_title": best_title(work) if work else None,
-                        "query": default_query(db, s["id"])})
-    return {"page": page, "url": base + page["path"], "info": info, "franchise": franchise, "seasons": seasons}
+    seasons = [season_entry(db, s, base, page["franchise_id"], all_works) for s in _seasons(db, page_id)]
+    recognized = sum(1 for e in seasons if e["season"]["match_state"] in ("auto", "admin"))
+    return {"page": page, "url": base + page["path"], "info": info, "franchise": franchise, "seasons": seasons,
+            "recognized": recognized}
+
+
+def season_view(db: Database, season_id: int) -> dict | None:
+    """Une seule saison (éditeur chargé à la demande) : toutes les œuvres de la franchise proposées."""
+    row = db.one("SELECT site_page_id FROM site_seasons WHERE id = ?", (season_id,))
+    if row is None:
+        return None
+    page = _page(db, row["site_page_id"])
+    season = next((s for s in _seasons(db, page["id"]) if s["id"] == season_id), None)
+    return season_entry(db, season, _site_base(db, page["source_id"]), page["franchise_id"], all_works=True)
 
 
 def review_queue(db: Database, limit: int = 40):

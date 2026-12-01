@@ -260,6 +260,19 @@ def recognize_page(page_id: int):
     return render_template("admin/recognize_page.html", view=view)
 
 
+@bp.get("/recognize/season/<int:season_id>/editor")
+@admin_required
+def recognize_editor(season_id: int):
+    """Fragment HTMX : l'éditeur d'une saison (ouvert à la demande, même pour une saison reconnue)."""
+    from apps.server.core import recognize as rc
+    entry = rc.season_view(_db(), season_id)
+    if entry is None:
+        return "", 404
+    back = request.args.get("next") or ""
+    return render_template("admin/_recognize_editor.html", entry=entry, standalone=True,
+                           back=back if back.startswith("/admin/recognize") else url_for("admin.recognize"))
+
+
 def _recognize_back():
     """Retour après un choix : la page de la fiche si on en vient, sinon la file."""
     target = request.form.get("next") or ""

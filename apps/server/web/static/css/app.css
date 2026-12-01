@@ -487,3 +487,88 @@ code.break { word-break: break-all; }
 .job-progress { display: flex; align-items: center; gap: .5rem; margin-top: .35rem; }
 .job-progress progress { flex: 1; height: .6rem; accent-color: var(--accent); }
 .job-progress small { min-width: 3ch; text-align: right; }
+
+/* --- Admin : Reconnaissance (refonte) ------------------------------------------------------- */
+.rc-page { border: 1px solid var(--border); border-radius: 14px; background: var(--surface); margin-bottom: 1.1rem; overflow: hidden; }
+.rc-head { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; padding: .85rem 1rem; border-bottom: 1px solid var(--border); }
+.rc-head .site-logo { width: 22px; height: 22px; }
+.rc-title { margin: 0; font-size: 1.05rem; }
+.rc-title a { color: inherit; text-decoration: none; }
+.rc-title a:hover { text-decoration: underline; }
+.rc-franchise { font-size: .8rem; padding: .15rem .6rem; border-radius: 999px; background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok); }
+.rc-franchise.none { background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--warn); }
+.rc-count { font-size: .8rem; color: var(--muted); }
+.rc-count.done { color: var(--ok); }
+.rc-links { margin-left: auto; display: flex; gap: .8rem; font-size: .85rem; }
+.rc-info { padding: .5rem 1rem; border-bottom: 1px solid var(--border); font-size: .85rem; }
+.rc-info summary { cursor: pointer; color: var(--muted); }
+.rc-info dl { display: grid; grid-template-columns: max-content 1fr; gap: .35rem .8rem; margin: .6rem 0 .2rem; }
+.rc-info dt { color: var(--muted); }
+.rc-info dd { margin: 0; }
+.rc-tag { display: inline-block; margin: 0 .3rem .3rem 0; padding: .05rem .45rem; border: 1px solid var(--border); border-radius: 6px; font-size: .78rem; }
+.rc-seasons { list-style: none; margin: 0; padding: 0; }
+.rc-season + .rc-season { border-top: 1px solid var(--border); }
+.rc-season.state-pending { background: color-mix(in srgb, var(--warn) 5%, transparent); }
+.rc-row { display: grid; grid-template-columns: minmax(11rem, 1.1fr) auto minmax(12rem, 2fr) auto auto; align-items: center;
+  gap: .8rem; padding: .6rem 1rem; cursor: pointer; list-style: none; }
+.rc-row::-webkit-details-marker { display: none; }
+.rc-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
+.rc-site { display: flex; flex-direction: column; gap: .1rem; min-width: 0; }
+.rc-sub { font-size: .78rem; color: var(--muted); }
+.rc-langs { display: flex; gap: .35rem; flex-wrap: wrap; margin-top: .15rem; }
+.rc-langs a { font-size: .72rem; padding: .05rem .4rem; border: 1px solid var(--border); border-radius: 6px; text-decoration: none; color: var(--muted); }
+.rc-langs a:hover { color: var(--text); border-color: var(--text); }
+.rc-arrow { color: var(--muted); font-size: 1.1rem; }
+.rc-work { display: flex; align-items: center; gap: .6rem; min-width: 0; }
+.rc-thumb { width: 30px; height: 42px; object-fit: cover; border-radius: 4px; flex: none; }
+.rc-work-text { display: flex; flex-direction: column; min-width: 0; }
+.rc-work-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rc-empty { color: var(--muted); font-style: italic; }
+.rc-fit { color: var(--ok); }
+.rc-misfit { color: var(--warn); }
+.rc-state { font-size: .75rem; padding: .12rem .55rem; border-radius: 999px; border: 1px solid var(--border); white-space: nowrap; }
+.rc-state.auto { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 50%, transparent); }
+.rc-state.admin { color: var(--focus); border-color: color-mix(in srgb, var(--focus) 50%, transparent); }
+.rc-state.pending { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 60%, transparent); }
+.rc-state.unknown, .rc-state.ignored { color: var(--muted); }
+.rc-toggle { font-size: .8rem; color: var(--muted); white-space: nowrap; }
+.rc-toggle::after { content: " \25BE"; }
+details[open] > .rc-row .rc-toggle::after { content: " \25B4"; }
+.rc-editor, .rc-loading { padding: .2rem 1rem 1rem; }
+.rc-hint { margin: .2rem 0 .7rem; font-size: .9rem; }
+.rc-candidates { display: grid; grid-template-columns: repeat(auto-fill, minmax(15.5rem, 1fr)); gap: .6rem; }
+.rc-cand { position: relative; display: grid; grid-template-columns: 46px 1fr; grid-template-rows: 1fr auto; gap: .35rem .65rem;
+  padding: .55rem; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); }
+.rc-cand.is-best { border-color: color-mix(in srgb, var(--warn) 70%, transparent); }
+.rc-cand.is-current { border-color: var(--ok); }
+.rc-cover { width: 46px; height: 64px; object-fit: cover; border-radius: 6px; grid-row: span 2; }
+.rc-cover-empty { background: var(--border); display: block; }
+.rc-cand-body { display: flex; flex-direction: column; gap: .15rem; min-width: 0; }
+.rc-cand-title { font-weight: 600; font-size: .88rem; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical; overflow: hidden; }
+.rc-cand-meta { font-size: .76rem; color: var(--muted); }
+.rc-cand-foot { display: flex; align-items: center; gap: .5rem; font-size: .75rem; }
+.rc-score { font-weight: 700; font-size: .72rem; padding: .02rem .4rem; border-radius: 6px; }
+.rc-score.hi { background: color-mix(in srgb, var(--ok) 20%, transparent); color: var(--ok); }
+.rc-score.mid { background: color-mix(in srgb, var(--warn) 20%, transparent); color: var(--warn); }
+.rc-score.lo { background: var(--border); color: var(--muted); }
+.rc-cand-action { justify-self: stretch; padding: .3rem .6rem; font-size: .82rem; border-radius: 7px; }
+.rc-cand-action.current { text-align: center; color: var(--ok); font-size: .8rem; padding: .3rem 0; }
+.rc-tools { display: flex; gap: .6rem; flex-wrap: wrap; margin-top: .8rem; }
+.rc-tool { display: flex; gap: .4rem; align-items: center; flex-wrap: wrap; }
+.rc-tool input { width: auto; }
+.rc-search { flex: 1 1 22rem; }
+.rc-search input { flex: 1; min-width: 10rem; }
+.rc-offset { width: 5rem !important; }
+.rc-more { margin-top: .7rem; font-size: .88rem; }
+.rc-more summary { cursor: pointer; color: var(--muted); }
+.rc-more-body { display: flex; flex-direction: column; gap: .6rem; margin-top: .6rem; }
+.rc-history { margin: 0; padding-left: 1.1rem; }
+.rc-history form.inline { display: inline; }
+@media (max-width: 760px) {
+  .rc-row { grid-template-columns: 1fr auto; }
+  .rc-arrow { display: none; }
+  .rc-work { grid-column: 1 / -1; order: 3; }
+  .rc-toggle { display: none; }
+  .rc-links { margin-left: 0; width: 100%; }
+}

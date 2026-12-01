@@ -472,7 +472,12 @@ class CataloguePagesTest(unittest.TestCase):
         self.assertIn("Zeta", self.http.get("/admin/recognize?q=zeta").get_data(as_text=True))
         page = self.http.get(f"/admin/recognize/page/{page_id}").get_data(as_text=True)
         self.assertIn("/catalogue/zeta/", page)                                  # lien vers la fiche du site
-        self.assertIn('name="query" value="zeta"', page)                          # recherche AniList modifiable
+        self.assertIn(f"/admin/recognize/season/{season_id}/editor", page)        # saison reconnue : éditeur à la demande
+        editor = self.http.get(f"/admin/recognize/season/{season_id}/editor?next=/admin/recognize/page/{page_id}")
+        html = editor.get_data(as_text=True)
+        self.assertIn('name="query" value="zeta"', html)                          # recherche AniList modifiable
+        self.assertIn("Zeta Show", html)                                            # œuvres proposées pour changer
+        self.assertIn(f'value="/admin/recognize/page/{page_id}"', html)            # retour à la fiche
         self.assertIn("Zeta Show", page)
         response = self.http.post(f"/admin/recognize/{season_id}",
                                   data={"action": "choose", "media_id": "4343", "next": f"/admin/recognize/page/{page_id}"},
