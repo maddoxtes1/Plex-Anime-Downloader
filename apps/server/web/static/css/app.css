@@ -206,8 +206,9 @@ label.checkbox input { width: auto; }
 .hero-meta .tag { border: 1px solid var(--text); border-radius: 4px; padding: 0 .35rem; font-size: .75rem; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
 .button.ghost { background: rgb(127 127 127 / .18); border-color: transparent; }
+/* Description en entier (plus de « … » qui cache la suite) ; très longue : elle défile dans son cadre. */
 .hero-description { max-width: 75ch; white-space: pre-line; line-height: 1.55; margin: 0;
-  display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
+  max-height: 12.5em; overflow-y: auto; padding-right: .4rem; }
 @media (min-width: 768px) {
   .hero { padding: 2.5rem 1.5rem 3rem; }
   .hero-content { grid-template-columns: 220px 1fr; align-items: start; }
@@ -636,3 +637,14 @@ li.rc-season.has-draft > details > summary { box-shadow: inset 3px 0 0 var(--war
 li.rc-season.is-preview .rc-work { outline: 1px dashed var(--warn, #d9a400); outline-offset: 3px; border-radius: 8px; }
 .rc-state.draft { border-style: dashed; }
 .rc-draft-note { display: block; color: var(--warn, #d9a400); }
+
+/* Page d'un anime : nom de la série au-dessus du titre de la saison choisie */
+.hero-series { margin: 0 0 .15rem; font-size: .85rem; letter-spacing: .04em; text-transform: uppercase; opacity: .75; }
+.hero-anilist:empty { display: none; }
+
+/* Page d'un anime : onglets Saisons / OAV / Spéciaux */
+.cat-tabs { display: inline-flex; gap: .3rem; padding: .2rem; border-radius: 999px; background: rgb(127 127 127 / .15); }
+.cat-tab { display: inline-flex; align-items: center; gap: .35rem; padding: .3rem .85rem; border-radius: 999px; cursor: pointer; font-weight: 600; }
+.cat-tab input { position: absolute; opacity: 0; pointer-events: none; }
+.cat-tab.active { background: var(--surface, #222); box-shadow: 0 1px 4px rgb(0 0 0 / .3); }
+.cat-tab:focus-within { outline: 2px solid var(--ok); outline-offset: 1px; }

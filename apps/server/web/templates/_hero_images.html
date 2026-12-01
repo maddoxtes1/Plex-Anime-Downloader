@@ -1,3 +1,4 @@
+{% from "_media_links.html" import site_button %}
 {# Images du haut de la fiche : celles de la saison choisie (AniList), sinon celles de la série.
    `oob` : renvoyées avec le fragment des épisodes pour remplacer celles de la page (HTMX). #}
 {% macro _cover(series, current) %}{{ current.media.cover_url if current and current.media and current.media.cover_url else series.cover_url }}{% endmacro %}
@@ -8,6 +9,40 @@
                    else (main_media.banner_url if main_media and main_media.banner_url else _cover(series, current))) %}
 {% if backdrop %}<img id="hero-bg" class="hero-bg" src="{{ backdrop }}" alt="" referrerpolicy="no-referrer"{% if oob %} hx-swap-oob="true"{% endif %}>
 {% else %}<span id="hero-bg" hidden{% if oob %} hx-swap-oob="true"{% endif %}></span>{% endif %}
+{% endmacro %}
+
+{# Titre, infos et description de la saison choisie (fiche AniList), le nom de la série au-dessus. #}
+{% macro hero_head(series, hero, seasons, films, oob=False) %}
+{% set m = hero.media if hero else none %}
+<div id="hero-head"{% if oob %} hx-swap-oob="true"{% endif %}>
+  {% if hero and hero.title != series.title %}<p class="hero-series">{{ series.title }}</p>{% endif %}
+  <h1>{{ hero.title if hero else series.title }}</h1>
+  <p class="hero-meta">
+    {% if m and m.average_score %}<span class="score">★ {{ "%.1f"|format(m.average_score / 10) }}</span>{% endif %}
+    {% if m and m.year %}<span>{{ m.year }}</span>{% elif series.year %}<span>{{ series.year }}</span>{% endif %}
+    {% if m and m.studio %}<span>{{ m.studio }}</span>{% endif %}
+    {% if m and m.episodes %}<span>{{ t("anime.episodes", n=m.episodes) }}</span>{% endif %}
+    {% set n_tv = seasons|selectattr("season.kind", "equalto", "tv")|list|length %}
+    {% set n_ova = seasons|selectattr("season.kind", "equalto", "ova")|list|length %}
+    {% set n_special = seasons|selectattr("season.kind", "equalto", "special")|list|length %}
+    {% if n_tv %}<span>{{ t("anime.season_count", n=n_tv) }}</span>{% endif %}
+    {% if n_ova %}<span>{{ t("anime.ova_count", n=n_ova) }}</span>{% endif %}
+    {% if n_special %}<span>{{ t("anime.special_count", n=n_special) }}</span>{% endif %}
+    {% if films %}<span>{{ t("anime.film_count", n=films|length) }}</span>{% endif %}
+    {% if m and m.format %}<span class="tag">{{ m.format }}</span>{% endif %}
+    {% for g in (hero.genres if hero else [])[:4] %}<span>{{ g }}</span>{% endfor %}
+  </p>
+</div>
+{% endmacro %}
+
+{% macro hero_anilist(hero, oob=False) %}
+{% set m = hero.media if hero else none %}
+<span id="hero-anilist" class="hero-anilist"{% if oob %} hx-swap-oob="true"{% endif %}>{% if m and m.site_url %}{{ site_button("anilist", m.site_url) }}{% endif %}</span>
+{% endmacro %}
+
+{% macro hero_description(series, hero, oob=False) %}
+{% set text = hero.description if hero else series.description %}
+<p id="hero-description" class="hero-description"{% if oob %} hx-swap-oob="true"{% endif %}{% if not text %} hidden{% endif %}>{{ text or "" }}</p>
 {% endmacro %}
 
 {% macro hero_cover(series, current, oob=False) %}

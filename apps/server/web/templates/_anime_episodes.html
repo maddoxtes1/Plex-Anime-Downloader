@@ -1,16 +1,26 @@
 {% from "_media_links.html" import media_links %}
-{% from "_hero_images.html" import hero_bg, hero_cover %}
-{% if oob_hero %}{{ hero_bg(series, main_media, current, oob=True) }}{{ hero_cover(series, current, oob=True) }}{% endif %}
+{% from "_hero_images.html" import hero_bg, hero_cover, hero_head, hero_anilist, hero_description with context %}
+{% if oob_hero %}{{ hero_bg(series, main_media, current, oob=True) }}{{ hero_cover(series, current, oob=True) }}
+{{ hero_head(series, hero, seasons, films, oob=True) }}{{ hero_anilist(hero, oob=True) }}{{ hero_description(series, hero, oob=True) }}{% endif %}
 {# Fragment HTMX : choix saison / langue + rangée d'épisodes (remplacé en entier). #}
 <section id="episodes" class="episodes" data-lang="{{ lang or '' }}">
   {% if current %}
   <form class="episode-bar" hx-get="{{ url_for('pages.anime_episodes', franchise_id=series.id) }}"
         hx-trigger="change" hx-target="#episodes" hx-swap="outerHTML" method="get"
         action="{{ url_for('pages.anime', franchise_id=series.id) }}">
+    {% if categories|length > 1 %}
+    {# Onglets : Saisons / OAV / Spéciaux (les films sont plus bas, en cartes). #}
+    <span class="cat-tabs" role="radiogroup" aria-label="{{ t('anime.categories') }}">
+      {% for c in categories %}
+      <label class="cat-tab{% if c == cat %} active{% endif %}"><input type="radio" name="cat" value="{{ c }}"{% if c == cat %} checked{% endif %}>
+        {{ t("anime.cat." ~ c) }} <span class="muted small">{{ seasons|selectattr("season.kind", "equalto", c)|list|length }}</span></label>
+      {% endfor %}
+    </span>
+    {% endif %}
     <label class="sr-only" for="season-select">{{ t("anime.seasons") }}</label>
     <select id="season-select" name="season" class="pill-select">
-      {% for s in seasons %}
-      <option value="{{ s.season.id }}" {% if s.season.id == parent.season.id %}selected{% endif %}>{{ s.season.label }}</option>
+      {% for s in cat_seasons %}
+      <option value="{{ s.season.id }}" {% if s.season.id == parent.season.id %}selected{% endif %}>{{ s.season.label }}{% if s.media_title and s.media_title != s.season.label %} ({{ s.media_title|truncate(48, True, "…") }}){% endif %}</option>
       {% endfor %}
     </select>
     {% if parent.variants %}

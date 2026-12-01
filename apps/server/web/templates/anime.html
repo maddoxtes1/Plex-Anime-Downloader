@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_media_links.html" import media_links, site_button, source_logo %}
-{% from "_hero_images.html" import hero_bg, hero_cover %}
+{% from "_hero_images.html" import hero_bg, hero_cover, hero_head, hero_anilist, hero_description with context %}
 {% block title %}{{ series.title }}{% endblock %}
 {% block content %}
 <article class="hero">
@@ -8,16 +8,7 @@
   <div class="hero-content">
     {{ hero_cover(series, current) }}
     <div class="hero-info">
-      <h1>{{ series.title }}</h1>
-      <p class="hero-meta">
-        {% if main_media and main_media.average_score %}<span class="score">★ {{ "%.1f"|format(main_media.average_score / 10) }}</span>{% endif %}
-        {% if series.year %}<span>{{ series.year }}</span>{% endif %}
-        {% if main_media and main_media.studio %}<span>{{ main_media.studio }}</span>{% endif %}
-        {% if seasons %}<span>{{ t("anime.season_count", n=seasons|length) }}</span>{% endif %}
-        {% if films %}<span>{{ t("anime.film_count", n=films|length) }}</span>{% endif %}
-        {% if main_media and main_media.format %}<span class="tag">{{ main_media.format }}</span>{% endif %}
-        {% for g in genres[:4] %}<span>{{ g }}</span>{% endfor %}
-      </p>
+      {{ hero_head(series, hero, seasons, films) }}
       <div class="hero-actions">
         {% if current_client %}
         <button type="button" class="button primary" data-open-add hidden>＋ {{ t("add.to_client", name=current_client.name) }}</button>
@@ -25,11 +16,11 @@
         {% else %}
         <a class="button primary" href="{{ url_for('pages.my_clients') }}">＋ {{ t("anime.add") }}</a>
         {% endif %}
-        {% if main_media and main_media.site_url %}{{ site_button("anilist", main_media.site_url) }}{% endif %}
+        {{ hero_anilist(hero) }}
         {# Un bouton par site (FrAnime a une fiche par film : on garde la première). #}
         {% for s in sources|unique(attribute="source_name") %}{{ site_button(s.source_name, s.base_url ~ s.path) }}{% endfor %}
       </div>
-      {% if series.description %}<p class="hero-description">{{ series.description }}</p>{% endif %}
+      {{ hero_description(series, hero) }}
     </div>
   </div>
 </article>

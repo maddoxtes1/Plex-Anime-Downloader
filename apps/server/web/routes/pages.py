@@ -1,6 +1,8 @@
 """Pages du site (D27). Phase 2 : accueil, setup, connexion, catalogue et admin vides."""
 from __future__ import annotations
 
+import json
+
 import time
 from urllib.parse import urlparse
 
@@ -110,9 +112,14 @@ def planning():
     return redirect(url_for("pages.catalogue", view="planning", **request.args.to_dict(flat=False)))
 
 
-def _episode_context(detail: dict, media_id: int | None, lang: str | None, version: int | None = None) -> dict:
+CATEGORIES = ("tv", "ova", "special")      # onglets Saisons / OAV / Spéciaux (les films sont à part)
+
+
+def _episode_context(detail: dict, media_id: int | None, lang: str | None, version: int | None = None,
+                     cat: str | None = None) -> dict:
     """Œuvre et langue choisies (par défaut : la première saison, sa première langue). `version` :
-    une variante de la saison choisie (mini-épisodes, Kai…), sinon la version originale."""
+    une variante de la saison choisie (mini-épisodes, Kai…), sinon la version originale. `cat` :
+    l'onglet (Saisons / OAV / Spéciaux) ; changer d'onglet ouvre sa première œuvre."""
     from apps.server.core.browse import episodes_for
     seasons = detail["seasons"]
     variants = {v["season"]["id"]: v for v in detail.get("variant_entries", [])}
@@ -120,16 +127,34 @@ def _episode_context(detail: dict, media_id: int | None, lang: str | None, versi
     if parent is None and media_id in variants:          # lien direct vers une variante
         version = media_id
         parent = next((s for s in seasons if s["season"]["id"] == variants[media_id]["parent_id"]), variants[media_id])
+    categories = [c for c in CATEGORIES if any(s["season"]["kind"] == c for s in seasons)]
+    if cat in categories and (parent is None or parent["season"]["kind"] != cat):
+        parent, version = next(s for s in seasons if s["season"]["kind"] == cat), None
     parent = parent or (seasons[0] if seasons else None)
     if parent is None:
-        return {"current": None, "parent": None, "lang": None, "episodes": []}
+        return {"current": None, "parent": None, "lang": None, "episodes": [], "hero": None,
+                "categories": [], "cat": None, "cat_seasons": []}
+    cat = parent["season"]["kind"] if parent["season"]["kind"] in CATEGORIES else "tv"
     current = parent
     if version in variants and variants[version] in parent.get("variants", []):
         current = variants[version]
     langs = [l["lang"] for l in current["langs"]]
     lang = lang if lang in langs else (langs[0] if langs else None)
     episodes = episodes_for(current_app.config["DB"], current["season"]["id"], lang) if lang else []
-    return {"current": current, "parent": parent, "lang": lang, "episodes": episodes}
+    # Haut de la page : la fiche AniList de la saison choisie (une variante sans fiche : sa saison
+    # d'origine ; sinon celle de la série).
+    shown = current.get("media") or parent.get("media") or detail.get("main_media")
+    try:
+        genres = json.loads(shown["genres"] or "[]") if shown and "genres" in shown.keys() else []
+    except ValueError:
+        genres = []
+    hero = {"media": shown, "title": current.get("media_title") or detail["series"]["title"],
+            "genres": genres or detail.get("genres") or [],
+            "description": (shown["description"] if shown and shown["description"] else None)
+                           or detail["series"]["description"]}
+    return {"current": current, "parent": parent, "lang": lang, "episodes": episodes, "hero": hero,
+            "categories": categories, "cat": cat,
+            "cat_seasons": [s for s in seasons if s["season"]["kind"] == cat] or seasons}
 
 
 def _split_films(detail: dict) -> dict:
@@ -155,7 +180,7 @@ def anime(franchise_id: int):
     from apps.shared.config_schema import LANGS
     detail = _franchise(franchise_id)
     context = _episode_context(detail, request.args.get("season", type=int), request.args.get("lang"),
-                               request.args.get("version", type=int))
+                               request.args.get("version", type=int), request.args.get("cat"))
     airing = airing_works(current_app.config["DB"], franchise_id)
     # Popup « Ajouter » (plan v3) : « Tout l'anime » (saisons TV, + films / OAV si cochés, y compris
     # ce qui sortira plus tard) ou une œuvre précise.
@@ -183,7 +208,7 @@ def anime_episodes(franchise_id: int):
     """Fragment HTMX : sélecteurs œuvre / langue + rangée d'épisodes."""
     detail = _franchise(franchise_id)
     context = _episode_context(detail, request.args.get("season", type=int), request.args.get("lang"),
-                               request.args.get("version", type=int))
+                               request.args.get("version", type=int), request.args.get("cat"))
     return render_template("_anime_episodes.html", **detail, **context, oob_hero=True)
 
 

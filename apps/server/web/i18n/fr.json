@@ -762,5 +762,11 @@
   "rcd.leave_stay": "Rester",
   "rcd.manual_sub": "aperçu : titre chargé à la sauvegarde",
   "rcd.variant_badge": "Variante « {label} »",
-  "rcd.undo_preview": "décision annulée (à vérifier)"
+  "rcd.undo_preview": "décision annulée (à vérifier)",
+  "anime.categories": "Catégories",
+  "anime.cat.tv": "Saisons",
+  "anime.cat.ova": "OAV",
+  "anime.cat.special": "Spéciaux",
+  "anime.ova_count": "{n} OAV",
+  "anime.special_count": "{n} spécial(aux)"
 }
