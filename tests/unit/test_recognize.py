@@ -342,16 +342,22 @@ class RecognizeTest(unittest.TestCase):
             "JOIN site_langs sl ON sl.id = lk.site_lang_id WHERE sl.site_season_id = ?", (season,))}
         self.assertEqual(mapping, {1: (17641, 1), 2: (20767, 1), 3: (20767, 2)})
 
-    def test_season_without_episodes_is_ignored(self):
+    def test_season_without_episodes_is_recognized_ahead(self):
+        """Saison listée mais encore vide sur le site : montrée et reconnue d'avance ; les épisodes
+        qui arrivent ensuite sont rangés tout de suite."""
         page_id, ids = self.anime_sama_dal()
-        empty = sites.store_season(self.db, page_id, SeasonRef(label="OAV 9", path="/dal/oav9", lang="vostfr",
-                                                               number=9, kind="ova"), NOW)
+        empty = sites.store_season(self.db, page_id, SeasonRef(label="Saison 6", path="/dal/saison6", lang="vostfr",
+                                                               number=6, announced=12), NOW)
         rc.recognize_page(self.db, self.client, page_id, NOW)
-        labels = [e["season"]["label"] for e in rc.page_view(self.db, page_id)["seasons"]]
-        self.assertNotIn("OAV 9", labels)                                         # rien sur le site : pas affiché
-        self.assertEqual(self.db.one("SELECT match_state FROM site_seasons WHERE id = ?", (empty,))["match_state"],
-                         "pending")
-        self.assertEqual(rc.pages_to_check(self.db, now=NOW + rc.RETRY_AFTER + 1), [])
+        entry = next(e for e in rc.page_view(self.db, page_id)["seasons"] if e["season"]["id"] == empty)
+        self.assertEqual((entry["season"]["available"], entry["season"]["episode_count"]), (0, 12))
+        rc.approve(self.db, self.client, empty, 15583, None)                       # choisi d'avance
+        sites.store_lang(self.db, empty, SeasonLangPage(
+            lang="vostfr", path="/dal/saison6/vostfr", available_langs=["vostfr"], jeton=None,
+            episodes=[[EpisodeLinkRef(link_key="/dal/saison6#1", host="vidmoly.to")]]), NOW)
+        row = self.db.one("SELECT we.media_id, we.number FROM link_keys lk JOIN work_episodes we ON we.id = lk.episode_id "
+                          "WHERE lk.key = '/dal/saison6#1'")
+        self.assertEqual((row["media_id"], row["number"]), (15583, 1))
 
     def test_anchor_not_found_waits(self):
         page_id, ids = self.page(ANIME_SAMA, "zzz-inconnu", "Zzz", [("Saison 1", "/zzz/saison1", "tv", 1, 1, 12),

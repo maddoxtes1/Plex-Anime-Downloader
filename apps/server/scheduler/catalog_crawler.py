@@ -197,7 +197,7 @@ class CatalogCrawler:
         for season in details.seasons:              # triées par (numéro, partie)
             try:
                 first = source.season_lang(season, season.lang)
-            except NotFoundError:
+            except NotFoundError:                    # page introuvable (lien cassé) : ignorée
                 log.info("[%s] %s : %s introuvable, ignorée", row["source_name"], details.title, season.label)
                 continue
             pages: list[SeasonLangPage] = [first]

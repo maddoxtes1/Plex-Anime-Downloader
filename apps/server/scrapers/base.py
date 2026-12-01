@@ -66,6 +66,7 @@ class SeasonRef:
     number: int
     part: int = 1                 # saison3-2 -> number 3, part 2
     kind: str = "tv"              # tv | ova | film | special (D53)
+    announced: int = 0            # épisodes annoncés par le site, même sans lecteur (FrAnime) ; 0 = inconnu
 
 
 @dataclass

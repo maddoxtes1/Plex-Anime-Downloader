@@ -40,19 +40,15 @@ def store_page(db: Database, source_id: int, details: SeriesDetails, now: int | 
 
 
 def store_season(db: Database, page_id: int, season: SeasonRef, now: int | None = None) -> int:
-    """Saison du site (sans la langue). La reconnaissance (media_id, match_state) n'est jamais touchée ici."""
+    """Saison du site (sans la langue), même encore vide : elle peut être reconnue d'avance. La
+    reconnaissance (media_id, match_state) n'est jamais touchée ici."""
     now = now or int(time.time())
     db.execute(
-        "INSERT INTO site_seasons (site_page_id, label, path, number, part, kind, first_seen, last_seen) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(site_page_id, path) DO UPDATE SET label = excluded.label, "
-        "number = excluded.number, part = excluded.part, kind = excluded.kind, last_seen = excluded.last_seen",
-        (page_id, season.label, season.path, season.number, season.part, season.kind, now, now))
-    if "&k=" in season.path:
-        # FrAnime : une ancienne saison sans marqueur (même ?s=N), vide, est un reste d'avant le
-        # marqueur (« OAV 3 » confondu avec « Saison 3 ») : supprimée, sauf choix de l'admin.
-        db.execute("DELETE FROM site_seasons WHERE site_page_id = ? AND path = ? AND match_state != 'admin' "
-                   "AND NOT EXISTS (SELECT 1 FROM site_langs sl WHERE sl.site_season_id = site_seasons.id)",
-                   (page_id, season.path.split("&k=")[0]))
+        "INSERT INTO site_seasons (site_page_id, label, path, number, part, kind, announced, first_seen, last_seen) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(site_page_id, path) DO UPDATE SET label = excluded.label, "
+        "number = excluded.number, part = excluded.part, kind = excluded.kind, announced = excluded.announced, "
+        "last_seen = excluded.last_seen",
+        (page_id, season.label, season.path, season.number, season.part, season.kind, season.announced, now, now))
     return db.one("SELECT id FROM site_seasons WHERE site_page_id = ? AND path = ?", (page_id, season.path))["id"]
 
 

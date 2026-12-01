@@ -50,7 +50,7 @@
         <summary class="rc-row">
           <span class="rc-site">
             <strong>{{ s.label }}</strong>
-            <span class="rc-sub">{{ t("rc.kind." ~ s.kind) }} · {{ t("recognize.episodes", n=s.episode_count) }}</span>
+            <span class="rc-sub">{{ t("rc.kind." ~ s.kind) }} · {% if not s.episode_count %}<span class="rc-misfit">{{ t("rc.no_episodes_yet") }}</span>{% elif s.available < s.episode_count %}{{ t("rc.episodes_partial", ok=s.available, n=s.episode_count) }}{% else %}{{ t("recognize.episodes", n=s.episode_count) }}{% endif %}</span>
             <span class="rc-langs">{% for l in entry.langs %}<a href="{{ l.url }}" target="_blank" rel="noopener noreferrer" title="{{ t('rc.open_on_site') }}">{{ l.lang|upper }} ↗</a>{% endfor %}</span>
           </span>
           <span class="rc-arrow" aria-hidden="true">→</span>

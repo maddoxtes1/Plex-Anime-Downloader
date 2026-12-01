@@ -719,5 +719,8 @@
   "rc.next": "Anime suivant : {title} →",
   "rc.fold_help": "Cliquer pour replier ou déplier cette fiche",
   "rc.no_episodes": "aucun épisode sur le site",
-  "rc.no_episodes_help": "Le site liste cet anime mais n'a encore aucune vidéo (« Épisode indisponible ») : rien à reconnaître pour l'instant."
+  "rc.no_episodes_help": "Le site liste cet anime mais n'a encore aucune vidéo (« Épisode indisponible ») : rien à reconnaître pour l'instant.",
+  "rc.no_episodes_yet": "aucun épisode pour l'instant",
+  "rc.episodes_partial": "{ok}/{n} ép. dispo",
+  "rc.site_no_episodes": "Le site n'a encore aucun épisode : tu peux déjà choisir l'œuvre, les épisodes seront rangés dès qu'ils arrivent."
 }

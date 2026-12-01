@@ -5,7 +5,7 @@
 <div class="rc-editor" id="rc-editor-{{ s.id }}">
   <p class="rc-hint">
     {% if s.match_state in ("auto", "admin") %}{{ t("rc.change_hint", label=s.label) }}{% else %}{{ t("rc.choose_hint", label=s.label) }}{% endif %}
-    <span class="muted">{{ t("rc.site_episodes", n=s.episode_count) }}</span>
+    <span class="muted">{% if s.episode_count %}{{ t("rc.site_episodes", n=s.episode_count) }}{% else %}{{ t("rc.site_no_episodes") }}{% endif %}</span>
   </p>
 
   {% if searched is not none %}

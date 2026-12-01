@@ -119,14 +119,16 @@ def parse_series(anime: dict) -> SeriesDetails:
         if not match:
             continue                                    # saga, version censurée, « Saison 2.5 »…
         number = int(match.group(1))
-        langs = [lang for lang in LANGS if any(has_players(e, lang) for e in saison.get("episodes") or [])]
-        if not langs or (order[kind], number) in seasons:
+        listed = saison.get("episodes") or []
+        langs = [lang for lang in LANGS if any(has_players(e, lang) for e in listed)]
+        # Saison annoncée sans aucun lecteur : gardée (vide) pour être rangée d'avance.
+        if not listed or (order[kind], number) in seasons:
             continue
         seasons[(order[kind], number)] = FranimeSeasonRef(
             # Le marqueur (« film », « ova »…) fait partie du chemin : « Film 1 » et « Saison 1 » ont
             # le même ?s=1 chez FrAnime, mais ce sont deux saisons différentes.
             label=f"{LABELS[kind]} {number}", path=f"/anime/{slug}?s={number}" + (f"&k={tag}" if tag else ""),
-            lang=LANGS[langs[0]], number=number,
+            lang=LANGS[langs[0]] if langs else "vostfr", number=number, announced=len(listed),
             kind=kind, anime_id=anime_id, index=index, slug=slug, tag=tag)
     return SeriesDetails(key=str(anime_id), title=title, path=f"/anime/{slug}?anime_id={anime_id}",
                          seasons=[seasons[k] for k in sorted(seasons)], info=series_info(anime))
@@ -158,7 +160,9 @@ def parse_season_lang(anime: dict, season: FranimeSeasonRef, lang: str) -> Seaso
     episodes_raw = saisons[season.index].get("episodes") or []
     available = [LANGS[c] for c in LANGS if any(has_players(e, c) for e in episodes_raw)]
     if lang not in available:
-        return None                                     # langue annoncée mais sans aucun lecteur
+        # Langue sans aucun lecteur : page vide (la langue est ignorée, la saison est gardée).
+        return SeasonLangPage(lang=lang, path=season_path(season.slug, season.number, lang, season.anime_id,
+                                                          season.tag), available_langs=available, jeton=None, episodes=[])
     last = max((i for i, e in enumerate(episodes_raw) if has_players(e, code)), default=-1)
     episodes: list[list[EpisodeLinkRef]] = []
     for e_index in range(last + 1):

@@ -142,9 +142,13 @@ class ParseTest(unittest.TestCase):
         vo = fr.parse_season_lang(anime, season, "vostfr")
         self.assertEqual(vo.available_langs, ["vostfr"])
         self.assertEqual(len(vo.episodes), 2)
-        self.assertIsNone(fr.parse_season_lang(anime, season, "vf"))
-        only_vf = {**anime, "saisons": [{"title": "Saison 1", "episodes": [episode([], [])]}]}
-        self.assertEqual(fr.parse_series(only_vf).seasons, [])                     # aucun lecteur du tout
+        self.assertEqual(fr.parse_season_lang(anime, season, "vf").episode_count, 0)   # VF vide : ignorée
+        self.assertEqual(season.announced, 2)
+        # Saison annoncée sans aucun lecteur : gardée vide (rangée d'avance), avec ses épisodes annoncés.
+        empty = {**anime, "saisons": [{"title": "Saison 1", "episodes": [episode([], []), episode([], [])]}]}
+        [season] = fr.parse_series(empty).seasons
+        self.assertEqual((season.lang, season.announced), ("vostfr", 2))
+        self.assertEqual(fr.parse_season_lang(empty, season, "vostfr").episode_count, 0)
 
     def test_without_lang(self):
         self.assertEqual(catalog.without_lang("/anime/x?s=1&lang=vo&anime_id=3"),

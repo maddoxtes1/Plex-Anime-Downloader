@@ -54,10 +54,13 @@ def _page(db: Database, page_id: int):
 
 def _seasons(db: Database, page_id: int):
     return db.all(
-        "SELECT ss.*, IFNULL((SELECT MAX(sl.episode_count) FROM site_langs sl WHERE sl.site_season_id = ss.id), 0) "
-        "AS episode_count, EXISTS (SELECT 1 FROM match_history h WHERE h.site_season_id = ss.id "
+        # episode_count : épisodes du site, ou ceux annoncés (FrAnime) s'il y en a plus ; une saison
+        # encore vide sur le site est montrée et reconnue quand même (rangée d'avance).
+        "SELECT ss.*, MAX(IFNULL((SELECT MAX(sl.episode_count) FROM site_langs sl WHERE sl.site_season_id = ss.id), 0), "
+        "ss.announced) AS episode_count, "
+        "IFNULL((SELECT MAX(sl.episode_count) FROM site_langs sl WHERE sl.site_season_id = ss.id), 0) AS available, "
+        "EXISTS (SELECT 1 FROM match_history h WHERE h.site_season_id = ss.id "
         "AND h.actor = 'undo') AS undone FROM site_seasons ss WHERE ss.site_page_id = ? "
-        "AND EXISTS (SELECT 1 FROM site_langs sx WHERE sx.site_season_id = ss.id) "
         "ORDER BY ss.number, ss.part, ss.id", (page_id,))
 
 
@@ -117,7 +120,6 @@ def pages_to_check(db: Database, limit: int = 20, now: int | None = None):
     now = int(time.time()) if now is None else now
     return db.all(
         "SELECT DISTINCT ss.site_page_id AS id FROM site_seasons ss WHERE ss.match_state = 'pending' "
-        "AND EXISTS (SELECT 1 FROM site_langs sx WHERE sx.site_season_id = ss.id) "
         "AND (ss.checked_at IS NULL OR ss.checked_at < ?) "
         "AND NOT EXISTS (SELECT 1 FROM match_history h WHERE h.site_season_id = ss.id AND h.actor = 'undo') "
         "ORDER BY ss.checked_at IS NOT NULL, ss.site_page_id LIMIT ?",
@@ -880,8 +882,7 @@ def review_list(db: Database) -> list[dict]:
     saisons à vérifier. `page_id` = la fiche à ouvrir (la première qui attend un choix)."""
     pending = db.all(
         "SELECT ss.site_page_id AS pid, COUNT(*) AS n FROM site_seasons ss "
-        "WHERE ss.match_state = 'pending' AND ss.checked_at IS NOT NULL "
-        "AND EXISTS (SELECT 1 FROM site_langs sx WHERE sx.site_season_id = ss.id) GROUP BY ss.site_page_id")
+        "WHERE ss.match_state = 'pending' AND ss.checked_at IS NOT NULL GROUP BY ss.site_page_id")
     if not pending:
         return []
     keys = page_groups(db)
@@ -927,8 +928,7 @@ def review_queue(db: Database, limit: int = 15):
     fiches (FrAnime et Anime-Sama ensemble)."""
     pages = db.all(
         "SELECT DISTINCT sp.id FROM site_seasons ss JOIN site_pages sp ON sp.id = ss.site_page_id "
-        "WHERE ss.match_state = 'pending' AND ss.checked_at IS NOT NULL "
-        "AND EXISTS (SELECT 1 FROM site_langs sx WHERE sx.site_season_id = ss.id) ORDER BY sp.franchise_id IS NULL, sp.id "
+        "WHERE ss.match_state = 'pending' AND ss.checked_at IS NOT NULL ORDER BY sp.franchise_id IS NULL, sp.id "
         "LIMIT ?", (limit * 8,))
     if not pages:
         return []
@@ -987,8 +987,7 @@ def stats(db: Database) -> dict:
     counts = {r["match_state"]: r["n"] for r in rows}
     counts["franchises"] = db.one("SELECT COUNT(*) AS n FROM franchises")["n"]
     counts["to_review"] = db.one("SELECT COUNT(*) AS n FROM site_seasons ss WHERE match_state = 'pending' "
-                                 "AND checked_at IS NOT NULL AND EXISTS (SELECT 1 FROM site_langs sx "
-                                 "WHERE sx.site_season_id = ss.id)")["n"]
+                                 "AND checked_at IS NOT NULL")["n"]
     return counts
 
 
