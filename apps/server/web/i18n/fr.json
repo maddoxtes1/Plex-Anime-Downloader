@@ -716,5 +716,6 @@
   "rc.all_done": "Tout est reconnu",
   "rc.finish": "Terminé ✓",
   "rc.finish_help": "Chaque choix est déjà enregistré. « Terminé » te ramène à la liste.",
-  "rc.next": "Anime suivant : {title} →"
+  "rc.next": "Anime suivant : {title} →",
+  "rc.fold_help": "Cliquer pour replier ou déplier cette fiche"
 }

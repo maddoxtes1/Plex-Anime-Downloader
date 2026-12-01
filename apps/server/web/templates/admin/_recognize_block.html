@@ -3,15 +3,20 @@
    attente ; chargé à la demande pour changer un choix automatique ou fait à la main).
    `view` = recognize.page_view ; `detail` = page de la fiche ; `back` = où revenir après un choix.
    Les choix se font sur place (HTMX) : la fiche est rendue de nouveau seule, avec `open_season`
-   (la saison qu'on vient de modifier reste ouverte) et `notice` (message, `notice_error` si refusé). #}
+   (la saison qu'on vient de modifier reste ouverte) et `notice` (message, `notice_error` si refusé).
+   Un clic sur le nom de la fiche la replie / déplie ; une fiche déjà toute reconnue est repliée. #}
 {% from "_media_links.html" import media_links, source_logo, SITE_NAMES %}
 {% from "admin/_recognize_editor.html" import editor with context %}
 {% macro recognize_block(view, detail=False, back="", open_season=none, notice=none, notice_error=false) %}
 {% set p = view.page %}{% set info = view.info %}
+{% set unfold = view.recognized < view.seasons|length
+                or (open_season is not none and view.seasons|selectattr("season.id", "equalto", open_season)|list) %}
 <article class="rc-page" id="rc-page-{{ p.id }}">
-  <header class="rc-head">
+<details class="rc-fold"{% if unfold %} open{% endif %}>
+  <summary class="rc-head" title="{{ t('rc.fold_help') }}">
+    <span class="rc-chevron" aria-hidden="true">▸</span>
     {{ source_logo(p.source_name) }}
-    <h3 class="rc-title">{% if detail %}{{ p.title }}{% else %}<a href="{{ url_for('admin.recognize_page', page_id=p.id) }}">{{ p.title }}</a>{% endif %}</h3>
+    <h3 class="rc-title">{{ p.title }}</h3>
     {% if view.franchise %}<span class="rc-franchise" title="{{ t('rc.franchise') }}">{{ view.franchise.title }}</span>
     {% else %}<span class="rc-franchise none">{{ t("recognize.no_franchise") }}</span>{% endif %}
     <span class="rc-count {{ 'done' if view.recognized == view.seasons|length else '' }}">{{ t("rc.count", ok=view.recognized, n=view.seasons|length) }}</span>
@@ -19,7 +24,7 @@
       <a href="{{ view.url }}" target="_blank" rel="noopener noreferrer">{{ t("recognize.site_page") }} ↗</a>
       {% if info.kitsu %}<a href="{{ info.kitsu }}" target="_blank" rel="noopener noreferrer">{{ t("recognize.kitsu") }} ↗</a>{% endif %}
     </span>
-  </header>
+  </summary>
 
   {% if info %}
   <details class="rc-info">
@@ -80,6 +85,7 @@
     </li>
     {% endfor %}
   </ol>
+</details>
 </article>
 {% endmacro %}
 
