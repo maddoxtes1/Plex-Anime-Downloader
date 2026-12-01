@@ -495,13 +495,17 @@ def recognize_page(db: Database, client: AniListClient | None, page_id: int, now
     return done
 
 
+# Indices du site rangés d'office comme variantes (les autres hors-séries attendent l'admin).
+AUTO_VARIANT_HINTS = ("Version Kai", "Sans fillers")
+
+
 def _auto_variants(db: Database, page_id: int, now: int) -> int:
     """Variantes annoncées par le site (« Version Kai », « Sans fillers ») : rangées sous la saison TV
     de même numéro de la page, si elle est reconnue (sinon elles attendent l'admin)."""
     done = 0
     seasons = _seasons(db, page_id)
     for season in seasons:
-        if not season["variant_hint"] or not _auto_allowed(season, now):
+        if season["variant_hint"] not in AUTO_VARIANT_HINTS or not _auto_allowed(season, now):
             continue
         parent = next((s for s in seasons if not s["variant_hint"] and s["kind"] == "tv"
                        and s["number"] == season["number"] and s["part"] == season["part"]
@@ -532,9 +536,16 @@ def approve(db: Database, client: AniListClient | None, season_id: int, media_id
     """« Cette saison du site, c'est cette fiche AniList » : jamais écrasé ensuite. La franchise de
     l'œuvre est construite, et les autres saisons de la page sont recherchées dedans."""
     now = int(time.time()) if now is None else now
-    season = db.one("SELECT site_page_id FROM site_seasons WHERE id = ?", (season_id,))
+    season = db.one("SELECT site_page_id, variant_hint FROM site_seasons WHERE id = ?", (season_id,))
     if season is None:
         raise ValueError("saison inconnue")
+    # « Kai » / « Sans fillers » choisi comme la saison d'origine de la page : c'est une variante de
+    # celle-ci (épisodes à part), jamais la même œuvre — sinon les épisodes se mélangeraient.
+    if season["variant_hint"] in AUTO_VARIANT_HINTS and db.one(
+            "SELECT 1 FROM site_seasons WHERE site_page_id = ? AND id != ? AND media_id = ? AND variant_hint IS NULL "
+            "AND match_state IN ('auto', 'admin')", (season["site_page_id"], season_id, media_id)):
+        make_variant(db, season_id, media_id, season["variant_hint"], None, user_id, now=now)
+        return
     fr.build(db, client, media_id, now)
     if db.one("SELECT 1 FROM works WHERE media_id = ?", (media_id,)) is None:
         raise ValueError("fiche AniList inconnue")

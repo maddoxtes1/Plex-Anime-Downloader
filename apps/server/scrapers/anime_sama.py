@@ -29,7 +29,9 @@ _SLUG = re.compile(r"/catalogue/([a-z0-9][a-z0-9\-]*)/?", re.I)
 _SEASON = re.compile(r"^(saison|oav|ova|film|special|speciaux)s?(\d*)(?:-(\d+))?$", re.I)
 _KINDS = {"saison": "tv", "oav": "ova", "ova": "ova", "film": "film", "special": "special", "speciaux": "special"}
 # Autres versions d'une saison : « kai » / « kai2 » / « saison1kai » (version Kai), « saison1hs »
-# (sans fillers / hors-série). Rangées comme variantes de la saison d'origine.
+# (hors-série : souvent « Sans fillers » chez Bleach / Black Clover, mais aussi un spin-off comme
+# « The Slime Diaries » ou un remake « Trigun 1998 »). Seuls Kai et « sans fillers » sont des
+# variantes sûres ; les autres hors-séries gardent le nom du site et attendent l'admin.
 _VARIANT = re.compile(r"^(?:saison(\d+)(?:-(\d+))?(hs|kai)|(kai)(\d*))$", re.I)
 VARIANT_LABELS = {"kai": "Version Kai", "hs": "Sans fillers"}
 _LANG = re.compile(r"^[a-z0-9]{2,8}$")
@@ -151,7 +153,10 @@ def parse_series_page(html: str, item: CatalogItem) -> SeriesDetails:
             if variant is None:
                 return
             path, lang, number, part, which = variant
-            hint = label.strip() if which == "hs" and label.strip() else VARIANT_LABELS[which]
+            if which == "hs" and label.strip() and "filler" not in label.lower():
+                hint = label.strip()                     # hors-série : le nom du site
+            else:
+                hint = VARIANT_LABELS[which]
             seasons.setdefault((0, number, part, which), SeasonRef(
                 label=label.strip() or hint, path=path, lang=lang, number=number, part=part, kind="tv", variant=hint))
             return

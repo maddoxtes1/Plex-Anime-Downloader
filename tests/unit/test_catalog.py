@@ -131,6 +131,11 @@ class ParserTest(unittest.TestCase):
         seasons = asm.parse_series_page(html, asm.CatalogItem(key="bleach", title="Bleach", path="/catalogue/bleach/")).seasons
         self.assertEqual([(s.label, s.variant) for s in seasons],
                          [("Avec fillers", ""), ("Sans fillers", "Sans fillers"), ("Kai", "Version Kai")])
+        # « saisonNhs » = hors-série : « sans fillers » seulement si le site le dit ; sinon son nom.
+        html = ('<a class="oe-panneau" href="/catalogue/bc/saison1hs/vostfr"><span class="oe-panneau-nom">Saison 1 - Sans Fillers</span></a>'
+                '<a class="oe-panneau" href="/catalogue/bc/saison2hs/vostfr"><span class="oe-panneau-nom">The Slime Diaries</span></a>')
+        seasons = asm.parse_series_page(html, asm.CatalogItem(key="bc", title="BC", path="/catalogue/bc/")).seasons
+        self.assertEqual([s.variant for s in seasons], ["Sans fillers", "The Slime Diaries"])
 
 
 @unittest.skipUnless(READY, "beautifulsoup4 absent (lancer dans Docker)")

@@ -158,6 +158,18 @@ class RecognizeTest(unittest.TestCase):
         work = self.db.one("SELECT * FROM works WHERE media_id = ?", (media,))
         self.assertEqual((work["variant_of"], work["variant_label"]), (DAL_TV[0], "Version Kai"))
         self.assertLess(media, 0)
+        # Un hors-série quelconque (spin-off) n'est pas rangé d'office : il attend l'admin.
+        spin = sites.store_season(self.db, page_id, SeasonRef(label="Spin-off", path="/date-a-live/saison2hs",
+                                                              lang="vostfr", number=2, variant="Spin-off"), NOW)
+        rc.recognize_page(self.db, self.client, page_id, NOW)
+        self.assertEqual(self.state(spin), (None, "pending"))
+        # L'admin choisit pour « Kai » la fiche de la saison 1 elle-même : ça reste une variante à part.
+        rc.clear_variant(self.db, kai, None, now=NOW)
+        rc.approve(self.db, self.client, kai, DAL_TV[0], None, now=NOW)
+        media, state = self.state(kai)
+        self.assertLess(media, 0)
+        self.assertEqual(self.db.one("SELECT variant_of FROM works WHERE media_id = ?", (media,))["variant_of"], DAL_TV[0])
+        self.assertEqual(self.state(ids["Saison 1"]), (DAL_TV[0], "auto"))
 
     def test_parts_are_the_same_work(self):
         page_id, ids = self.page(ANIME_SAMA, "date-a-live", "Date A Live", [
