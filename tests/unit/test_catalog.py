@@ -511,7 +511,8 @@ class CataloguePagesTest(unittest.TestCase):
         self.assertEqual(db.one("SELECT episode_offset FROM site_seasons WHERE id = ?", (season_id,))["episode_offset"], 3)
         # Sur place (HTMX) : la fiche seule revient, la saison modifiée ouverte avec le message.
         response = self.http.post(f"/admin/recognize/{season_id}",
-                                  data={"action": "offset", "offset": "0", "next": f"/admin/recognize/page/{page_id}"},
+                                  data={"action": "offset", "offset": "0", "next": f"/admin/recognize/page/{page_id}",
+                                        "shown": str(page_id), "open": "999999"},
                                   headers={**HEADERS, "HX-Request": "true"}, base_url=f"http://{HOST}")
         fragment = response.get_data(as_text=True)
         self.assertEqual(response.status_code, 200)
@@ -519,6 +520,7 @@ class CataloguePagesTest(unittest.TestCase):
         self.assertIn(f'id="rc-page-{page_id}"', fragment)
         self.assertIn("Choix enregistré.", fragment)
         self.assertIn(f'id="rc-editor-{season_id}"', fragment)
+        self.assertIn("hx-vals=", fragment)                                       # fiches et saisons gardées
         self.assertNotIn("<html", fragment)
         self.assertEqual(db.one("SELECT episode_offset FROM site_seasons WHERE id = ?", (season_id,))["episode_offset"], 0)
         history = db.one("SELECT id FROM match_history WHERE site_season_id = ? ORDER BY id DESC", (season_id,))["id"]

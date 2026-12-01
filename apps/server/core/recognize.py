@@ -831,7 +831,8 @@ def _group_members(keys: dict[int, str], page_id: int) -> list[int]:
     return sorted(pid for pid, k in keys.items() if k == key) if key else [page_id]
 
 
-def group_view(db: Database, page_ids: list[int], main: int | None = None, all_works: bool = False) -> dict | None:
+def group_view(db: Database, page_ids: list[int], main: int | None = None, all_works: bool = False,
+               keep_order: bool = False) -> dict | None:
     """Une « demande » de l'admin : toutes les fiches du même anime, côte à côte. Les fiches qui
     attendent un choix passent en premier ; `main` (page de la fiche) en tête et avec toute la
     franchise proposée. Les œuvres choisies sur une fiche sont suggérées aux autres."""
@@ -841,7 +842,10 @@ def group_view(db: Database, page_ids: list[int], main: int | None = None, all_w
     pending = {r["site_page_id"] for r in db.all(
         f"SELECT DISTINCT site_page_id FROM site_seasons WHERE site_page_id IN ({marks}) AND +match_state = 'pending'",
         tuple(page_ids))}
-    ordered = sorted(page_ids, key=lambda pid: (pid != main, pid not in pending, pid))[:GROUP_MAX_PAGES]
+    if keep_order:          # après un choix : les fiches restent où l'admin les voyait
+        ordered = list(dict.fromkeys(page_ids))[:GROUP_MAX_PAGES]
+    else:
+        ordered = sorted(page_ids, key=lambda pid: (pid != main, pid not in pending, pid))[:GROUP_MAX_PAGES]
     marks = ",".join("?" * len(ordered))
     siblings = db.all(
         "SELECT ss.site_page_id, ss.kind, ss.media_id, s.name AS source_name FROM site_seasons ss "
@@ -854,13 +858,21 @@ def group_view(db: Database, page_ids: list[int], main: int | None = None, all_w
     if not views:
         return None
     franchise = next((v["franchise"] for v in views if v["franchise"]), None)
+    pending_ids = [e["season"]["id"] for v in views for e in v["seasons"] if e["season"]["match_state"] == "pending"]
     return {"views": views, "title": franchise["title"] if franchise else views[0]["page"]["title"],
+            "pending_ids": pending_ids,
             "sources": sorted({v["page"]["source_name"] for v in views}), "more": max(0, len(page_ids) - len(ordered))}
 
 
-def group_for(db: Database, page_id: int, main: int | None = None, all_works: bool = False) -> dict | None:
-    """La demande qui contient cette fiche."""
-    return group_view(db, _group_members(page_groups(db), page_id), main=main, all_works=all_works)
+def group_for(db: Database, page_id: int, main: int | None = None, all_works: bool = False,
+              keep: list[int] | None = None) -> dict | None:
+    """La demande qui contient cette fiche. `keep` = les fiches déjà affichées, dans leur ordre :
+    elles restent toutes (même si un choix change leur groupe), les nouvelles s'ajoutent à la fin."""
+    members = _group_members(page_groups(db), page_id)
+    if keep:
+        return group_view(db, keep + [pid for pid in members if pid not in keep], main=main,
+                          all_works=all_works, keep_order=True)
+    return group_view(db, members, main=main, all_works=all_works)
 
 
 def review_list(db: Database) -> list[dict]:

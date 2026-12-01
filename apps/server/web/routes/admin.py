@@ -353,12 +353,16 @@ def _page_fragment(season_id: int, notice: str, failed: bool = False):
         back = url_for("admin.recognize")
     main = re.match(r"/admin/recognize/page/(\d+)", back)
     main = int(main.group(1)) if main else None
-    group = rc.group_for(db, main or row["site_page_id"], main=main, all_works=bool(main)) if row else None
+    shown = [int(x) for x in (request.form.get("shown") or "").split(",") if x.strip().isdigit()]
+    group = rc.group_for(db, main or row["site_page_id"], main=main, all_works=bool(main),
+                         keep=shown or None) if row else None
     if group is None:  # fiche disparue : rechargement complet
         flash(notice)
         return "", 200, {"HX-Redirect": back}
+    # Les saisons qui étaient à choisir restent ouvertes (même reconnues entre-temps par la chaîne).
+    keep_open = [int(x) for x in (request.form.get("open") or "").split(",") if x.strip().isdigit()]
     return render_template("admin/_recognize_page_fragment.html", group=group, main=main, back=back,
-                           open_season=season_id, notice=notice, notice_error=failed)
+                           open_season=season_id, notice=notice, notice_error=failed, keep_open=keep_open)
 
 
 def _editor_fragment(season_id: int, **extra):

@@ -7,10 +7,11 @@
    Un clic sur le nom de la fiche la replie / déplie ; une fiche déjà toute reconnue est repliée. #}
 {% from "_media_links.html" import media_links, source_logo, SITE_NAMES %}
 {% from "admin/_recognize_editor.html" import editor with context %}
-{% macro recognize_block(view, detail=False, back="", open_season=none, notice=none, notice_error=false) %}
+{% macro recognize_block(view, detail=False, back="", open_season=none, notice=none, notice_error=false, keep_open=()) %}
 {% set p = view.page %}{% set info = view.info %}
 {% set unfold = view.recognized < view.seasons|length
-                or (open_season is not none and view.seasons|selectattr("season.id", "equalto", open_season)|list) %}
+                or (open_season is not none and view.seasons|selectattr("season.id", "equalto", open_season)|list)
+                or view.seasons|selectattr("season.id", "in", keep_open)|list %}
 <article class="rc-page" id="rc-page-{{ p.id }}">
 <details class="rc-fold"{% if unfold %} open{% endif %}>
   <summary class="rc-head" title="{{ t('rc.fold_help') }}">
@@ -41,9 +42,9 @@
 
   <ol class="rc-seasons">
     {% for entry in view.seasons %}{% set s = entry.season %}{% set pending = s.match_state == "pending" %}
-    {% set here = open_season is not none and s.id == open_season %}
+    {% set here = (open_season is not none and s.id == open_season) or s.id in keep_open %}
     <li class="rc-season state-{{ s.match_state }}">
-      {% if here and notice %}<p class="alert {{ 'error' if notice_error else 'ok' }} rc-notice" role="status">{{ t(notice) }}</p>{% endif %}
+      {% if notice and open_season is not none and s.id == open_season %}<p class="alert {{ 'error' if notice_error else 'ok' }} rc-notice" role="status">{{ t(notice) }}</p>{% endif %}
       <details{% if pending or here %} open{% endif %}>
         <summary class="rc-row">
           <span class="rc-site">
@@ -91,8 +92,11 @@
 
 {# Une demande : toutes les fiches du même anime (FrAnime, Anime-Sama…). Les choix sur place
    rechargent toute la demande (les œuvres choisies sur une fiche sont suggérées aux autres). #}
-{% macro recognize_group(group, back="", main=none, open_season=none, notice=none, notice_error=false) %}
-<section class="rc-group{{ ' multi' if group.views|length > 1 else '' }}" id="rc-group-{{ group.views[0].page.id }}">
+{% macro recognize_group(group, back="", main=none, open_season=none, notice=none, notice_error=false, keep_open=()) %}
+{% set shown = group.views|map(attribute="page.id")|join(",") %}
+{% set still_open = (group.pending_ids + keep_open|list)|unique|join(",") %}
+<section class="rc-group{{ ' multi' if group.views|length > 1 else '' }}" id="rc-group-{{ group.views[0].page.id }}"
+         hx-vals='{{ {"shown": shown, "open": still_open}|tojson }}'>
   {% if group.views|length > 1 %}
   <header class="rc-group-head">
     <h2 class="rc-group-title">{{ group.title }}</h2>
@@ -100,6 +104,6 @@
     <span class="muted small">{{ t("rc.group_pages", n=group.views|length + group.more) }}{% if group.more %} · {{ t("rc.group_more", n=group.more) }}{% endif %}</span>
   </header>
   {% endif %}
-  {% for view in group.views %}{{ recognize_block(view, detail=view.page.id == main, back=back, open_season=open_season, notice=notice, notice_error=notice_error) }}{% endfor %}
+  {% for view in group.views %}{{ recognize_block(view, detail=view.page.id == main, back=back, open_season=open_season, notice=notice, notice_error=notice_error, keep_open=keep_open) }}{% endfor %}
 </section>
 {% endmacro %}

@@ -182,6 +182,13 @@ class RecognizeTest(unittest.TestCase):
         suggested = {c["media"]["id"]: c["from_site"] for c in fra_view["seasons"][0]["candidates"]}
         self.assertEqual(suggested.get(19163), "anime-sama")
         self.assertEqual(rc.group_for(self.db, fra, main=fra)["views"][0]["page"]["id"], fra)
+        # Après un choix, les fiches affichées gardent leur place (pas de retri, aucune ne disparaît).
+        shown = [sama, fra]
+        kept = rc.group_for(self.db, fra, main=fra, keep=shown)
+        self.assertEqual([v["page"]["id"] for v in kept["views"]], shown)
+        other, _ = self.page(FRANIME, "1234", "Autre chose", [("Saison 1", "/anime/autre?s=1", "tv", 1, 1, 3)])
+        kept = rc.group_for(self.db, fra, main=fra, keep=[sama, other, fra])
+        self.assertEqual([v["page"]["id"] for v in kept["views"]], [sama, other, fra])
 
     def test_two_sites_one_franchise(self):
         sama, _ = self.anime_sama_dal()
