@@ -691,5 +691,17 @@
   "rc.search_none": "Aucun résultat pour « {q} ». Essaie un autre titre (anglais, romaji…).",
   "rc.search_error": "La recherche « {q} » n'a pas marché (AniList injoignable ?). Réessaie dans un moment.",
   "rc.searching": "Recherche…",
-  "rc.search_found_shorter": "Rien pour « {q} » : {n} résultat(s) pour « {used} », en premier ci-dessous."
+  "rc.search_found_shorter": "Rien pour « {q} » : {n} résultat(s) pour « {used} », en premier ci-dessous.",
+  "rc.part_range": "ép. {first}–{last}",
+  "rc.split_title": "Cette saison contient plusieurs œuvres ?",
+  "rc.split_help": "Le site met parfois plusieurs œuvres dans une seule saison (ex. 24 épisodes = partie 1 + partie 2). Choisis une plage d'épisodes du site et son œuvre, et recommence pour chaque partie. Les épisodes que tu n'assignes pas restent à l'œuvre principale.",
+  "rc.split_from": "Épisodes du site, de",
+  "rc.split_work": "c'est l'œuvre",
+  "rc.split_or_id": "ou ID / lien AniList",
+  "rc.split_add": "Ajouter",
+  "rc.split_clear": "Retirer les œuvres ajoutées",
+  "rc.split_to": "à",
+  "rc.split_start": "en commençant à son épisode",
+  "rc.split_start_help": "Le premier épisode de la plage correspond à cet épisode de l'œuvre (1 en général).",
+  "rc.part_main": "œuvre principale"
 }

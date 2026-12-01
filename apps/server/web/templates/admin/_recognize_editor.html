@@ -53,6 +53,40 @@
     </form>
   </div>
 
+  {% if s.match_state in ("auto", "admin") and s.media_id %}
+  <details class="rc-split"{% if entry.parts %} open{% endif %}>
+    <summary>{{ t("rc.split_title") }}</summary>
+    <p class="small muted">{{ t("rc.split_help") }}</p>
+    {% if entry.parts %}
+    <ul class="rc-split-list">
+      {% for part in entry.parts %}<li><strong>{{ t("rc.part_range", first=part.first, last=part.last) }}</strong> → {{ part.title }}{% if part.main %} <span class="muted">({{ t("rc.part_main") }})</span>{% endif %}</li>{% endfor %}
+    </ul>
+    {% endif %}
+    <form method="post" action="{{ url_for('admin.recognize_decide', season_id=s.id) }}" class="rc-tool rc-range">
+      <input type="hidden" name="action" value="add_part"><input type="hidden" name="next" value="{{ back }}">
+      <label class="small">{{ t("rc.split_from") }}
+        <input name="part_from" type="number" min="1" max="{{ s.episode_count }}" value="{{ entry.next_from or '' }}" required class="rc-offset"></label>
+      <label class="small">{{ t("rc.split_to") }}
+        <input name="part_to" type="number" min="1" max="{{ s.episode_count }}" value="{{ entry.next_to or s.episode_count }}" required class="rc-offset"></label>
+      <label class="small">{{ t("rc.split_work") }}
+        <select name="part_media">
+          <option value="">—</option>
+          {% for c in entry.candidates %}<option value="{{ c.media.id }}">{{ c.title }} ({{ c.media.format or "?" }} · {{ c.media.episodes or "?" }} ép.)</option>{% endfor %}
+        </select></label>
+      <input name="part_manual" placeholder="{{ t('rc.split_or_id') }}">
+      <label class="small" title="{{ t('rc.split_start_help') }}">{{ t("rc.split_start") }}
+        <input name="part_start" type="number" min="1" value="1" class="rc-offset"></label>
+      <button type="submit" class="small-button">{{ t("rc.split_add") }}</button>
+    </form>
+    {% if entry.parts %}
+    <form method="post" action="{{ url_for('admin.recognize_decide', season_id=s.id) }}">
+      <input type="hidden" name="action" value="clear_parts"><input type="hidden" name="next" value="{{ back }}">
+      <button type="submit" class="small-button danger">{{ t("rc.split_clear") }}</button>
+    </form>
+    {% endif %}
+  </details>
+  {% endif %}
+
   <details class="rc-more">
     <summary>{{ t("rc.more") }}</summary>
     <div class="rc-more-body">

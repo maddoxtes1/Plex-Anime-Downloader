@@ -579,3 +579,12 @@ details[open] > .rc-row .rc-toggle::after { content: " \25B4"; }
 .rc-editor.htmx-request .rc-busy { display: inline; }
 .rc-editor.htmx-request .rc-idle { display: none; }
 .rc-editor.htmx-request .rc-candidates { opacity: .45; transition: opacity .2s; }
+.rc-parts { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; min-width: 0; }
+.rc-part { display: flex; align-items: center; gap: .45rem; min-width: 0; }
+.rc-plus { color: var(--muted); font-weight: 700; }
+.rc-split { margin-top: .8rem; padding: .6rem .8rem; border: 1px dashed var(--border); border-radius: 10px; font-size: .88rem; }
+.rc-split summary { cursor: pointer; font-weight: 600; }
+.rc-split p { margin: .5rem 0; }
+.rc-split .rc-tool { margin-top: .4rem; }
+.rc-split select { width: auto; max-width: 22rem; }
+.rc-split-list { margin: .3rem 0 .5rem; padding-left: 1.1rem; }

@@ -44,7 +44,16 @@
           </span>
           <span class="rc-arrow" aria-hidden="true">→</span>
           <span class="rc-work">
-            {% if entry.work %}{% set m = entry.work %}
+            {% if entry.parts %}
+            <span class="rc-parts">
+              {% for part in entry.parts %}
+              <span class="rc-part">{% if part.media and part.media.cover_url %}<img class="rc-thumb" src="{{ part.media.cover_url }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% endif %}
+                <span class="rc-work-text"><span class="rc-work-title">{{ part.title }}</span>
+                  <span class="rc-sub">{{ t("rc.part_range", first=part.first, last=part.last) }}</span></span></span>
+              {% if not loop.last %}<span class="rc-plus" aria-hidden="true">+</span>{% endif %}
+              {% endfor %}
+            </span>
+            {% elif entry.work %}{% set m = entry.work %}
             {% if m.cover_url %}<img class="rc-thumb" src="{{ m.cover_url }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% endif %}
             <span class="rc-work-text">
               <span class="rc-work-title">{{ entry.work_title }}</span>

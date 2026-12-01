@@ -265,6 +265,33 @@ class RecognizeTest(unittest.TestCase):
         self.assertEqual(rc.search_for_season.used, "Date A Bullet")
         self.assertIn(111852, [c[0] for c in found])
 
+    def test_season_with_several_works_by_range(self):
+        """Le site met Date A Live I, II et III dans une seule saison de 34 épisodes : une plage par œuvre."""
+        page_id, ids = self.page(ANIME_SAMA, "date-a-live", "Date A Live", [("Saison 1", "/dal/s1", "tv", 1, 1, 34)])
+        season = ids["Saison 1"]
+        rc.approve(self.db, self.client, season, 15583, user_id=None, now=NOW)
+        entry = rc.season_view(self.db, season)
+        self.assertEqual((entry["next_from"], entry["next_to"]), (13, 34))        # DAL I a 12 épisodes
+        rc.add_part(self.db, self.client, season, 19163, 13, 22, user_id=None, now=NOW)     # DAL II : 10 ép.
+        entry = rc.season_view(self.db, season)
+        self.assertEqual((entry["next_from"], entry["next_to"]), (23, 34))        # la suite à couvrir
+        rc.add_part(self.db, self.client, season, 100722, 23, 34, user_id=None, now=NOW)    # DAL III : 12 ép.
+        mapping = {r["site_episode"]: (r["media_id"], r["number"]) for r in self.db.all(
+            "SELECT lk.site_episode, we.media_id, we.number FROM link_keys lk JOIN work_episodes we ON we.id = lk.episode_id")}
+        self.assertEqual([mapping[n] for n in (12, 13, 22, 23, 34)],
+                         [(15583, 12), (19163, 1), (19163, 10), (100722, 1), (100722, 12)])
+        parts = rc.season_view(self.db, season)["parts"]
+        self.assertEqual([(p["media_id"], p["first"], p["last"], p["main"]) for p in parts],
+                         [(15583, 1, 12, True), (19163, 13, 22, False), (100722, 23, 34, False)])
+        # Une plage au milieu peut être reprise ; une plage rendue à l'œuvre principale disparaît.
+        rc.add_part(self.db, self.client, season, 15583, 13, 22, user_id=None, start=13, now=NOW)
+        parts = rc.season_view(self.db, season)["parts"]
+        self.assertEqual([(p["media_id"], p["first"], p["last"]) for p in parts], [(15583, 1, 22), (100722, 23, 34)])
+        rc.clear_parts(self.db, season, user_id=None, now=NOW)
+        self.assertEqual(rc.season_view(self.db, season)["parts"], [])
+        with self.assertRaises(ValueError):
+            rc.add_part(self.db, self.client, season, 19163, 20, 10, user_id=None, now=NOW)   # plage à l'envers
+
     def test_anchor_not_found_waits(self):
         page_id, ids = self.page(ANIME_SAMA, "zzz-inconnu", "Zzz", [("Saison 1", "/zzz/saison1", "tv", 1, 1, 12),
                                                                     ("Saison 2", "/zzz/saison2", "tv", 2, 1, 12)])

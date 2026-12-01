@@ -308,6 +308,19 @@ def recognize_decide(season_id: int):
                                         used=used if used != text else None)
             flash("recognize.searched")
             return _recognize_back()
+        elif action == "add_part":
+            raw = request.form.get("part_manual") or request.form.get("part_media") or ""
+            match = re.search(r"(\d+)", raw)
+            if not match:
+                raise ValueError("id")
+            if client is None:
+                from apps.server.core.anilist import AniListClient
+                client = AniListClient()
+            rc.add_part(db, client, season_id, int(match.group(1)), int(request.form.get("part_from") or 0),
+                        int(request.form.get("part_to") or 0) or None, g.user["id"],
+                        start=int(request.form.get("part_start") or 1))
+        elif action == "clear_parts":
+            rc.clear_parts(db, season_id, g.user["id"])
         elif action == "offset":
             rc.set_offset(db, season_id, int(request.form.get("offset") or 0), g.user["id"])
         else:

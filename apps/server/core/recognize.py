@@ -545,6 +545,91 @@ def search_for_season(db: Database, client: AniListClient, season_id: int, text:
     return scored
 
 
+def add_part(db: Database, client: AniListClient | None, season_id: int, media_id: int, first: int,
+             last: int | None = None, user_id: int | None = None, start: int = 1, now: int | None = None) -> None:
+    """Les épisodes `first` à `last` du site sont l'œuvre `media_id`, à partir de son épisode `start`
+    (le site a mis plusieurs œuvres dans une saison). Répétable, plage par plage, jusqu'à ce que tous
+    les épisodes soient couverts ; ce qui n'est assigné à rien reste à l'œuvre principale de la saison."""
+    now = int(time.time()) if now is None else now
+    season = db.one(
+        "SELECT ss.*, IFNULL((SELECT MAX(sl.episode_count) FROM site_langs sl WHERE sl.site_season_id = ss.id), 0) "
+        "AS episode_count FROM site_seasons ss WHERE ss.id = ?", (season_id,))
+    if season is None or season["match_state"] not in ("auto", "admin") or not season["media_id"]:
+        raise ValueError("saison pas reconnue")
+    last = season["episode_count"] if last is None else last
+    if not (1 <= first <= last <= max(season["episode_count"], first)) or start < 1:
+        raise ValueError("plage d'épisodes invalide")
+    fr.build(db, client, media_id, now)
+    if db.one("SELECT 1 FROM works WHERE media_id = ?", (media_id,)) is None:
+        raise ValueError("fiche AniList inconnue")
+    with db.transaction():
+        db.execute("DELETE FROM episode_map WHERE site_season_id = ? AND site_episode BETWEEN ? AND ?",
+                   (season_id, first, last))
+        if media_id != season["media_id"] or start != first + season["episode_offset"]:
+            for site_episode in range(first, last + 1):
+                db.execute("INSERT INTO episode_map (site_season_id, site_episode, media_id, episode) VALUES (?, ?, ?, ?)",
+                           (season_id, site_episode, media_id, start + site_episode - first))
+        _set(db, season_id, season["media_id"], "admin", None, "admin", user_id, now=now)
+        db.execute("UPDATE match_history SET new_media_id = ? WHERE id = (SELECT MAX(id) FROM match_history "
+                   "WHERE site_season_id = ?)", (media_id, season_id))     # historique : l'œuvre ajoutée
+    sites.rebind_season(db, season_id, now)
+
+
+def clear_parts(db: Database, season_id: int, user_id: int | None, now: int | None = None) -> None:
+    """Retire les plages ajoutées : toute la saison revient à son œuvre principale."""
+    now = int(time.time()) if now is None else now
+    with db.transaction():
+        season = db.one("SELECT media_id, match_state FROM site_seasons WHERE id = ?", (season_id,))
+        if season is None:
+            raise ValueError("saison inconnue")
+        db.execute("DELETE FROM episode_map WHERE site_season_id = ?", (season_id,))
+        if season["media_id"]:
+            _set(db, season_id, season["media_id"], "admin", None, "admin", user_id, now=now)
+    sites.rebind_season(db, season_id, now)
+
+
+def season_parts(db: Database, season, work) -> list[dict]:
+    """Plages d'épisodes du site et leur œuvre, dans l'ordre : [{media, title, first, last, main}].
+    Un épisode sans plage assignée appartient à l'œuvre principale. Vide s'il n'y a qu'une œuvre."""
+    mapped = {r["site_episode"]: r["media_id"] for r in db.all(
+        "SELECT site_episode, media_id FROM episode_map WHERE site_season_id = ?", (season["id"],))}
+    if not mapped or work is None:
+        return []
+    total = max([season["episode_count"], *mapped])
+    parts, cache = [], {}
+    for episode in range(1, total + 1):
+        owner = mapped.get(episode, work["id"])
+        if parts and parts[-1]["media_id"] == owner and parts[-1]["last"] == episode - 1:
+            parts[-1]["last"] = episode
+            continue
+        if owner not in cache:
+            cache[owner] = work if owner == work["id"] else _media(db, owner)
+        media = cache[owner]
+        parts.append({"media_id": owner, "media": media, "first": episode, "last": episode,
+                      "title": best_title(media) if media else f"AniList {owner}", "main": owner == work["id"]})
+    return parts if len(parts) > 1 or not parts[0]["main"] else []
+
+
+def next_free_range(entry_season, work, parts) -> tuple[int | None, int | None]:
+    """Proposition pour la prochaine plage : après les épisodes que l'œuvre principale peut couvrir."""
+    total = entry_season["episode_count"]
+    if not total:
+        return None, None
+    if parts:
+        main_runs = [p for p in parts if p["main"]]
+        if main_runs and work and work["episodes"]:
+            covered = work["episodes"] - entry_season["episode_offset"]
+            for run in main_runs:
+                if run["last"] > covered:
+                    return max(run["first"], covered + 1), run["last"]
+        return None, None
+    if work and work["episodes"]:
+        first = work["episodes"] - entry_season["episode_offset"] + 1
+        if 2 <= first <= total:
+            return first, total
+    return None, None
+
+
 def set_state(db: Database, season_id: int, state: str, user_id: int | None, now: int | None = None) -> None:
     """`unknown` (pas sur AniList), `ignored`, ou `pending` (à refaire)."""
     if state not in ("unknown", "ignored", "pending"):
@@ -611,7 +696,10 @@ def season_entry(db: Database, s, base: str, franchise_id: int | None, all_works
                      "LEFT JOIN anilist_media m ON m.id = h.new_media_id WHERE h.site_season_id = ? "
                      "ORDER BY h.id DESC LIMIT 5", (s["id"],))
     work = _media(db, s["media_id"]) if s["media_id"] else None
+    parts = season_parts(db, s, work) if s["match_state"] in ("auto", "admin") else []
+    next_from, next_to = next_free_range(s, work, parts)
     return {"season": s, "candidates": candidates, "langs": langs, "history": history, "work": work,
+            "parts": parts, "next_from": next_from, "next_to": next_to,
             "work_title": best_title(work) if work else None,
             "work_fits": episodes_ok(s["episode_count"] + s["episode_offset"], work["episodes"]) if work else True,
             "query": default_query(db, s["id"])}
