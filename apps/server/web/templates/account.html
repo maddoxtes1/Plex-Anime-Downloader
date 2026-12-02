@@ -2,6 +2,7 @@
 {% block title %}{{ t("nav.account") }}{% endblock %}
 {% block content %}
 <div class="acc">
+  {% for message in get_flashed_messages() %}<p class="alert ok" role="status">{{ t(message) }}</p>{% endfor %}
   {# Profil #}
   <section class="acc-hero">
     <span class="avatar acc-avatar" aria-hidden="true">{{ g.user.username[:1]|upper }}</span>
@@ -67,6 +68,8 @@
       </span>
       <div class="cl-body">
         <div class="cl-title"><strong>{{ c.name }}</strong>
+          {% if c.alias %}<span class="muted small">({{ c.real_name }})</span>{% endif %}
+          {% if c.is_owner %}<span class="badge">{{ t("acc.owner") }}</span>{% endif %}
           {% if is_online %}<span class="badge status-ok">{{ t("clients.online") }}</span>{% else %}<span class="badge">{{ t("clients.offline") }}</span>{% endif %}
           {% if current_client and current_client.id == c.id %}<span class="badge acc-current">{{ t("acc.current") }}</span>{% endif %}</div>
         <span class="muted small">#{{ c.id }} · {{ c.platform or "?" }} · v{{ c.client_version or "?" }}
@@ -81,6 +84,21 @@
         </form>
         {% endif %}
         <a class="small-button primary" href="{{ url_for('pages.client_page', client_id=c.id) }}">{{ t("nav.manage_client") }}</a>
+        <details class="acc-more">
+          <summary class="small-button" aria-label="{{ t('acc.more') }}">⋯</summary>
+          <div class="acc-more-panel">
+            <form method="post" action="{{ url_for('pages.account_rename_client', client_id=c.id) }}" class="acc-rename">
+              <label class="small">{{ t("acc.rename") }}
+                <input name="alias" maxlength="40" value="{{ c.alias or '' }}" placeholder="{{ c.real_name }}"></label>
+              <button type="submit" class="small-button">{{ t("acc.rename_save") }}</button>
+            </form>
+            <form method="post" action="{{ url_for('pages.account_remove_client', client_id=c.id) }}"
+                  data-confirm="{{ t('acc.revoke_confirm', name=c.name) if c.can_delete else t('acc.hide_confirm', name=c.name) }}">
+              <button type="submit" class="lib-danger small">{{ t("acc.delete") if c.can_delete else t("acc.hide") }}</button>
+              <span class="muted small">{{ t("acc.delete_help") if c.can_delete else t("acc.hide_help") }}</span>
+            </form>
+          </div>
+        </details>
       </div>
     </article>
     {% else %}

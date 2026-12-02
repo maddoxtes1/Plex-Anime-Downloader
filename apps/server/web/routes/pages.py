@@ -6,7 +6,7 @@ import json
 import time
 from urllib.parse import urlparse
 
-from flask import Blueprint, abort, current_app, g, redirect, render_template, request, session, url_for
+from flask import Blueprint, abort, flash, current_app, g, redirect, render_template, request, session, url_for
 
 from apps.server.core import auth
 from apps.server.core.db import get_setting
@@ -260,6 +260,32 @@ def account():
     selected_client()
     return render_template("account.html", clients=for_user(db, g.user["id"]), online=hub.online_ids(),
                            js_messages=("acc.pw.", "auth.", "rekey."))
+
+
+@bp.post("/account/clients/<int:client_id>/rename")
+@login_required
+def account_rename_client(client_id: int):
+    from apps.server.core.clients import rename_for
+    if rename_for(current_app.config["DB"], client_id, g.user["id"], request.form.get("alias", "")):
+        flash("acc.renamed")
+    return redirect(url_for("pages.account") + "#clients")
+
+
+@bp.post("/account/clients/<int:client_id>/remove")
+@login_required
+def account_remove_client(client_id: int):
+    """Propriétaire : le client est révoqué (déconnecté, il lui faudra un nouveau lien). Sinon :
+    seulement retiré de ma liste."""
+    from apps.server.core.clients import remove_for
+    result = remove_for(current_app.config["DB"], client_id, g.user["id"])
+    if result == "revoked":
+        hub = current_app.config["HUB"]
+        hub.send(client_id, "revoked")
+        hub.disconnect(client_id)
+        flash("acc.client_revoked")
+    elif result == "hidden":
+        flash("acc.client_hidden")
+    return redirect(url_for("pages.account") + "#clients")
 
 
 @bp.get("/clients")

@@ -100,7 +100,7 @@ def touch(db: Database, client_id: int, version: str | None = None, platform: st
 def set_owner(db: Database, client_id: int, user_id: int) -> None:
     """Le client a accepté la réclamation : copie pour l'affichage (l'autorité reste sur le client)."""
     with db.transaction():
-        db.execute("UPDATE clients SET claimed = 1 WHERE id = ?", (client_id,))
+        db.execute("UPDATE clients SET claimed = 1, owner_id = ? WHERE id = ?", (user_id, client_id))
         db.execute("INSERT OR IGNORE INTO client_members_public (client_id, user_id) VALUES (?, ?)", (client_id, user_id))
 
 
@@ -112,8 +112,14 @@ def set_members(db: Database, client_id: int, members) -> None:
     ids = {m["user_id"] for m in members[:500] if isinstance(m, dict) and isinstance(m.get("user_id"), int)}
     if not ids:
         return                     # client pas encore réclamé : on ne vide pas la liste
+    owner = next((m["user_id"] for m in members[:500] if isinstance(m, dict) and m.get("role") == "owner"
+                  and m.get("user_id") in ids), None)
     with db.transaction():
-        db.execute("DELETE FROM client_members_public WHERE client_id = ?", (client_id,))
+        if owner is not None and db.one("SELECT 1 FROM users WHERE id = ?", (owner,)):
+            db.execute("UPDATE clients SET owner_id = ? WHERE id = ?", (owner, client_id))
+        # Les membres partis sont retirés ; ceux qui restent gardent leur nom perso et « retiré de ma liste ».
+        db.execute(f"DELETE FROM client_members_public WHERE client_id = ? AND user_id NOT IN ({','.join('?' * len(ids))})",
+                   (client_id, *ids))
         for user_id in ids:
             if db.one("SELECT 1 FROM users WHERE id = ?", (user_id,)):
                 db.execute("INSERT OR IGNORE INTO client_members_public (client_id, user_id) VALUES (?, ?)",
@@ -125,8 +131,38 @@ def revoke(db: Database, client_id: int) -> None:
 
 
 def for_user(db: Database, user_id: int):
-    return db.all("SELECT c.* FROM clients c JOIN client_members_public m ON m.client_id = c.id "
-                  "WHERE m.user_id = ? AND c.revoked = 0 ORDER BY c.name", (user_id,))
+    """Mes clients : `name` = mon nom à moi s'il y en a un (`real_name` = le nom du client).
+    `can_delete` : propriétaire, ou admin du serveur si le propriétaire n'est pas encore connu."""
+    # Colonnes nommées (pas c.*) : sinon `name` serait en double et sqlite3.Row rendrait le premier.
+    return db.all("SELECT c.id, c.platform, c.client_version, c.claimed, c.revoked, c.created_at, c.last_seen, "
+                  "c.owner_id, COALESCE(NULLIF(m.alias, ''), c.name) AS name, c.name AS real_name, m.alias, "
+                  "(c.owner_id = ?) AS is_owner, (c.owner_id = ? OR (c.owner_id IS NULL AND "
+                  "(SELECT is_server_admin FROM users WHERE id = ?) = 1)) AS can_delete "
+                  "FROM clients c JOIN client_members_public m ON m.client_id = c.id "
+                  "WHERE m.user_id = ? AND c.revoked = 0 AND m.hidden = 0 "
+                  "ORDER BY COALESCE(NULLIF(m.alias, ''), c.name) COLLATE NOCASE", (user_id, user_id, user_id, user_id))
+
+
+def rename_for(db: Database, client_id: int, user_id: int, alias: str) -> bool:
+    """Mon nom pour ce client (vide = son vrai nom). Les autres membres ne le voient pas."""
+    alias = " ".join((alias or "").split())[:40] or None
+    return db.execute("UPDATE client_members_public SET alias = ? WHERE client_id = ? AND user_id = ?",
+                      (alias, client_id, user_id)).rowcount > 0
+
+
+def remove_for(db: Database, client_id: int, user_id: int) -> str | None:
+    """Supprimer un client de ma liste. Propriétaire : le client est révoqué (comme dans l'admin).
+    Simple membre : il est seulement retiré de ma liste. Retourne « revoked », « hidden » ou None."""
+    row = db.one("SELECT c.owner_id, (SELECT is_server_admin FROM users WHERE id = ?) AS admin FROM clients c "
+                 "JOIN client_members_public m ON m.client_id = c.id WHERE c.id = ? AND m.user_id = ? AND c.revoked = 0",
+                 (user_id, client_id, user_id))
+    if row is None:
+        return None
+    if row["owner_id"] == user_id or (row["owner_id"] is None and row["admin"]):
+        revoke(db, client_id)
+        return "revoked"
+    db.execute("UPDATE client_members_public SET hidden = 1 WHERE client_id = ? AND user_id = ?", (client_id, user_id))
+    return "hidden"
 
 
 def all_clients(db: Database):

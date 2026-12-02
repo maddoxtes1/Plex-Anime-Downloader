@@ -1019,5 +1019,18 @@
   "auth.same_password": "Le nouveau mot de passe doit être différent de l'ancien.",
   "rekey.malformed": "Changement de clé refusé (données invalides).",
   "rekey.not_current": "Tes clés ont changé entre-temps : recharge la page.",
-  "rekey.bad_signature": "Mot de passe actuel incorrect."
+  "rekey.bad_signature": "Mot de passe actuel incorrect.",
+  "acc.owner": "propriétaire",
+  "acc.more": "Plus d'options",
+  "acc.rename": "Mon nom pour ce client",
+  "acc.rename_save": "Renommer",
+  "acc.renamed": "Nom changé (seulement pour toi).",
+  "acc.delete": "Supprimer le client",
+  "acc.hide": "Retirer de ma liste",
+  "acc.delete_help": "Il sera déconnecté et ne pourra plus revenir sans nouveau lien.",
+  "acc.hide_help": "Tu n'es pas propriétaire : il disparaît seulement de ta liste.",
+  "acc.revoke_confirm": "Supprimer le client « {name} » ? Il sera déconnecté et ne pourra plus revenir sans nouveau lien de jumelage.",
+  "acc.hide_confirm": "Retirer « {name} » de ta liste ?",
+  "acc.client_revoked": "Client supprimé.",
+  "acc.client_hidden": "Client retiré de ta liste."
 }

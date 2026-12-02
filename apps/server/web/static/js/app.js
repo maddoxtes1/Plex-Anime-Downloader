@@ -36,6 +36,15 @@
   });
   window.addEventListener("pageshow", () => { pending = 0; document.documentElement.classList.remove("is-loading"); });
 
+  // Formulaires à confirmer (supprimer, révoquer…) : <form data-confirm="Question ?">.
+  document.addEventListener("submit", (event) => {
+    const form = event.target;
+    if (form.matches && form.matches("form[data-confirm]") && !window.confirm(form.dataset.confirm)) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  }, true);
+
   // Barre du haut.
   document.addEventListener("click", (event) => {
     // Menu du compte (avatar) : se ferme d'un clic à côté.

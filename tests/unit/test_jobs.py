@@ -103,6 +103,34 @@ class JobsEndToEndTest(ClientServerTest):
         return self.session.post(f"{self.base}/api/v1/clients/{self.connection['client_id']}/action",
                                  json={"envelope": envelope})
 
+    def test_rename_and_remove_client(self):
+        """Mon compte : un nom à moi pour un client ; le propriétaire le supprime (révoqué), un simple
+        membre le retire seulement de sa liste."""
+        db = self.app.config["DB"]
+        cid = self.connection["client_id"]
+        self.assertEqual(db.one("SELECT owner_id FROM clients WHERE id = ?", (cid,))["owner_id"], self.user_id)
+        self.session.post(f"{self.base}/account/clients/{cid}/rename", data={"alias": "  Le   salon  "})
+        account = self.session.get(f"{self.base}/account").text
+        self.assertIn("<strong>Le salon</strong>", account)                     # affiché sous mon nom
+        self.assertIn("(Salon)", account)                                       # le vrai nom, à côté
+        from apps.server.core import clients as clients_core
+        self.assertEqual([r["name"] for r in clients_core.for_user(db, self.user_id)], ["Le salon"])
+        # Un autre membre : ne voit pas mon nom, et « supprimer » ne fait que le retirer de sa liste.
+        other = db.execute("INSERT INTO users (username, kdf_salt, kdf_params, sign_pk, box_pk, recovery_pk, created_at) "
+                           "VALUES ('ami', ?, '{}', ?, ?, ?, 0)", (os.urandom(16), os.urandom(32), os.urandom(32),
+                                                                     os.urandom(32))).lastrowid
+        db.execute("INSERT INTO client_members_public (client_id, user_id) VALUES (?, ?)", (cid, other))
+        from apps.server.core import clients as clients_core
+        self.assertEqual([r["name"] for r in clients_core.for_user(db, other)], ["Salon"])
+        self.assertEqual(clients_core.remove_for(db, cid, other), "hidden")
+        self.assertEqual(clients_core.for_user(db, other), [])
+        self.assertEqual(db.one("SELECT revoked FROM clients WHERE id = ?", (cid,))["revoked"], 0)
+        # Le propriétaire : le client est révoqué et déconnecté.
+        self.session.post(f"{self.base}/account/clients/{cid}/remove")
+        self.assertEqual(db.one("SELECT revoked FROM clients WHERE id = ?", (cid,))["revoked"], 1)
+        self.assertTrue(wait_for(lambda: not self.app.config["HUB"].is_online(cid), 10))
+        self.assertNotIn("Le salon", self.session.get(f"{self.base}/account").text)
+
     def test_change_password(self):
         """Nouveau mot de passe = nouvelles clés : le serveur les prend (preuve par l'ancienne et la
         nouvelle clé), le client reçoit le certificat et accepte ensuite les actions signées par la

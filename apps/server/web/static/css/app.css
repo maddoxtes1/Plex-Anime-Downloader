@@ -1207,3 +1207,13 @@ a.ad-todo:hover { background: rgb(127 127 127 / .1); }
 .acc-password { display: grid; gap: .6rem; margin-top: .6rem; padding-top: .6rem; border-top: 1px solid var(--border); }
 .acc-password meter { width: 100%; height: .4rem; }
 .acc-password button { justify-self: start; }
+
+.acc-more { position: relative; }
+.acc-more > summary { list-style: none; cursor: pointer; }
+.acc-more > summary::-webkit-details-marker { display: none; }
+.acc-more-panel { position: absolute; right: 0; top: calc(100% + .4rem); z-index: 20; width: min(20rem, 80vw); display: grid; gap: .8rem;
+  padding: .8rem; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 14px 40px rgb(0 0 0 / .45); }
+.acc-rename { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .4rem; align-items: end; }
+.acc-rename label { display: grid; gap: .25rem; }
+.acc-more-panel form[data-confirm] { display: grid; gap: .3rem; padding-top: .6rem; border-top: 1px solid var(--border); }
+.acc-more-panel form[data-confirm] button { justify-self: start; }
