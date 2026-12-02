@@ -24,7 +24,7 @@ class MigrationTest(unittest.TestCase):
         names = [r["name"] for r in db.all("SELECT name FROM sources ORDER BY name")]
         tables = {r["name"] for r in db.all("SELECT name FROM sqlite_master WHERE type = 'table'")}
         self.assertFalse(tables & {"series", "seasons", "episodes", "episode_links", "source_entries"})   # plan v3
-        self.assertEqual(names, ["anime-sama", "franime"])
+        self.assertEqual(names, ["anime-sama", "franime", "nakanime"])
         # Réouverture : rien n'est rejoué.
         self.assertEqual(open_server_db(self.dir / "server.db").version, db.version)
 

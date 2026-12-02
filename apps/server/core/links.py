@@ -160,4 +160,22 @@ class FranimeResolver:
         return src
 
 
-RESOLVERS = {"anime-sama": AnimeSamaResolver, "franime": FranimeResolver}
+# --- Nakanime ----------------------------------------------------------------------------------
+
+class NakanimeResolver:
+    """Nakanime donne déjà l'URL du lecteur (API déchiffrée pendant le crawl du catalogue) :
+    `link_key` = l'URL, rien à demander au site."""
+
+    default_delay_ms = 200
+
+    def __init__(self, base_url: str, proxy_url: str | None = None, **_):
+        self.base_url = base_url.rstrip("/")
+
+    def resolve(self, link) -> str:
+        url = str(link["link_key"] or "").strip()
+        if not url.startswith("https://"):
+            raise LinkError(f"lien inattendu : {url[:80]}")
+        return url
+
+
+RESOLVERS = {"anime-sama": AnimeSamaResolver, "franime": FranimeResolver, "nakanime": NakanimeResolver}

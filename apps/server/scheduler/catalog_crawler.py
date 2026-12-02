@@ -96,7 +96,13 @@ class CatalogCrawler:
             usable = {r["id"] for r in eg.usable_egresses(self.db)}
             if egress_row is None or egress_row["id"] not in usable:
                 return None
-        fetch_row = {"egress_id": row["egress_id"],
+        elif getattr(cls, "needs_flaresolverr", False):
+            # Pages derrière Cloudflare (Nakanime) : sans sortie choisie, la première utilisable.
+            usable = eg.usable_egresses(self.db)
+            if not usable:
+                return None
+            egress_row = usable[0]
+        fetch_row = {"egress_id": egress_row["id"] if egress_row else None,
                      "flaresolverr_url": egress_row["flaresolverr_url"] if egress_row else None}
         return cls(row["base_url"], self.fetcher_factory(fetch_row), Pacer(row["delay_ms"]), api_url=row["api_url"])
 

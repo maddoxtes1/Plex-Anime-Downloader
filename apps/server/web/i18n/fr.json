@@ -1032,5 +1032,7 @@
   "acc.revoke_confirm": "Supprimer le client « {name} » ? Il sera déconnecté et ne pourra plus revenir sans nouveau lien de jumelage.",
   "acc.hide_confirm": "Retirer « {name} » de ta liste ?",
   "acc.client_revoked": "Client supprimé.",
-  "acc.client_hidden": "Client retiré de ta liste."
+  "acc.client_hidden": "Client retiré de ta liste.",
+  "source.nakanime": "Nakanime",
+  "ad.rc.src.nakanime": "Nakanime"
 }
