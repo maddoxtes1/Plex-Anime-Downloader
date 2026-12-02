@@ -4,6 +4,38 @@
 
   document.documentElement.classList.add("js");
 
+  // Chargement : barre fine en haut de l'écran (et résultats grisés) pendant une requête HTMX ou un
+  // changement de page. Les rafraîchissements automatiques (« every 3s ») ne la montrent pas.
+  const counted = new WeakSet();
+  let pending = 0;
+  const busy = (on) => {
+    pending = Math.max(0, pending + (on ? 1 : -1));
+    document.documentElement.classList.toggle("is-loading", pending > 0);
+  };
+  document.addEventListener("htmx:beforeRequest", (event) => {
+    if (/every/.test(event.detail.elt.getAttribute("hx-trigger") || "")) return;
+    counted.add(event.detail.xhr);
+    busy(true);
+  });
+  document.addEventListener("htmx:afterRequest", (event) => {
+    if (counted.has(event.detail.xhr)) { counted.delete(event.detail.xhr); busy(false); }
+  });
+  document.addEventListener("click", (event) => {
+    const link = event.target.closest && event.target.closest("a[href]");
+    if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey
+        || link.target || link.hasAttribute("download") || link.hasAttribute("hx-get")) return;
+    const url = new URL(link.href, location.href);
+    if (url.origin !== location.origin || (url.pathname === location.pathname && url.search === location.search)) return;
+    pending = 0;
+    busy(true);                                       // la page suivante remplace celle-ci
+  });
+  document.addEventListener("submit", (event) => {
+    const form = event.target;
+    if (!event.defaultPrevented && !form.hasAttribute("hx-get") && !form.hasAttribute("hx-post")
+        && (form.getAttribute("method") || "get").toLowerCase() !== "dialog") busy(true);
+  });
+  window.addEventListener("pageshow", () => { pending = 0; document.documentElement.classList.remove("is-loading"); });
+
   // Barre du haut.
   document.addEventListener("click", (event) => {
     // Menu du compte (avatar) : se ferme d'un clic à côté.

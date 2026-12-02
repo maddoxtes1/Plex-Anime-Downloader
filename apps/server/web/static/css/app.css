@@ -1006,3 +1006,11 @@ body.adult-page { overflow: hidden; }
 .avatar { position: relative; }
 .avatar-dot { position: absolute; top: -1px; right: -1px; width: .7rem; height: .7rem; border-radius: 50%;
   background: var(--danger, #e5534b); box-shadow: 0 0 0 2px var(--surface); }
+
+/* Chargement : barre animée en haut de l'écran, résultats grisés pendant qu'ils arrivent */
+html.is-loading::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 2000;
+  background: linear-gradient(90deg, transparent, #8b5cf6, #6366f1, transparent); background-size: 50% 100%;
+  background-repeat: no-repeat; animation: page-progress 1s ease-in-out infinite; pointer-events: none; }
+@keyframes page-progress { from { background-position: -50% 0; } to { background-position: 150% 0; } }
+html.is-loading #browse-results, html.is-loading #episodes .episode-row { opacity: .45; transition: opacity .15s; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { html.is-loading::before { animation: none; background: #8b5cf6; } }

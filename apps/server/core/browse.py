@@ -18,6 +18,9 @@ from apps.server.core.catalog import (
 from apps.shared.db import Database
 
 RECOGNIZED = "ss.match_state IN ('auto', 'admin')"
+# Même règle, sans laisser SQLite partir de l'index de l'état (il relirait toutes les saisons
+# reconnues pour chaque franchise) : on cherche par œuvre (index sur media_id).
+RECOGNIZED_BY_WORK = "+ss.match_state IN ('auto', 'admin')"
 # Saisons de site reconnues qui donnent l'œuvre `{w}` (directement, ou épisode par épisode).
 # Deux recherches indexées (site_seasons.media_id, episode_map.media_id) plutôt qu'un OR : avec un
 # OR, SQLite relisait toutes les saisons de site pour chaque œuvre (catalogue en 6-8 s).
@@ -37,17 +40,130 @@ def visible(alias: str = "f") -> str:
     return VISIBLE.format(f=alias)
 
 
+# Franchises visibles (au moins une œuvre reconnue sur un site) : la règle coûte ~0,4 s sur tout le
+# catalogue, on garde la liste une minute (un anime tout juste reconnu apparaît au plus 1 min après).
+VISIBLE_TTL = 60
+_visible_cache: dict = {"at": 0.0, "ids": None, "db": None}
+
+
+def fingerprint(db: Database) -> tuple:
+    """Change dès qu'une saison est reconnue / oubliée, qu'une franchise ou une œuvre apparaît, ou
+    qu'une franchise est cachée : les caches du catalogue se refont alors tout de suite."""
+    r = db.one("SELECT (SELECT COUNT(*) FROM site_seasons WHERE match_state IN ('auto', 'admin')) AS a, "
+               "(SELECT COUNT(*) FROM franchises) AS b, (SELECT IFNULL(SUM(hidden), 0) FROM franchises) AS c, "
+               "(SELECT COUNT(*) FROM works) AS d, (SELECT IFNULL(MAX(id), 0) FROM franchises) AS e, "
+               "(SELECT IFNULL(MAX(updated_at), 0) FROM anilist_media) AS g")
+    return tuple(r)
+
+
+def visible_ids(db: Database) -> list[int]:
+    mark = fingerprint(db)
+    if (_visible_cache["ids"] is not None and _visible_cache["db"] is db and _visible_cache.get("mark") == mark
+            and time.monotonic() - _visible_cache["at"] < VISIBLE_TTL):
+        return _visible_cache["ids"]
+    ids = [r["id"] for r in db.all(f"SELECT f.id FROM franchises f WHERE {visible('f')}")]
+    _visible_cache.update(at=time.monotonic(), ids=ids, db=db, mark=mark)
+    return ids
+
+
+def forget_visible() -> None:
+    """À appeler quand on sait que la liste a changé (tests, actions de l'admin)."""
+    _visible_cache["ids"] = None
+
+
+# Index en mémoire des franchises (titres, synonymes, genres, statut, année) : chercher dans les
+# fiches AniList en SQL relisait de grosses lignes à chaque requête (recherche ~2 s). Refait toutes
+# les 10 minutes.
+INDEX_TTL = 600
+_index_cache: dict = {"at": 0.0, "db": None, "data": None}
+
+
+def franchise_index(db: Database) -> dict[int, dict]:
+    mark = fingerprint(db)
+    if (_index_cache["data"] is not None and _index_cache["db"] is db and _index_cache.get("mark") == mark
+            and time.monotonic() - _index_cache["at"] < INDEX_TTL):
+        return _index_cache["data"]
+    data: dict[int, dict] = {}
+    for r in db.all("SELECT f.id, f.title, cm.year FROM franchises f LEFT JOIN anilist_media cm ON cm.id = f.cover_media_id"):
+        data[r["id"]] = {"text": [(r["title"] or "").lower()], "genres": set(), "statuses": set(), "year": r["year"] or 0}
+    for r in db.all("SELECT w.franchise_id, m.title_romaji, m.title_english, m.title_native, m.synonyms, m.genres, "
+                    "m.status FROM works w JOIN anilist_media m ON m.id = w.media_id"):
+        entry = data.get(r["franchise_id"])
+        if entry is None:
+            continue
+        entry["text"] += [(r[k] or "").lower() for k in ("title_romaji", "title_english", "title_native", "synonyms")]
+        try:
+            entry["genres"].update(json.loads(r["genres"] or "[]"))
+        except ValueError:
+            pass
+        if r["status"]:
+            entry["statuses"].add(r["status"])
+    for entry in data.values():
+        entry["text"] = " | ".join(t for t in entry["text"] if t)
+    _index_cache.update(at=time.monotonic(), db=db, data=data, mark=mark)
+    return data
+
+
+def forget_index() -> None:
+    _index_cache["data"] = None
+
+
+def warm(db: Database) -> None:
+    """Refait les caches du catalogue (liste visible, index, colonne des tags) : appelé en fond
+    avant qu'ils expirent, pour qu'aucune page n'attende leur construction."""
+    _visible_cache["ids"] = None
+    visible_ids(db)
+    _index_cache["data"] = None
+    franchise_index(db)
+    _tags_cache["value"] = None
+    tag_counts(db)
+
+
+def start_warmer(db: Database, every: int = 50) -> None:
+    import threading
+
+    def loop():
+        stop, tick = threading.Event(), 0
+        while True:
+            try:
+                if tick % 10 == 0:
+                    warm(db)                            # tout, toutes les ~8 min
+                else:
+                    _visible_cache["ids"] = None        # la liste visible, chaque minute
+                    visible_ids(db)
+            except Exception:                           # base occupée : au prochain tour
+                pass
+            tick += 1
+            stop.wait(every)
+    threading.Thread(target=loop, name="catalogue-cache", daemon=True).start()
+
+
 # --- Catalogue -------------------------------------------------------------------------------------
 
-def _filter(filters: dict, query: str = "") -> tuple[str, list]:
-    where, params = visible("f"), []
-    query = (query or "").strip()
-    if query:
-        like = f"%{query}%"
-        where += (" AND (f.title LIKE ? OR EXISTS (SELECT 1 FROM works qw JOIN anilist_media qm ON qm.id = qw.media_id "
-                  "WHERE qw.franchise_id = f.id AND (qm.title_romaji LIKE ? OR qm.title_english LIKE ? "
-                  "OR qm.title_native LIKE ? OR qm.synonyms LIKE ?)))")
-        params += [like] * 5
+def _filter(db: Database, filters: dict, query: str = "") -> tuple[str, list]:
+    ids = visible_ids(db)
+    query = (query or "").strip().lower()
+    genres = list(filters.get("genres", ()))
+    statuses = {v for key in filters.get("statuses", ()) for v in STATUSES[key]}
+    decades = [DECADES[key] for key in filters.get("decades", ())]
+    if query or genres or statuses or decades:
+        index = franchise_index(db)
+        keep = []
+        for i in ids:
+            entry = index.get(i)
+            if entry is None:
+                continue
+            if query and query not in entry["text"]:
+                continue
+            if genres and not all(g in entry["genres"] for g in genres):
+                continue
+            if statuses and not (statuses & entry["statuses"]):
+                continue
+            if decades and not any(lo <= entry["year"] <= hi for lo, hi in decades):
+                continue
+            keep.append(i)
+        ids = keep
+    where, params = "f.id IN (SELECT value FROM json_each(?))", [json.dumps(ids)]
     kinds = [k for t in filters.get("types", ()) for k in TYPES[t]]
     langs = list(expand_langs(filters.get("langs", ())))
     if kinds or langs:
@@ -61,19 +177,6 @@ def _filter(filters: dict, query: str = "") -> tuple[str, list]:
                         + WORK_SEASONS.format(w="tw.media_id") + f") AND tl.lang IN ({','.join('?' * len(langs))}))")
             params += langs
         where += f" AND EXISTS (SELECT 1 FROM works tw WHERE tw.franchise_id = f.id AND {' AND '.join(cond)})"
-    for genre in filters.get("genres", ()):
-        where += (" AND EXISTS (SELECT 1 FROM works gw JOIN anilist_media gm ON gm.id = gw.media_id, "
-                  "json_each(gm.genres) gj WHERE gw.franchise_id = f.id AND gj.value = ?)")
-        params.append(genre)
-    statuses = [v for key in filters.get("statuses", ()) for v in STATUSES[key]]
-    if statuses:
-        where += (" AND EXISTS (SELECT 1 FROM works sw JOIN anilist_media sm ON sm.id = sw.media_id "
-                  f"WHERE sw.franchise_id = f.id AND sm.status IN ({','.join('?' * len(statuses))}))")
-        params += statuses
-    if filters.get("decades"):
-        where += " AND (" + " OR ".join("IFNULL(cm.year, 0) BETWEEN ? AND ?" for _ in filters["decades"]) + ")"
-        for key in filters["decades"]:
-            params += list(DECADES[key])
     if filters.get("sources"):
         where += (" AND EXISTS (SELECT 1 FROM site_pages fp JOIN sources fs ON fs.id = fp.source_id "
                   f"WHERE fp.franchise_id = f.id AND fs.name IN ({','.join('?' * len(filters['sources']))}))")
@@ -89,18 +192,24 @@ FROM = "FROM franchises f LEFT JOIN anilist_media cm ON cm.id = f.cover_media_id
 
 def search(db: Database, query: str = "", limit: int = 48, offset: int = 0, filters: dict | None = None):
     filters = filters or {}
-    where, params = _filter(filters, query)
+    where, params = _filter(db, filters, query)
     order = {"recent": "(SELECT MAX(rw.start_date) FROM works rw WHERE rw.franchise_id = f.id) DESC, f.title",
              "added": "f.id DESC"}.get(filters.get("sort"), "f.title COLLATE NOCASE")
-    rows = db.all(
+    # 1) la page d'ID triés (rapide) ; 2) langues et 18+ seulement pour ces lignes-là (avant : pour
+    # tout le catalogue, puisque le tri passait avant le LIMIT).
+    page = [r["id"] for r in db.all(f"SELECT f.id {FROM} WHERE {where} ORDER BY {order} LIMIT ? OFFSET ?",
+                                    (*params, limit, offset))]
+    rows = {r["id"]: dict(r) for r in db.all(
         f"SELECT f.id, f.title, cm.cover_url, cm.year, "
-        "(SELECT GROUP_CONCAT(DISTINCT sl.lang) FROM works lw JOIN site_seasons ss ON " + RECOGNIZED + " AND "
+        "(SELECT GROUP_CONCAT(DISTINCT sl.lang) FROM works lw JOIN site_seasons ss ON " + RECOGNIZED_BY_WORK + " AND "
         "(ss.media_id = lw.media_id) JOIN site_langs sl ON sl.site_season_id = ss.id WHERE lw.franchise_id = f.id) "
         "AS langs, (SELECT COUNT(*) > 0 FROM works aw JOIN anilist_media am ON am.id = aw.media_id "
         f"WHERE aw.franchise_id = f.id AND {ADULT_SQL}) AS adult "
-        f"{FROM} WHERE {where} ORDER BY {order} LIMIT ? OFFSET ?", (*params, limit, offset))
-    total = db.one(f"SELECT COUNT(*) AS n {FROM} WHERE {where}", params)["n"]
-    return [dict(r) for r in rows], total
+        f"{FROM} WHERE f.id IN (SELECT value FROM json_each(?))", (json.dumps(page),))}
+    # Le total sans la fiche AniList (grosses lignes) sauf si le filtre « décennie » en a besoin.
+    count_from = "FROM franchises f"
+    total = db.one(f"SELECT COUNT(*) AS n {count_from} WHERE {where}", params)["n"]
+    return [rows[i] for i in page if i in rows], total
 
 
 def filtered_ids(db: Database, filters: dict, query: str = "") -> set[int] | None:
@@ -109,7 +218,7 @@ def filtered_ids(db: Database, filters: dict, query: str = "") -> set[int] | Non
     franchise_filters = {**filters, "langs": (), "airing": False}
     if not (query.strip() or has_filters(franchise_filters)):
         return None
-    where, params = _filter(franchise_filters, query)
+    where, params = _filter(db, franchise_filters, query)
     return {r["id"] for r in db.all(f"SELECT f.id {FROM} WHERE {where}", params)}
 
 
@@ -120,21 +229,25 @@ def tag_counts(db: Database, ttl: int = 600) -> dict:
     """Choix de la colonne des tags, avec le nombre de franchises (en cache 10 min)."""
     if _tags_cache["value"] is not None and time.monotonic() - _tags_cache["at"] < ttl:
         return _tags_cache["value"]
-    visible_ids = f"SELECT f.id FROM franchises f WHERE {visible('f')}"
-    genres = db.all(
-        "SELECT j.value AS name, COUNT(DISTINCT w.franchise_id) AS n FROM works w "
-        "JOIN anilist_media m ON m.id = w.media_id, json_each(m.genres) j "
-        f"WHERE w.franchise_id IN ({visible_ids}) GROUP BY j.value ORDER BY n DESC, j.value")
+    shown_sql = "SELECT value FROM json_each(?)"
+    ids = visible_ids(db)
+    shown = (json.dumps(ids),)
+    index = franchise_index(db)
+    genre_counts: dict[str, int] = {}
+    for i in ids:
+        for g in index.get(i, {}).get("genres", ()):
+            genre_counts[g] = genre_counts.get(g, 0) + 1
+    genres = [{"name": g, "n": n} for g, n in sorted(genre_counts.items(), key=lambda kv: (-kv[1], kv[0]))]
     lang_ids: dict[str, set] = {}
-    for r in db.all("SELECT DISTINCT sl.lang, w.franchise_id FROM works w JOIN site_seasons ss ON " + RECOGNIZED +
+    for r in db.all("SELECT DISTINCT sl.lang, w.franchise_id FROM works w JOIN site_seasons ss ON " + RECOGNIZED_BY_WORK +
                     f" AND ss.media_id = w.media_id JOIN site_langs sl ON sl.site_season_id = ss.id "
-                    f"WHERE w.franchise_id IN ({visible_ids})"):
+                    f"WHERE w.franchise_id IN ({shown_sql})", shown):
         lang_ids.setdefault(lang_group(r["lang"]), set()).add(r["franchise_id"])
     langs = [(name, len(ids)) for name, ids in sorted(lang_ids.items(), key=lambda kv: -len(kv[1]))]
     sources = db.all(
         "SELECT so.name AS name, COUNT(DISTINCT sp.franchise_id) AS n FROM site_pages sp "
-        f"JOIN sources so ON so.id = sp.source_id WHERE sp.franchise_id IN ({visible_ids}) "
-        "GROUP BY so.name ORDER BY n DESC")
+        f"JOIN sources so ON so.id = sp.source_id WHERE sp.franchise_id IN ({shown_sql}) "
+        "GROUP BY so.name ORDER BY n DESC", shown)
     value = {"genres": [(r["name"], r["n"]) for r in genres if r["name"] != "Hentai"], "langs": langs,
              "sources": [(r["name"], r["n"]) for r in sources]}
     _tags_cache.update(at=time.monotonic(), value=value)

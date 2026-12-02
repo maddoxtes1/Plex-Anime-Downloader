@@ -32,6 +32,8 @@ def create_app(env: Env | None = None, start_local_client: bool = True,
         MAX_CONTENT_LENGTH=2 * 1024 * 1024,
     )
     app.config["DB"] = open_server_db(env.server_db_path)
+    from apps.server.web.speed import init_speed
+    init_speed(app)                                     # cache des fichiers statiques, pages compressées
 
     if env.trust_proxy:
         from werkzeug.middleware.proxy_fix import ProxyFix
@@ -119,6 +121,8 @@ def create_app(env: Env | None = None, start_local_client: bool = True,
         recognizer = Recognizer(app.config["DB"], anilist_client)
         recognizer.start()
         app.config["RECOGNIZER"] = recognizer
+        from apps.server.core.browse import start_warmer
+        start_warmer(app.config["DB"])                  # caches du catalogue prêts avant les visiteurs
         from apps.server.core.jobs import JobDispatcher
         dispatcher = JobDispatcher(app.config["DB"], app.config["HUB"])
         dispatcher.start()

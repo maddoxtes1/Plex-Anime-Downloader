@@ -12,7 +12,7 @@ FIXTURES = Path(__file__).resolve().parent.parent / "fixtures" / "anime_sama"
 
 try:
     import bs4  # noqa: F401
-    from apps.server.core import catalog
+    from apps.server.core import browse as browse_cache, catalog
     from apps.server.scheduler.catalog_crawler import CatalogCrawler, CatalogCrawlerManager
     from apps.server.scrapers import anime_sama as asm
     from apps.server.scrapers.base import BlockedError, CatalogItem, NotFoundError
@@ -335,8 +335,9 @@ class CataloguePagesTest(unittest.TestCase):
 
     def test_tags(self):
         db = self.app.config["DB"]
-        get = lambda q: self.http.get(f"/catalogue?{q}", headers={"HX-Request": "true", "HX-Target": "browse-results"}
-                                      ).get_data(as_text=True)
+        # La base est modifiée à la main (sans updated_at) : on oublie l'index du catalogue à chaque fois.
+        get = lambda q: (browse_cache.forget_index(), self.http.get(
+            f"/catalogue?{q}", headers={"HX-Request": "true", "HX-Target": "browse-results"}).get_data(as_text=True))[1]
         self.assertIn("Alpha Show", get("type=tv&lang=vostfr"))
         self.assertNotIn("Alpha Show", get("type=film"))                     # pas de film
         db.execute("UPDATE works SET kind = 'film' WHERE media_id = ?", (self.work(2),))
