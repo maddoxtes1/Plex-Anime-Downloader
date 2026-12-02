@@ -32,6 +32,7 @@ PLANNING_INTERVAL = 3600
 IDLE_WAIT = 30
 ERROR_WAIT = 60
 DIRECT_BLOCK_WAIT = 30 * 60
+EGRESS_BLOCK_WAIT = 60            # sortie Flaresolverr bloquée : on réessaie après 1 min (jamais de pause)
 RELEASE_DELAY = 5 * 60          # première vérification 5 min après l'heure annoncée
 RELEASE_WINDOW = 3 * 3600       # puis pendant 3 h
 RELEASE_EVERY = 15 * 60
@@ -140,7 +141,9 @@ class CatalogCrawler:
             cursor["last_error"] = f"blocked: {exc}"
             self._save_cursor(cursor)
             if row["egress_id"] is not None:
+                # Plus de pause de la sortie : l'échec est compté et on réessaie après une courte attente.
                 eg.record_failure(self.db, row["egress_id"], banned=True)
+                self._sleep(exc.retry_after or EGRESS_BLOCK_WAIT)
             else:
                 self._sleep(exc.retry_after or DIRECT_BLOCK_WAIT)
             return "blocked"

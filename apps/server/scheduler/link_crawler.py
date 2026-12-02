@@ -45,7 +45,7 @@ class LinkCrawler:
 
     def _solver_egress(self, row):
         """FrAnime : sortie Flaresolverr pour la page watch2. Celle choisie dans l'admin (on l'attend
-        si elle est en pause, pour garder son IP), sinon la première OK. None = aucune utilisable."""
+        si elle est hors ligne, pour garder son IP), sinon la première OK. None = aucune utilisable."""
         usable = eg.usable_egresses(self.db)
         if row["egress_id"] is not None:
             return next((e for e in usable if e["id"] == row["egress_id"]), None)
@@ -67,7 +67,7 @@ class LinkCrawler:
         self._sleep(delay * random.uniform(0.8, 1.3))
 
     def _banned(self, row) -> None:
-        """IP bannie : le proxy passe en pause, ou longue pause en direct."""
+        """IP bannie : échec compté sur le proxy (on réessaie), ou longue pause en direct."""
         self.strikes = 0
         if row["proxy_id"] is not None:
             proxies.record_failure(self.db, row["proxy_id"], banned=True)
@@ -83,7 +83,7 @@ class LinkCrawler:
         if not eg.usable_egresses(self.db):
             return "no_egress"                       # D11 : sans sortie OK, les scrapers sont en pause
         if row["proxy_id"] is not None and not proxies.is_usable(self.db, row["proxy_id"]):
-            return "proxy_unavailable"               # son proxy est en pause / hors ligne
+            return "proxy_unavailable"               # son proxy est hors ligne
         cls = links.RESOLVERS.get(row["source_name"])
         if getattr(cls, "needs_flaresolverr", False) and self._solver_egress(row) is None:
             return "egress_unavailable"              # FrAnime sans Flaresolverr : rien ne marche, on attend

@@ -145,7 +145,6 @@ def egresses_test(egress_id: int):
     result = None
     if row is not None:
         # Un test manuel lève la pause : l'admin veut savoir si ça remarche.
-        db.execute("UPDATE egresses SET paused_until = NULL WHERE id = ?", (egress_id,))
         row = db.one("SELECT * FROM egresses WHERE id = ?", (egress_id,))
         result = eg.check_egress(db, row, get_setting(db, "ip_check_url", eg.DEFAULT_IP_CHECK_URL),
                                  client_factory=current_app.config.get("FLARESOLVERR_CLIENT", eg.FlaresolverrClient))
@@ -187,7 +186,6 @@ def proxies_test(proxy_id: int):
     db = _db()
     result = None
     if db.one("SELECT 1 FROM proxies WHERE id = ?", (proxy_id,)):
-        db.execute("UPDATE proxies SET paused_until = NULL WHERE id = ?", (proxy_id,))   # test manuel : lève la pause
         row = db.one("SELECT * FROM proxies WHERE id = ?", (proxy_id,))
         result = px.check_proxy(db, row, get_setting(db, "ip_check_url", eg.DEFAULT_IP_CHECK_URL),
                                 ip_lookup=current_app.config.get("PROXY_IP_LOOKUP", px.public_ip))

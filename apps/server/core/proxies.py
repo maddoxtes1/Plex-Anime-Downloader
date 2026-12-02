@@ -12,7 +12,7 @@ from urllib.parse import urlparse
 
 import requests
 
-from apps.server.core.egress import DEFAULT_IP_CHECK_URL, EgressError, extract_ip, pause_seconds, validate_name
+from apps.server.core.egress import DEFAULT_IP_CHECK_URL, EgressError, extract_ip, validate_name
 from apps.shared.db import Database
 from apps.shared.log import get_logger
 
@@ -53,26 +53,19 @@ def record_ok(db: Database, proxy_id: int, ip: str | None) -> None:
                "last_ip = COALESCE(?, last_ip), last_check = ? WHERE id = ?", (ip, int(time.time()), proxy_id))
 
 
-def record_failure(db: Database, proxy_id: int, banned: bool = False) -> int:
-    row = db.one("SELECT fail_streak FROM proxies WHERE id = ?", (proxy_id,))
-    if row is None:
-        return 0
-    streak, now = row["fail_streak"] + 1, int(time.time())
+def record_failure(db: Database, proxy_id: int, banned: bool = False) -> None:
+    """Comme les sorties : un échec est compté, jamais de pause (on réessaie toujours). Hors ligne
+    seulement s'il ne répond plus (jusqu'au prochain test automatique)."""
+    now = int(time.time())
+    db.execute("UPDATE proxies SET fail_streak = fail_streak + 1, fail_count = fail_count + 1, last_fail_at = ?, "
+               "last_check = ?" + ("" if banned else ", status = 'offline'") + " WHERE id = ?", (now, now, proxy_id))
     if banned:
-        pause = pause_seconds(streak)
-        db.execute("UPDATE proxies SET status = 'paused', fail_streak = ?, paused_until = ?, last_check = ? WHERE id = ?",
-                   (streak, now + pause, now, proxy_id))
-        log.warning("Proxy %s en pause %d min (échec n°%d)", proxy_id, pause // 60, streak)
-        return pause
-    db.execute("UPDATE proxies SET status = 'offline', fail_streak = ?, last_check = ? WHERE id = ?",
-               (streak, now, proxy_id))
-    return 0
+        log.warning("Proxy %s : échec (blocage), on réessaiera", proxy_id)
 
 
 def is_usable(db: Database, proxy_id: int, now: int | None = None) -> bool:
     now = int(time.time()) if now is None else now
-    return db.one("SELECT 1 FROM proxies WHERE id = ? AND status = 'ok' AND (paused_until IS NULL OR paused_until <= ?)",
-                  (proxy_id, now)) is not None
+    return db.one("SELECT 1 FROM proxies WHERE id = ? AND status = 'ok'", (proxy_id,)) is not None
 
 
 def public_ip(url: str, ip_check_url: str = DEFAULT_IP_CHECK_URL, session=None) -> str | None:
@@ -85,9 +78,6 @@ def public_ip(url: str, ip_check_url: str = DEFAULT_IP_CHECK_URL, session=None) 
 
 
 def check_proxy(db: Database, proxy, ip_check_url: str = DEFAULT_IP_CHECK_URL, ip_lookup=public_ip) -> dict:
-    now = int(time.time())
-    if proxy["status"] == "paused" and proxy["paused_until"] and proxy["paused_until"] > now:
-        return {"ok": False, "status": "paused", "ip": proxy["last_ip"]}
     ip = ip_lookup(proxy["url"], ip_check_url)
     if ip is None:
         record_failure(db, proxy["id"])

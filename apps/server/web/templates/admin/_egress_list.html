@@ -6,7 +6,7 @@
   </p>
   {% for e in egresses %}
     <article class="ad-net-row">
-      <span class="ad-dot-wrap {{ 'ok' if e.status == 'ok' else ('warn' if e.status == 'paused' else 'bad') }}"><span class="ad-dot" aria-hidden="true"></span></span>
+      <span class="ad-dot-wrap {{ 'ok' if e.status == 'ok' else 'bad' }}"><span class="ad-dot" aria-hidden="true"></span></span>
       <div class="ad-net-body">
         <div class="cl-title"><strong>{{ e.name }}</strong>
           <span class="badge status-{{ e.status }}">{{ t("egress.status." ~ e.status) }}</span></div>
@@ -14,7 +14,7 @@
         <div class="cl-what muted small">
           <span>{{ t("egress.ip") }} : {{ e.last_ip or "—" }}</span><span class="cl-sep">·</span>
           <span>{{ t("egress.crawlers", n=e.crawler_count) }}</span>
-          {% if e.status == "paused" and e.paused_until %}<span class="cl-sep">·</span><span>{{ t("egress.paused_until") }} {{ e.paused_until|datetime }}</span>{% endif %}
+          {% if e.fail_count %}<span class="cl-sep">·</span><span class="{{ 'error-text' if e.fail_streak else '' }}">{{ t("egress.fails", n=e.fail_count|thousands) }}{% if e.last_fail_at %} ({{ t("egress.last_fail") }} {{ e.last_fail_at|datetime }}){% endif %}</span>{% endif %}
           {% if e.last_check %}<span class="cl-sep">·</span><span>{{ t("egress.last_check") }} {{ e.last_check|datetime }}</span>{% endif %}
         </div>
         {% if tested_id == e.id and test_result %}

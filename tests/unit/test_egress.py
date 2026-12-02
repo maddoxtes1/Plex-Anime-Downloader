@@ -60,22 +60,23 @@ class EgressUnitTest(unittest.TestCase):
         eg.delete_egress(self.db, egress_id)
         self.assertIsNone(self.db.one("SELECT egress_id FROM crawlers")["egress_id"])
 
-    def test_pause_backoff(self):
-        self.assertEqual(eg.pause_seconds(1), 30 * 60)
-        self.assertEqual(eg.pause_seconds(2), 60 * 60)
-        self.assertEqual(eg.pause_seconds(20), eg.PAUSE_MAX)
-
-    def test_ban_pauses_and_switches(self):
+    def test_ban_is_counted_never_paused(self):
         a = eg.add_egress(self.db, "a", "http://a:8191")
         b = eg.add_egress(self.db, "b", "http://b:8191")
         eg.record_ok(self.db, a, "1.1.1.1")
         eg.record_ok(self.db, b, "2.2.2.2")
         self.assertEqual([r["id"] for r in eg.usable_egresses(self.db)], [a, b])
         eg.record_failure(self.db, a, banned=True)
-        self.assertEqual([r["id"] for r in eg.usable_egresses(self.db)], [b])
-        # Après la pause, la sortie redevient utilisable seulement si un test la remet OK.
-        later = int(time.time()) + eg.PAUSE_MAX + 1
-        self.assertEqual([r["id"] for r in eg.usable_egresses(self.db, now=later)], [b])
+        eg.record_failure(self.db, a, banned=True)
+        self.assertEqual([r["id"] for r in eg.usable_egresses(self.db)], [a, b])     # toujours réessayée
+        row = self.db.one("SELECT status, fail_count, fail_streak, last_fail_at FROM egresses WHERE id = ?", (a,))
+        self.assertEqual((row["status"], row["fail_count"], row["fail_streak"]), ("ok", 2, 2))
+        self.assertIsNotNone(row["last_fail_at"])
+        eg.record_ok(self.db, a, "1.1.1.1")                       # le compteur total reste
+        row = self.db.one("SELECT fail_count, fail_streak FROM egresses WHERE id = ?", (a,))
+        self.assertEqual((row["fail_count"], row["fail_streak"]), (2, 0))
+        eg.record_failure(self.db, b)                             # ne répond plus : hors ligne
+        self.assertEqual([r["id"] for r in eg.usable_egresses(self.db)], [a])
 
     def test_check_egress(self):
         egress_id = eg.add_egress(self.db, "a", "http://a:8191")

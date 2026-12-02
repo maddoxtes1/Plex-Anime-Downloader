@@ -1034,5 +1034,7 @@
   "acc.client_revoked": "Client supprimé.",
   "acc.client_hidden": "Client retiré de ta liste.",
   "source.nakanime": "Nakanime",
-  "ad.rc.src.nakanime": "Nakanime"
+  "ad.rc.src.nakanime": "Nakanime",
+  "egress.fails": "{n} échec(s)",
+  "egress.last_fail": "dernier"
 }

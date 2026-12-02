@@ -130,14 +130,14 @@ class LinksTest(unittest.TestCase):
             crawler.step()
         self.assertIn(30 * 60, sleeps)                  # IP du serveur bloquée : longue pause
 
-    def test_blocks_through_proxy_pause_it(self):
+    def test_blocks_through_proxy_are_counted(self):
         self.db.execute("UPDATE crawlers SET proxy_id = ? WHERE id = ?", (self.proxy_id, self.crawler_id))
         crawler, sleeps = self.crawler([links.Blocked("403")] * 3)
         for _ in range(3):
             crawler.step()
         self.assertNotIn(30 * 60, sleeps)
-        self.assertEqual(self.db.one("SELECT status FROM proxies")["status"], "paused")
-        self.assertEqual(crawler.step(), "proxy_unavailable")
+        row = self.db.one("SELECT status, fail_count FROM proxies")
+        self.assertEqual((row["status"], row["fail_count"]), ("ok", 1))   # jamais de pause : on réessaie
 
     def test_default_resolver_uses_proxy(self):
         self.db.execute("UPDATE crawlers SET proxy_id = ? WHERE id = ?", (self.proxy_id, self.crawler_id))

@@ -268,15 +268,15 @@ class ResolverTest(unittest.TestCase):
         self.assertEqual(resolver.solver.base_url, "http://flaresolverr-2:8191")
         self.assertEqual(resolver.api_url, "https://api.franime.fr")
 
-        # Sortie choisie dans l'admin : c'est elle (et on l'attend si elle est en pause).
+        # Sortie choisie dans l'admin : c'est elle (on l'attend si elle est hors ligne).
         other = eg.add_egress(db, "vpn2", "http://flaresolverr-3:8191")
         eg.record_ok(db, other, "2.2.2.2")
         db.execute("UPDATE crawlers SET egress_id = ? WHERE id = ?", (other, crawler_id))
         self.assertEqual(crawler.resolver_factory(crawler._row()).solver.base_url, "http://flaresolverr-3:8191")
-        eg.record_failure(db, other, banned=True)
+        eg.record_failure(db, other)
         self.assertEqual(crawler.step(), "egress_unavailable")
 
-    def test_blocked_watch2_pauses_the_egress(self):
+    def test_blocked_watch2_counts_a_failure(self):
         tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(tmp.cleanup)
         db = open_server_db(Path(tmp.name) / "server.db")
@@ -295,8 +295,8 @@ class ResolverTest(unittest.TestCase):
                               resolver_factory=lambda row: self.resolver([FakeResponse(text=self.WATCH)],
                                                                          FakeSolver(status=403)))
         self.assertEqual(crawler.step(), "egress_blocked")
-        self.assertEqual(db.one("SELECT status FROM egresses WHERE id = ?", (egress,))["status"], "paused")
-        self.assertEqual(crawler.step(), "no_egress")          # plus aucune sortie : tout attend (D11)
+        row = db.one("SELECT status, fail_count FROM egresses WHERE id = ?", (egress,))
+        self.assertEqual((row["status"], row["fail_count"]), ("ok", 1))   # jamais de pause : on réessaie
 
 
 if __name__ == "__main__":

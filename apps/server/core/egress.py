@@ -4,7 +4,7 @@ L'app ne gère jamais de VPN : une sortie = une URL Flaresolverr. Ce module sait
 - valider une URL de sortie,
 - parler à Flaresolverr (`request.get`),
 - tester une sortie (santé + IP publique vue par elle),
-- mettre une sortie en pause avec un délai croissant, et la remettre en route.
+- compter les échecs d'une sortie (jamais de pause : on réessaie toujours).
 """
 from __future__ import annotations
 
@@ -24,8 +24,6 @@ log = get_logger("egress")
 
 NAME = re.compile(r"^[A-Za-z0-9_.\-]{1,40}$")
 RAM_PER_EGRESS_MB = 400           # estimation affichée sur le site (Chrome headless)
-PAUSE_BASE = 30 * 60              # 30 min, doublé à chaque échec consécutif
-PAUSE_MAX = 6 * 3600
 DEFAULT_IP_CHECK_URL = "https://api.ipify.org?format=json"
 _IP = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b|\b[0-9a-fA-F:]{6,}\b")
 
@@ -56,10 +54,6 @@ def validate_name(name) -> str:
     if not isinstance(name, str) or not NAME.match(name.strip()):
         raise EgressError("egress.bad_name")
     return name.strip()
-
-
-def pause_seconds(fail_streak: int) -> int:
-    return min(PAUSE_BASE * (2 ** max(fail_streak - 1, 0)), PAUSE_MAX)
 
 
 @dataclass
@@ -159,32 +153,20 @@ def record_ok(db: Database, egress_id: int, ip: str | None) -> None:
     )
 
 
-def record_failure(db: Database, egress_id: int, banned: bool = False) -> int:
-    """Échec (hors ligne) ou ban (pause). Retourne la durée de pause appliquée (0 si aucune)."""
-    row = db.one("SELECT fail_streak FROM egresses WHERE id = ?", (egress_id,))
-    if row is None:
-        return 0
-    streak = row["fail_streak"] + 1
+def record_failure(db: Database, egress_id: int, banned: bool = False) -> None:
+    """Un échec est seulement compté : la sortie n'est jamais mise en pause, on réessaie toujours.
+    `banned` (Cloudflare pas passé, réponse de ban) : elle reste utilisable. Sinon (ne répond pas à
+    /health) : hors ligne jusqu'au prochain test automatique (EgressMonitor, toutes les 2 min)."""
     now = int(time.time())
+    db.execute("UPDATE egresses SET fail_streak = fail_streak + 1, fail_count = fail_count + 1, last_fail_at = ?, "
+               "last_check = ?" + ("" if banned else ", status = 'offline'") + " WHERE id = ?", (now, now, egress_id))
     if banned:
-        pause = pause_seconds(streak)
-        db.execute(
-            "UPDATE egresses SET status = 'paused', fail_streak = ?, paused_until = ?, last_check = ? WHERE id = ?",
-            (streak, now + pause, now, egress_id),
-        )
-        log.warning("Sortie %s en pause %d min (échec n°%d)", egress_id, pause // 60, streak)
-        return pause
-    db.execute("UPDATE egresses SET status = 'offline', fail_streak = ?, last_check = ? WHERE id = ?",
-               (streak, now, egress_id))
-    return 0
+        log.warning("Sortie %s : échec (Cloudflare / blocage), on réessaiera", egress_id)
 
 
 def usable_egresses(db: Database, now: int | None = None):
-    now = int(time.time()) if now is None else now
-    return db.all(
-        "SELECT * FROM egresses WHERE status = 'ok' AND (paused_until IS NULL OR paused_until <= ?) ORDER BY id",
-        (now,),
-    )
+    """Sorties qui répondent (jamais mises en pause, `now` gardé pour les anciens appels)."""
+    return db.all("SELECT * FROM egresses WHERE status = 'ok' ORDER BY id")
 
 
 def ram_estimate_mb(count: int) -> int:
@@ -196,10 +178,6 @@ def ram_estimate_mb(count: int) -> int:
 def check_egress(db: Database, egress, ip_check_url: str = DEFAULT_IP_CHECK_URL,
                  client_factory=FlaresolverrClient) -> dict:
     """Teste une sortie : /health, puis l'IP publique vue par elle. Met à jour la base."""
-    now = int(time.time())
-    if egress["status"] == "paused" and egress["paused_until"] and egress["paused_until"] > now:
-        return {"ok": False, "status": "paused", "ip": egress["last_ip"]}
-
     client = client_factory(egress["flaresolverr_url"])
     if not client.health():
         record_failure(db, egress["id"])

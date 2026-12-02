@@ -214,13 +214,14 @@ class CrawlerTest(unittest.TestCase):
         self.assertEqual(status, "ok")                                    # son URL reste envoyée
         self.assertEqual(self.db.one("SELECT score FROM player_urls WHERE url = ?", (url_101,))["score"], 8)
 
-    def test_blocked_pauses_egress(self):
+    def test_blocked_egress_is_retried(self):
         egress_id = self.add_ok_egress()
         self.db.execute("UPDATE crawlers SET egress_id = ?", (egress_id,))
         self.fetcher.blocked = True
         self.assertEqual(self.crawler.step(), "blocked")
-        self.assertEqual(self.db.one("SELECT status FROM egresses")["status"], "paused")
-        self.assertEqual(self.crawler.step(), "no_egress")
+        row = self.db.one("SELECT status, fail_count FROM egresses")
+        self.assertEqual((row["status"], row["fail_count"]), ("ok", 1))     # comptée, pas en pause
+        self.assertEqual(self.crawler.step(), "blocked")                     # réessayée tout de suite
 
     def test_season_removed_from_site_is_kept(self):
         """Plan v3 : rien n'est supprimé ; une saison retirée du site garde sa reconnaissance."""
