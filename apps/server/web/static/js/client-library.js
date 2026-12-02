@@ -17,7 +17,10 @@
   const search = $("[data-search]"), libSelect = $("[data-library-select]");
   const confirmDialog = document.querySelector("[data-confirm]");
   const franchises = {};
-  let entries = [], canEdit = false, lastKey = null, selected = null;
+  let entries = [], canEdit = false, lastKey = null, selected = null, lastView = null, scannedAt = null;
+  // Supprimés à l'instant : cachés tout de suite, même si la copie du client n'est pas encore à jour.
+  // « bibliothèque/dossier/chemin », ou « bibliothèque/dossier/* » pour toute la série.
+  const removed = new Set();
 
   const KIND = { tv: "Saison", ova: "OAV", special: "Spécial", film: "Film" };
   const keyOf = (e) => `${e.library}/${e.folder}`;
@@ -164,8 +167,13 @@
     try {
       const result = await A.send(root, clientId, "library.delete", { library: e.library, folder: e.folder, paths });
       say(actionStatus, result.pending ? "action.queued" : "library.deleted", "ok");
-      if (paths === "all") location.hash = "";
-      setTimeout(() => S.refresh(), 1500);
+      if (!result.pending) {                           // appliqué : on l'enlève de la page tout de suite
+        (paths === "all" ? ["*"] : paths).forEach((p) => removed.add(`${keyOf(e)}/${p}`));
+        if (selected && (paths === "all" || paths.includes(selected.path))) pick(null);
+        if (paths === "all") location.hash = "";
+        if (lastView) apply(lastView); else route(false);
+        [1500, 4000, 8000, 15000].forEach((ms) => setTimeout(() => S.refresh(), ms));
+      }
     } catch (err) {
       say(actionStatus, err && err.message ? err.message : "error.generic", "error");
     }
@@ -200,7 +208,26 @@
     if (key === lastKey) return;
     lastKey = key;
     await loadFranchises(lib.view.map((e) => e.franchise_id));
-    entries = lib.view.slice().sort((a, b) => titleOf(a).localeCompare(titleOf(b)));
+    lastView = lib.view;
+    scannedAt = lib.scanned_at;
+    apply(lib.view);
+  }
+
+  /* La vue du client, moins ce qui vient d'être supprimé (oublié dès que la copie ne l'a plus). */
+  function apply(view) {
+    const present = new Set();
+    view.forEach((e) => e.files.forEach((f) => present.add(`${keyOf(e)}/${f[3]}`)));
+    view.forEach((e) => present.add(`${keyOf(e)}/*`));
+    [...removed].forEach((k) => { if (!present.has(k)) removed.delete(k); });
+    entries = view
+      .filter((e) => !removed.has(`${keyOf(e)}/*`))
+      .map((e) => ({ ...e, files: e.files.filter((f) => !removed.has(`${keyOf(e)}/${f[3]}`)) }))
+      .filter((e) => e.files.length)
+      .sort((a, b) => titleOf(a).localeCompare(titleOf(b)));
+    renderTools();
+  }
+
+  function renderTools() {
     const libs = [...new Set(entries.map((e) => e.library))].sort();
     const keep = libSelect.value;
     libSelect.replaceChildren(libSelect.options[0], ...libs.map((l) => {
@@ -211,8 +238,8 @@
     libSelect.value = libs.includes(keep) ? keep : "";
     libSelect.hidden = libs.length < 2;
     $("[data-scan]").hidden = !canEdit;
-    $("[data-scanned]").textContent = lib.scanned_at
-      ? t("library.scanned").replace("{date}", new Date(lib.scanned_at * 1000).toLocaleString())
+    $("[data-scanned]").textContent = scannedAt
+      ? t("library.scanned").replace("{date}", new Date(scannedAt * 1000).toLocaleString())
       : t("library.never");
     route();
   }
