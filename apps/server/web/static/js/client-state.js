@@ -176,6 +176,26 @@
 
   document.addEventListener("htmx:afterSwap", (event) => decorate(event.target));
 
+  /* Menu de l'avatar : « ! n » à côté de « Gérer le client » = ce qui attend une action de ma part
+     (demandes à approuver, dossiers de bibliothèque à vérifier). */
+  function attention(st) {
+    const me = (st.raw.members || []).find((m) => m.user_id === userId);
+    const can = (perm) => Boolean(me) && (me.role === "owner" || Boolean(me.permissions[perm])
+                                          || Boolean(me.permissions.manage_client));
+    const requests = can("manage_queue") ? (st.raw.requests || []).length : 0;
+    const folders = can("manage_client") && st.raw.library
+      ? st.raw.library.items.filter((i) => i.status === "review" || i.status === "not_found").length : 0;
+    const n = requests + folders;
+    document.querySelectorAll("[data-attention]").forEach((el) => {
+      el.hidden = !n;
+      el.textContent = "! " + n;
+      el.title = t("nav.count_todo").replace("{r}", requests).replace("{f}", folders);
+    });
+    const dot = document.querySelector("[data-avatar-dot]");
+    if (dot && n) dot.hidden = false;
+  }
+  listeners.push(attention);
+
   window.PadClientState = {
     get: () => loading || refresh(),
     refresh,

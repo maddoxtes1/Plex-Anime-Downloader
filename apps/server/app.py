@@ -129,11 +129,23 @@ def create_app(env: Env | None = None, start_local_client: bool = True,
 
     @app.context_processor
     def _template_globals():
-        from flask import request
+        from flask import g, request
         theme = request.cookies.get("theme", "auto")
         from apps.server.web.routes.pages import selected_client
         nav_clients, current_client = selected_client()
+        # Pastilles du menu de l'avatar : téléchargements en cours (direct du client), saisons à indexer.
+        counts = {"downloads": 0, "admin": 0}
+        user = g.get("user")
+        if user is not None:
+            if current_client is not None and app.config.get("HUB") is not None:
+                counts["downloads"] = sum(1 for j in app.config["HUB"].jobs(current_client["id"])
+                                          if j.get("status") in ("running", "queued"))
+            if user["is_server_admin"]:
+                counts["admin"] = app.config["DB"].one(
+                    "SELECT COUNT(DISTINCT site_page_id) AS n FROM site_seasons WHERE match_state = 'pending' "
+                    "AND checked_at IS NOT NULL")["n"]
         return {
+            "nav_counts": counts,
             "nav_clients": nav_clients,
             "current_client": current_client,
             "t": i18n.t,

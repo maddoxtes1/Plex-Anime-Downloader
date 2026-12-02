@@ -890,5 +890,8 @@
   "ap.drop": "Enlever la tranche",
   "ap.ranges": "{n} tranche(s)",
   "cstate.follow_auto": "Suivi : les nouveaux épisodes seront téléchargés",
-  "cstate.follow_once": "Ajouté : ce qui existe sera téléchargé"
+  "cstate.follow_once": "Ajouté : ce qui existe sera téléchargé",
+  "nav.count_downloads": "{n} téléchargement(s) en cours",
+  "nav.count_admin": "{n} fiche(s) de site à indexer",
+  "nav.count_todo": "À faire : {r} demande(s), {f} dossier(s) à vérifier"
 }

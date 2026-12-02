@@ -45,7 +45,7 @@
       </div>
       {# Menu du compte : un clic sur l'avatar (sans JS : <details> s'ouvre quand même). #}
       <details class="user-menu" data-user-menu>
-        <summary class="avatar" aria-label="{{ t('nav.menu') }}" title="{{ g.user.username }}">{{ g.user.username[:1]|upper }}</summary>
+        <summary class="avatar" aria-label="{{ t('nav.menu') }}" title="{{ g.user.username }}">{{ g.user.username[:1]|upper }}<span class="avatar-dot" data-avatar-dot {% if not nav_counts.admin %}hidden{% endif %}></span></summary>
         <div class="user-panel">
           <div class="user-panel-head">
             <span class="avatar avatar-big" aria-hidden="true">{{ g.user.username[:1]|upper }}</span>
@@ -59,7 +59,11 @@
           <nav class="user-panel-links">
             {% if current_client %}
             <a href="{{ url_for('pages.client_page', client_id=current_client.id) }}" {% if request.endpoint and request.endpoint.startswith('pages.client_') %}aria-current="page"{% endif %}>
-              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 5h16v11H4zM8 20h8M12 16v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>{{ t("nav.manage_client") }}</a>
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 5h16v11H4zM8 20h8M12 16v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>{{ t("nav.manage_client") }}
+              <span class="menu-counts">
+                {% if nav_counts.downloads %}<span class="menu-count down" title="{{ t('nav.count_downloads', n=nav_counts.downloads) }}"><svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>{{ nav_counts.downloads }}</span>{% endif %}
+                <span class="menu-count todo" data-attention hidden></span>
+              </span></a>
             {% endif %}
           </nav>
           <hr>
@@ -68,7 +72,8 @@
               <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>{{ t("nav.account") }} <span class="muted small">{{ t("nav.soon") }}</span></span>
             {% if g.user.is_server_admin %}
             <a href="{{ url_for('admin.index') }}" {% if request.endpoint and request.endpoint.startswith('admin.') %}aria-current="page"{% endif %}>
-              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>{{ t("nav.admin_panel") }}</a>
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>{{ t("nav.admin_panel") }}
+              {% if nav_counts.admin %}<span class="menu-counts"><span class="menu-count todo" title="{{ t('nav.count_admin', n=nav_counts.admin) }}">! {{ nav_counts.admin if nav_counts.admin < 100 else "99+" }}</span></span>{% endif %}</a>
             {% endif %}
           </nav>
           <form method="post" action="{{ url_for('pages.set_theme') }}" class="user-panel-theme">
