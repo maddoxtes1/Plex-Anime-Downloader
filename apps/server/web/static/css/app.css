@@ -989,3 +989,10 @@ body.adult-page { overflow: hidden; }
   .ap-range-target, .ap-range-start { grid-column: 1 / -1; }
   .ap-search { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Bulle de confirmation (ex. « Envoyé au client ») */
+.toast { position: fixed; left: 50%; bottom: 1.5rem; transform: translateX(-50%); z-index: 1100; max-width: min(32rem, calc(100% - 2rem));
+  padding: .75rem 1.1rem; border-radius: 14px; background: var(--surface); border: 1px solid var(--ok); color: inherit;
+  box-shadow: 0 14px 40px rgb(0 0 0 / .45); font-weight: 600; animation: toast-in .2s ease-out; transition: opacity .4s, transform .4s; }
+.toast.out { opacity: 0; transform: translate(-50%, .6rem); }
+@keyframes toast-in { from { opacity: 0; transform: translate(-50%, .6rem); } }

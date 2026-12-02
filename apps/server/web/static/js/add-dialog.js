@@ -134,6 +134,16 @@
     count.textContent = n ? `(${n})` : "";
   }
 
+  function toast(text) {
+    const box = document.createElement("div");
+    box.className = "toast";
+    box.setAttribute("role", "status");
+    box.textContent = text;
+    document.body.appendChild(box);
+    setTimeout(() => box.classList.add("out"), 4500);
+    setTimeout(() => box.remove(), 5000);
+  }
+
   /* Ce que le client suit déjà pour cette série (copie chiffrée, si ouverte). */
   function describe(w) {
     const what = t(w.mode === "auto" ? "add.mode_auto_short" : "add.mode_once_short");
@@ -258,15 +268,16 @@
         pending = pending || Boolean(result.pending);
         asked = asked || result.info === "request.pending";
       }
-      status.className = "alert ok";
-      status.textContent = t(pending ? "add.sent_pending" : asked ? "add.sent_request" : "add.sent")
-        .replace("{n}", String(list.length));
+      // Envoyé : le panneau se ferme, une bulle le confirme en bas de l'écran.
+      toast(t(pending ? "add.sent_pending" : asked ? "add.sent_request" : "add.sent").replace("{n}", String(list.length)));
+      dialog.close();
       if (window.PadClientState) setTimeout(() => window.PadClientState.refresh().then(showExisting), 1500);
+      return;
     } catch (err) {
       status.className = "alert error";
       status.textContent = t(err && err.message ? err.message : "error.generic");
     } finally {
-      status.hidden = false;
+      status.hidden = !dialog.open;                  // fermé (envoyé) : la bulle a déjà tout dit
       submit.disabled = choices().length === 0;
     }
   });
