@@ -213,6 +213,7 @@ class SourceTests(unittest.TestCase):
         self.assertEqual(payload, {"title": "S1E2 – Ce jour-là", "anime_id": 1326, "turnstile_token": "",
                                    "episode_id": 95410})
         self.assertEqual(headers["X-XSRF-TOKEN"], "e:abc")
+        self.assertEqual(len(self.session.cookies), 1)            # remplacés à chaque page, pas empilés
         self.assertEqual(self.session.headers["User-Agent"], "Mozilla/5.0 Flaresolverr")
 
     def test_first_episode_fallback(self):

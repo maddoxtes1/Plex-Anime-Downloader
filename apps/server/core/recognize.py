@@ -584,8 +584,8 @@ def search_for_season(db: Database, client: AniListClient, season_id: int, text:
     if not text:
         raise ValueError("recherche vide")
     season = db.one(
-        "SELECT ss.*, IFNULL((SELECT MAX(sl.episode_count) FROM site_langs sl WHERE sl.site_season_id = ss.id), 0) "
-        "AS episode_count FROM site_seasons ss WHERE ss.id = ?", (season_id,))
+        "SELECT ss.*, MAX(IFNULL((SELECT MAX(sl.episode_count) FROM site_langs sl WHERE sl.site_season_id = ss.id), 0), "
+        "ss.announced) AS episode_count FROM site_seasons ss WHERE ss.id = ?", (season_id,))
     if season is None:
         raise ValueError("saison inconnue")
     words, ids, used = text.split(), [], text
@@ -613,12 +613,13 @@ def search_for_season(db: Database, client: AniListClient, season_id: int, text:
 def add_part(db: Database, client: AniListClient | None, season_id: int, media_id: int, first: int,
              last: int | None = None, user_id: int | None = None, start: int = 1, now: int | None = None) -> None:
     """Les épisodes `first` à `last` du site sont l'œuvre `media_id`, à partir de son épisode `start`
-    (le site a mis plusieurs œuvres dans une saison). Répétable, plage par plage, jusqu'à ce que tous
+    (le site a mis plusieurs œuvres dans une saison). Fin de la saison : le plus grand entre les
+    épisodes avec lecteur et ceux annoncés par le site (Nakanime, FrAnime). Répétable, plage par plage, jusqu'à ce que tous
     les épisodes soient couverts ; ce qui n'est assigné à rien reste à l'œuvre principale de la saison."""
     now = int(time.time()) if now is None else now
     season = db.one(
-        "SELECT ss.*, IFNULL((SELECT MAX(sl.episode_count) FROM site_langs sl WHERE sl.site_season_id = ss.id), 0) "
-        "AS episode_count FROM site_seasons ss WHERE ss.id = ?", (season_id,))
+        "SELECT ss.*, MAX(IFNULL((SELECT MAX(sl.episode_count) FROM site_langs sl WHERE sl.site_season_id = ss.id), 0), "
+        "ss.announced) AS episode_count FROM site_seasons ss WHERE ss.id = ?", (season_id,))
     if season is None:
         raise ValueError("saison inconnue")
     last = season["episode_count"] if last is None else last
@@ -633,8 +634,8 @@ def add_part(db: Database, client: AniListClient | None, season_id: int, media_i
             _recognized(db, season_id, media_id, None, "admin", user_id, offset=0, now=now)
             db.execute("DELETE FROM episode_map WHERE site_season_id = ?", (season_id,))
         season = db.one(
-            "SELECT ss.*, IFNULL((SELECT MAX(sl.episode_count) FROM site_langs sl WHERE sl.site_season_id = ss.id), 0) "
-            "AS episode_count FROM site_seasons ss WHERE ss.id = ?", (season_id,))
+            "SELECT ss.*, MAX(IFNULL((SELECT MAX(sl.episode_count) FROM site_langs sl WHERE sl.site_season_id = ss.id), 0), "
+            "ss.announced) AS episode_count FROM site_seasons ss WHERE ss.id = ?", (season_id,))
     with db.transaction():
         db.execute("DELETE FROM episode_map WHERE site_season_id = ? AND site_episode BETWEEN ? AND ?",
                    (season_id, first, last))

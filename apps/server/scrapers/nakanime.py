@@ -296,10 +296,14 @@ class NakanimeSource(Source):
             if attempt == PAGE_RETRIES:
                 raise error
             self.sleep(RETRY_WAIT * attempt)
-        for cookie in result.cookies:
-            if isinstance(cookie, dict) and cookie.get("name"):
-                self.session.cookies.set(cookie["name"], str(cookie.get("value") or ""),
-                                         domain=cookie.get("domain") or urlparse(self.base_url).hostname)
+        # Les cookies de CETTE page remplacent les précédents : les ajouter à chaque page faisait
+        # grossir l'en-tête Cookie jusqu'au « 400 Request Header Or Cookie Too Large » du site.
+        fresh = {c["name"]: str(c.get("value") or "") for c in result.cookies
+                 if isinstance(c, dict) and c.get("name")}
+        if fresh:
+            self.session.cookies.clear()
+            for name, value in fresh.items():
+                self.session.cookies.set(name, value)
         if result.user_agent:
             self.session.headers["User-Agent"] = result.user_agent
         return body
@@ -323,7 +327,13 @@ class NakanimeSource(Source):
         if response.status_code == 404:
             raise NotFoundError(path)
         if response.status_code in (400, 422):
-            raise RefusedError(f"HTTP {response.status_code} sur {path}")
+            try:
+                detail = json.dumps(parse_api(response.content, response.headers.get("x-enc") == "1"),
+                                    ensure_ascii=False)[:300]
+            except FetchError:
+                detail = repr(response.content[:120])
+            raise RefusedError(f"HTTP {response.status_code} sur {path} : {detail} (envoyé : "
+                               f"{json.dumps(payload, ensure_ascii=False)})")
         if response.status_code >= 400:
             raise FetchError(f"HTTP {response.status_code} sur {path}")
         return parse_api(response.content, response.headers.get("x-enc") == "1")

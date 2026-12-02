@@ -392,6 +392,18 @@ class RecognizeTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             rc.add_part(self.db, self.client, season, 19163, 20, 10, user_id=None, now=NOW)   # plage à l'envers
 
+    def test_range_can_reach_announced_episodes(self):
+        """Nakanime : 24 épisodes annoncés, 3 seulement avec un lecteur pour l'instant -> 13–24 accepté."""
+        _, ids = self.page(FRANIME, "7778", "Date A Live", [("OAV 3", "/anime/dal?s=3&k=ova", "ova", 3, 1, 3)])
+        season = ids["OAV 3"]
+        with self.assertRaises(ValueError):
+            rc.add_part(self.db, self.client, season, 20767, 13, 24, user_id=None, now=NOW)
+        self.db.execute("UPDATE site_seasons SET announced = 24 WHERE id = ?", (season,))
+        rc.add_part(self.db, self.client, season, 17641, 1, 12, user_id=None, now=NOW)
+        rc.add_part(self.db, self.client, season, 20767, 13, 24, user_id=None, now=NOW)
+        parts = rc.season_view(self.db, season)["parts"]
+        self.assertEqual([(p["media_id"], p["first"], p["last"]) for p in parts], [(17641, 1, 12), (20767, 13, 24)])
+
     def test_pending_season_split_into_two_works(self):
         """Une « OAV 3 » de 5 épisodes = OAV A (3 ép.) puis OAV B (2 ép.), saison encore à vérifier."""
         _, ids = self.page(FRANIME, "7777", "Date A Live", [("OAV 3", "/anime/dal?s=3&k=ova", "ova", 3, 1, 3)])
