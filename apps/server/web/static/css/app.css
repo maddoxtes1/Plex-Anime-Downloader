@@ -42,8 +42,9 @@ h2 { font-size: 1.2rem; margin: 1.5rem 0 .5rem; }
 .topnav a[aria-current="page"] { opacity: 1; background: var(--accent); color: var(--accent-text); box-shadow: 0 2px 10px rgb(0 0 0 / .25); }
 
 .topbar-end { display: flex; align-items: center; gap: .6rem; justify-self: end; min-width: 0; }
-.topbar-client { display: inline-flex; align-items: center; gap: .1rem; padding-left: .7rem; border-radius: 999px;
-  border: 1px solid var(--border); background: rgb(127 127 127 / .08); min-width: 0; }
+.topbar-client { display: inline-flex; align-items: center; gap: .45rem; padding: .38rem .85rem; border-radius: 999px;
+  border: 1px solid var(--border); background: rgb(127 127 127 / .08); min-width: 0; font-size: .9rem; font-weight: 600; }
+.topbar-client-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 14rem; }
 .topbar-client-icon { flex: none; opacity: .7; }
 .client-picker { margin: 0; min-width: 0; }
 .client-picker select { width: auto; max-width: 13rem; font-size: .9rem; font-weight: 600; padding: .38rem .6rem;
@@ -88,8 +89,11 @@ h2 { font-size: 1.2rem; margin: 1.5rem 0 .5rem; }
 .user-panel-logout { margin: 0; border-top: 1px solid var(--border); padding-top: .35rem; }
 .user-panel-logout button { border: 0; background: transparent; cursor: pointer; justify-content: flex-start; color: var(--danger, #e5534b); }
 
-/* Écran moyen : le choix du client n'est plus que dans le menu. */
+/* Écran moyen : nom du client plus court ; petit écran : seulement dans le menu. */
 @media (max-width: 900px) {
+  .topbar-client-name { max-width: 8rem; }
+}
+@media (max-width: 640px) {
   .topbar-client { display: none; }
 }
 /* Petit écran : logo + avatar sur la 1re ligne, onglets en dessous sur toute la largeur. */

@@ -32,15 +32,16 @@
         {% else %}
         <option value="" selected>{{ t("nav.no_client") }}</option>
         {% endfor %}
-        <option value="manage">{{ t("nav.manage_clients") }}</option>
       </select>
       <noscript><button type="submit">OK</button></noscript>
     </form>
     {% endmacro %}
     <div class="topbar-end">
+      {# Le client sur lequel on est (on en change dans le menu de l'avatar). #}
       <div class="topbar-client" title="{{ t('nav.client') }}">
         <svg class="topbar-client-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 5h16v11H4zM8 20h8M12 16v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        {{ client_select("client-select") }}
+        <span class="sr-only">{{ t("nav.client") }} :</span>
+        <span class="topbar-client-name">{{ current_client.name if current_client else t("nav.no_client") }}</span>
       </div>
       {# Menu du compte : un clic sur l'avatar (sans JS : <details> s'ouvre quand même). #}
       <details class="user-menu" data-user-menu>
@@ -53,7 +54,7 @@
           </div>
           <div class="user-panel-client">
             <span class="user-panel-label">{{ t("nav.client") }}</span>
-            {{ client_select("client-select-menu") }}
+            {{ client_select("client-select") }}
           </div>
           <nav class="user-panel-links">
             {% if current_client %}
@@ -62,8 +63,6 @@
             <a href="{{ url_for('pages.client_settings', client_id=current_client.id) }}" {% if request.endpoint == 'pages.client_settings' %}aria-current="page"{% endif %}>
               <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8M14 5v4M8 15v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>{{ t("nav.settings") }}</a>
             {% endif %}
-            <a href="{{ url_for('pages.my_clients') }}" {% if request.endpoint == 'pages.my_clients' %}aria-current="page"{% endif %}>
-              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 5h16v11H4zM8 20h8M12 16v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>{{ t("nav.clients") }}</a>
           </nav>
           <hr>
           <nav class="user-panel-links">
