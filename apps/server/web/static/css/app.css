@@ -935,3 +935,23 @@ body.adult-page { overflow: hidden; }
 .ap-draftbar { position: sticky; bottom: 1rem; margin-top: 1.5rem; display: flex; align-items: center; gap: .8rem;
   flex-wrap: wrap; padding: .7rem 1rem; border-radius: 14px; background: var(--surface); border: 1px solid #8b5cf6; }
 .ap-draftbar [data-draft-count] { margin-right: auto; font-weight: 600; }
+
+/* --- Paramètres d'un client : cartes résumées, une partie ouverte à la fois ----------------- */
+.st-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: .8rem; margin-bottom: 1rem; }
+.st-card { display: flex; align-items: center; gap: .9rem; padding: 1rem 1.1rem; border-radius: 16px; background: var(--surface);
+  border: 1px solid var(--border); text-decoration: none; color: inherit; transition: border-color .15s, transform .15s; }
+.st-card:hover { border-color: #8b5cf6; transform: translateY(-2px); }
+.st-card-icon { width: 2.8rem; height: 2.8rem; flex: none; border-radius: 12px; display: grid; place-items: center;
+  background: color-mix(in srgb, #8b5cf6 16%, transparent); color: #c4b5fd; }
+.st-card-text { display: grid; gap: .2rem; min-width: 0; }
+.st-card-text strong { font-size: 1.02rem; }
+.st-card-text .small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-card-go { margin-left: auto; flex: none; opacity: .5; }
+.st-back { display: block; width: 100%; margin-bottom: -.4rem; }
+.st-root:not([data-show="downloads"]):not([data-show="libraries"]):not([data-show="naming"]) #cs { display: none; }
+.st-root:not([data-show="members"]) .st-members { display: none; }
+.st-root:not([data-show="downloads"]):not([data-show="libraries"]):not([data-show="naming"]) .st-save { display: none; }
+.st-save { display: flex; align-items: center; justify-content: flex-end; gap: .8rem; flex-wrap: wrap;
+  position: sticky; bottom: 1rem; padding: .7rem 1rem; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); }
+.st-save .alert { margin: 0 auto 0 0; }
+.st-root #cs-status { margin-bottom: 1rem; }

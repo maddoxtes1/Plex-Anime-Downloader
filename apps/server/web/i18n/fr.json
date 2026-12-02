@@ -854,5 +854,16 @@
   "ap.save": "Enregistrer",
   "ap.save_next": "Enregistrer et passer au suivant",
   "ap.saved": "{n} choix enregistré(s).",
-  "nav.manage_client": "Gérer le client"
+  "nav.manage_client": "Gérer le client",
+  "st.downloads": "Téléchargements",
+  "st.libraries": "Bibliothèques",
+  "st.naming": "Nommage des fichiers",
+  "st.members": "Membres",
+  "st.loading": "…",
+  "st.locked": "Ouvre la copie du client pour voir",
+  "st.sum.downloads": "{n} en même temps · {when}",
+  "st.sum.always": "à toute heure",
+  "st.sum.libraries": "{n} bibliothèque(s) : {names}",
+  "st.sum.no_library": "Aucune bibliothèque",
+  "st.sum.members": "{n} membre(s) · {k} invitation(s)"
 }

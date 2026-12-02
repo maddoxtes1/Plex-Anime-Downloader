@@ -332,11 +332,9 @@ def _member_client(client_id: int):
 @bp.get("/clients/<int:client_id>/members")
 @login_required
 def client_members(client_id: int):
-    """Membres : la page est une coquille, la liste vient de la copie chiffrée du client (D50)."""
-    from apps.client.core.members import PERMISSIONS
-    client = _member_client(client_id)
-    return render_template("client_members.html", client=client, permissions=list(PERMISSIONS),
-                           js_messages=("members.", "perm.", "cs.", "invite."))
+    """Membres : maintenant dans les Paramètres (carte « Membres »)."""
+    _member_client(client_id)
+    return redirect(url_for("pages.client_settings", client_id=client_id) + "#members")
 
 
 @bp.get("/clients/<int:client_id>/requests")
@@ -382,10 +380,12 @@ def client_settings(client_id: int):
         abort(404)
     selected_client()
     g.current_client = client
+    from apps.client.core.members import PERMISSIONS
     return render_template("client_settings.html", client=client, online=hub.is_online(client_id), langs=LANGS,
                            presets=PRESETS, variables=VARIABLES, film_formats=FILM_FORMATS,
-                           ova_formats=(OVA_SEASON_FORMATS, OVA_SERIES_FORMATS),
-                           js_messages=("action.", "error.", "config.", "cs.", "naming.", "langs."))
+                           ova_formats=(OVA_SEASON_FORMATS, OVA_SERIES_FORMATS), permissions=list(PERMISSIONS),
+                           js_messages=("action.", "error.", "config.", "cs.", "naming.", "langs.", "st.",
+                                        "members.", "perm.", "invite."))
 
 
 CLIENT_COOKIE = "client"

@@ -1,10 +1,4 @@
-{% extends "client_base.html" %}
-{% block title %}{{ t("members.title") }} · {{ client.name }}{% endblock %}
-{% block client_tab %}members{% endblock %}
-{% block client_content %}
-<header class="cl-head"><h1>{{ t("nav.members") }}</h1></header>
-<p class="muted small">{{ t("members.intro") }}</p>
-
+{# Membres et invitations d'un client (panneau « Membres » des Paramètres), rempli par client-members.js. #}
 <div id="members" data-client-page="members" data-client-id="{{ client.id }}">
   <p class="alert" data-status role="status">{{ t("cs.loading") }}</p>
   <label hidden data-password>{{ t("login.password") }}
@@ -62,8 +56,3 @@
     </div>
   </div>
 </template>
-{% endblock %}
-{% block scripts %}
-<script type="application/json" id="perm-list">{{ permissions | tojson }}</script>
-<script src="{{ url_for('static', filename='js/client-members.js') }}" defer></script>
-{% endblock %}

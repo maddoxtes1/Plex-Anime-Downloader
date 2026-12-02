@@ -2,8 +2,28 @@
 {% block title %}{{ t("cs.title") }} · {{ client.name }}{% endblock %}
 {% block client_tab %}settings{% endblock %}
 {% block client_content %}
-<header class="cl-head"><h1>{{ t("nav.settings") }}</h1></header>
-<p class="muted small">{{ t("cs.intro") }}</p>
+<div class="st-root" data-st-root>
+<header class="cl-head">
+  <a href="#" class="cl-link small st-back" data-st-back hidden>← {{ t("nav.settings") }}</a>
+  <h1 data-st-title data-default="{{ t('nav.settings') }}">{{ t("nav.settings") }}</h1>
+</header>
+
+{# Vue d'ensemble : une carte par partie, avec un résumé ; un clic ouvre la partie (#downloads…). #}
+<div class="st-cards" data-st-overview>
+  {% for key, icon in (("downloads", '<path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14"/>'),
+                       ("libraries", '<path d="M3 7h6l2 2h10v10H3z"/>'),
+                       ("naming", '<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5"/>'),
+                       ("members", '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c.8-3.5 3.2-5 6-5s5.2 1.5 6 5M16 5.5a3 3 0 010 5.5M18 15c1.6.6 2.6 2.2 3 5"/>')) %}
+  <a class="st-card" href="#{{ key }}" data-st-card="{{ key }}">
+    <span class="st-card-icon"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">{{ icon|safe }}</svg></span>
+    <span class="st-card-text">
+      <strong>{{ t("st." ~ key) }}</strong>
+      <span class="muted small" data-sum="{{ key }}">{{ t("st.loading") }}</span>
+    </span>
+    <svg class="st-card-go" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </a>
+  {% endfor %}
+</div>
 
 <div id="cs" data-client-id="{{ client.id }}" data-ova-season="{{ ova_formats[0]|tojson|forceescape }}"
      data-ova-series="{{ ova_formats[1]|tojson|forceescape }}" data-film="{{ film_formats|tojson|forceescape }}">
@@ -17,8 +37,8 @@
   </div>
 
   <form id="cs-form" class="form cs-form" hidden>
-    <section class="card">
-      <h2>{{ t("cs.downloads") }}</h2>
+    <section class="card" data-panel="downloads">
+      <h2 class="sr-only">{{ t("cs.downloads") }}</h2>
       <label>{{ t("cs.parallel") }}
         <input name="max_parallel_downloads" type="number" min="1" max="10" required>
       </label>
@@ -30,8 +50,8 @@
       <p class="muted small">{{ t("cs.schedule_help") }}</p>
     </section>
 
-    <section class="card">
-      <h2>{{ t("cs.naming") }}</h2>
+    <section class="card" data-panel="naming">
+      <h2 class="sr-only">{{ t("cs.naming") }}</h2>
       <p class="muted small">{{ t("cs.naming_help") }}</p>
       <label>{{ t("cs.preset") }}
         <select data-preset="default">
@@ -49,15 +69,17 @@
       </details>
     </section>
 
-    <section class="card">
-      <h2>{{ t("cs.libraries") }}</h2>
+    <section class="card" data-panel="libraries">
+      <h2 class="sr-only">{{ t("cs.libraries") }}</h2>
       <p class="muted small">{{ t("cs.libraries_help") }}</p>
       <div id="cs-libs"></div>
       <button type="button" id="cs-add-lib">{{ t("cs.add_library") }}</button>
     </section>
 
-    <p id="cs-save-status" class="alert" role="status" hidden></p>
-    <button type="submit" class="primary">{{ t("cs.save") }}</button>
+    <div class="st-save">
+      <p id="cs-save-status" class="alert" role="status" hidden></p>
+      <button type="submit" class="primary">{{ t("cs.save") }}</button>
+    </div>
   </form>
 
   <datalist id="cs-folders"></datalist>
@@ -110,7 +132,16 @@
     </fieldset>
   </template>
 </div>
+
+<section class="st-members" data-panel="members">
+  <p class="muted small">{{ t("members.intro") }}</p>
+  {% include "_client_members.html" %}
+</section>
+</div>
 {% endblock %}
 {% block scripts %}
+<script type="application/json" id="perm-list">{{ permissions | tojson }}</script>
+<script src="{{ url_for('static', filename='js/client-members.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/client-settings-cards.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/client-settings.js') }}" defer></script>
 {% endblock %}
