@@ -59,6 +59,8 @@
       series: new Set(raw.franchises || []),
       library: new Set(raw.library_episodes || []),       // D55 : trouvés au scan des bibliothèques
       followed: new Set((raw.watchlist || []).map((w) => w.franchise_id)),
+      // Suivis « nouveaux épisodes aussi » (les autres : téléchargés une fois).
+      followedAuto: new Set((raw.watchlist || []).filter((w) => w.mode === "auto").map((w) => w.franchise_id)),
     };
   }
 
@@ -129,12 +131,21 @@
     root.querySelectorAll("[data-franchise-id]").forEach((card) => {
       const ids = [parseInt(card.dataset.franchiseId, 10)];
       const badge = card.querySelector("[data-series-state]");
-      if (!badge) return;
+      const follow = card.querySelector("[data-follow-state]");
       const has = ids.some((id) => state.series.has(id)), followed = ids.some((id) => state.followed.has(id));
-      badge.hidden = !(has || followed);
-      badge.className = "poster-badge" + (has ? "" : " followed");
-      badge.textContent = has ? "✓" : t("cstate.followed");
-      badge.title = has ? t("cstate.series_has") : t("cstate.followed");
+      if (badge) {                                     // ✓ : des épisodes sont déjà sur le client
+        badge.hidden = !has;
+        badge.className = "poster-badge";
+        badge.textContent = "✓";
+        badge.title = t("cstate.series_has");
+      }
+      if (follow) {                                    // ↓ : suivi, sera téléchargé
+        const auto = ids.some((id) => state.followedAuto.has(id));
+        follow.hidden = !followed;
+        follow.classList.toggle("once", followed && !auto);
+        follow.title = t(auto ? "cstate.follow_auto" : "cstate.follow_once");
+        follow.setAttribute("aria-label", follow.title);
+      }
     });
   }
 

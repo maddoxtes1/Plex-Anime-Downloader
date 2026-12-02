@@ -8,7 +8,7 @@
     <a class="poster{% if s.adult %} adult{% endif %}" href="{{ url_for('pages.anime', franchise_id=s.id) }}" data-franchise-id="{{ s.id }}">
       <span class="poster-frame">
         {% if s.cover_url %}<img src="{{ s.cover_url }}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">{% else %}<span class="poster-empty"></span>{% endif %}
-        <span class="poster-badge" data-series-state hidden></span>
+        <span class="poster-flags"><span class="poster-follow" data-follow-state hidden><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="poster-badge" data-series-state hidden></span></span>
         {% if s.adult %}<span class="adult-badge">18+</span>{% endif %}
         {% if s.langs %}<span class="poster-langs">{% for l in s.langs.split(",")|langsort %}<span>{{ l|upper }}</span>{% endfor %}</span>{% endif %}
       </span>

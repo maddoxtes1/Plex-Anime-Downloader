@@ -888,5 +888,7 @@
   "ap.too_far": "la saison n'a que {n} ép.",
   "ap.cut": "Couper",
   "ap.drop": "Enlever la tranche",
-  "ap.ranges": "{n} tranche(s)"
+  "ap.ranges": "{n} tranche(s)",
+  "cstate.follow_auto": "Suivi : les nouveaux épisodes seront téléchargés",
+  "cstate.follow_once": "Ajouté : ce qui existe sera téléchargé"
 }

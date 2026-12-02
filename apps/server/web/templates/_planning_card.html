@@ -11,7 +11,7 @@
     <span class="plan-langs">{% for l in p.langs|langsort %}<span>{{ l|upper }}</span>{% endfor %}</span>
     <span class="plan-source">{% for s in p.sources %}<img src="{{ url_for('static', filename='img/sources/' ~ s ~ '.png') }}" alt="{{ s }}" title="{{ s }}" loading="lazy">{% endfor %}</span>
     {% if p.adult %}<span class="adult-badge">18+</span>{% endif %}
-    <span class="poster-badge" data-series-state hidden></span>
+    <span class="poster-flags"><span class="poster-follow" data-follow-state hidden><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="poster-badge" data-series-state hidden></span></span>
   </span>
   <span class="plan-title">{{ p.franchise_title or p.title }}</span>
   <span class="plan-meta">
