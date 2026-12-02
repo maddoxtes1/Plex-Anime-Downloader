@@ -97,3 +97,84 @@ def describe_jobs(db: Database, jobs: list[dict]) -> list[dict]:
         out.append({**job, "episode": e, "franchise": f,
                     "cover": (e and e["cover"]) or (f and f["cover"])})
     return out
+
+
+# --- Approbation des bibliothèques : recherche et épisodes -------------------------------------------
+
+def franchise_works(db: Database, franchise_id: int) -> dict | None:
+    """Une franchise du catalogue avec ses œuvres (« Saison 1 »…, nombre d'épisodes) et, pour chacune,
+    ses versions (variantes : Kai, sans fillers, mini-épisodes…)."""
+    f = db.one("SELECT f.id, f.title, m.cover_url FROM franchises f LEFT JOIN anilist_media m "
+               "ON m.id = f.cover_media_id WHERE f.id = ? AND f.hidden = 0", (franchise_id,))
+    if f is None:
+        return None
+    count = lambda media_id: db.one("SELECT COUNT(*) AS n FROM work_episodes WHERE media_id = ?", (media_id,))["n"]
+    numbers = work_numbers(db, franchise_id)
+    rows = db.all("SELECT w.media_id, w.kind, w.variant_of, w.variant_label, w.manual_title, m.title_english, "
+                  "m.title_romaji FROM works w LEFT JOIN anilist_media m ON m.id = w.media_id WHERE w.franchise_id = ?",
+                  (franchise_id,))
+    variants: dict[int, list] = {}
+    for w in rows:
+        if w["variant_of"]:
+            variants.setdefault(w["variant_of"], []).append(
+                {"media_id": w["media_id"], "label": w["variant_label"] or "Variante", "count": count(w["media_id"])})
+    works_out = []
+    for media_id, (kind, number) in numbers.items():
+        w = next(r for r in rows if r["media_id"] == media_id)
+        works_out.append({"media_id": media_id, "kind": kind, "number": number, "label": _label(kind, number, None),
+                          "title": w["manual_title"] or w["title_english"] or w["title_romaji"],
+                          "count": count(media_id), "variants": variants.get(media_id, [])})
+    return {"franchise_id": f["id"], "title": f["title"], "cover": f["cover_url"], "works": works_out}
+
+
+def search_catalog(db: Database, text: str, limit: int = 8) -> list[dict]:
+    """Franchises du catalogue dont le titre (ou celui d'une de leurs œuvres) contient le texte."""
+    text = (text or "").strip()[:100]
+    if len(text) < 2:
+        return []
+    # « Bleach Kai » : rien avec tout le texte -> on réessaie avec un mot de moins à la fin.
+    words, ids = text.split(), []
+    for size in range(len(words), 0, -1):
+        part = " ".join(words[:size])
+        if len(part) < 2:
+            break
+        like = f"%{part}%"
+        ids = [r["id"] for r in db.all(
+            "SELECT DISTINCT f.id FROM franchises f LEFT JOIN works w ON w.franchise_id = f.id "
+            "LEFT JOIN anilist_media m ON m.id = w.media_id WHERE f.hidden = 0 AND (f.title LIKE ? OR m.title_english LIKE ? "
+            "OR m.title_romaji LIKE ?) ORDER BY f.title LIKE ? DESC, length(f.title) LIMIT ?",
+            (like, like, like, f"{part}%", limit))]
+        if ids:
+            break
+    return [w for w in (franchise_works(db, i) for i in ids) if w]
+
+
+def search_anilist(db: Database, client, text: str) -> list[dict]:
+    """Recherche AniList (avec le cache du serveur) ; chaque résultat dit s'il est déjà au catalogue."""
+    from apps.server.core.anilist import cached_search
+    text = (text or "").strip()[:100]
+    if len(text) < 2:
+        return []
+    out = []
+    for media_id in cached_search(db, client, text)[:10]:
+        m = db.one("SELECT * FROM anilist_media WHERE id = ?", (media_id,))
+        if m is None:
+            continue
+        work = db.one("SELECT franchise_id FROM works WHERE media_id = ?", (media_id,))
+        out.append({"id": media_id, "title": m["title_english"] or m["title_romaji"], "cover": m["cover_url"],
+                    "format": m["format"], "year": m["year"], "episodes": m["episodes"],
+                    "franchise_id": work["franchise_id"] if work else None})
+    return out
+
+
+def episodes_of_works(db: Database, media_ids) -> dict[str, dict]:
+    """Pour le client (répartition d'un dossier) : œuvre -> franchise et épisodes [[numéro, id], ...]."""
+    out = {}
+    for media_id in _ids(media_ids):
+        w = db.one("SELECT franchise_id FROM works WHERE media_id = ?", (media_id,))
+        if w is None:
+            continue
+        out[str(media_id)] = {"franchise_id": w["franchise_id"], "episodes": [
+            [e["number"], e["id"]] for e in db.all("SELECT id, number FROM work_episodes WHERE media_id = ? "
+                                                   "ORDER BY number", (media_id,))]}
+    return out

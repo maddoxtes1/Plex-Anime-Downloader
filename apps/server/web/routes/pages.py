@@ -301,7 +301,29 @@ def client_approval(client_id: int):
     """Approbation : dossiers des bibliothèques à relier à AniList (comme l'indexation)."""
     client = _member_client(client_id)
     return render_template("client_approval.html", client=client,
-                           js_messages=("cl.", "cs.", "library.", "ap.", "anilist.score"))
+                           js_messages=("cl.", "cs.", "library.", "ap.", "anilist.score", "anime.version_original"))
+
+
+@bp.get("/clients/<int:client_id>/find")
+@login_required
+def client_find(client_id: int):
+    """Approbation d'un dossier : chercher l'anime dans le catalogue (`q`, ou une franchise `f`) ou sur
+    AniList (`anilist=1`). Infos publiques seulement ; le nom du dossier reste dans le navigateur."""
+    from apps.server.core import client_meta as meta
+    _member_client(client_id)
+    db = current_app.config["DB"]
+    franchise = request.args.get("f", type=int)
+    if franchise:
+        found = meta.franchise_works(db, franchise)
+        return {"catalog": [found] if found else []}
+    text = request.args.get("q") or ""
+    if request.args.get("anilist"):
+        from apps.server.core.anilist import AniListClient, AniListError
+        try:
+            return {"anilist": meta.search_anilist(db, AniListClient(), text)}
+        except AniListError:
+            return {"anilist": [], "error": "ap.anilist_down"}
+    return {"catalog": meta.search_catalog(db, text)}
 
 
 @bp.get("/clients/<int:client_id>/meta")

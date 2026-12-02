@@ -955,3 +955,33 @@ body.adult-page { overflow: hidden; }
   position: sticky; bottom: 1rem; padding: .7rem 1rem; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); }
 .st-save .alert { margin: 0 auto 0 0; }
 .st-root #cs-status { margin-bottom: 1rem; }
+
+/* Approbation : étapes, recherche, tranches d'épisodes */
+.ap-groups { font-size: .88rem; font-weight: 600; }
+.ap-step { padding: 1rem 1.1rem; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); margin-top: 1rem; }
+.ap-step-title { display: flex; align-items: center; gap: .6rem; margin: 0 0 .8rem; font-size: 1.1rem; }
+.ap-step-title > span:first-child { width: 1.7rem; height: 1.7rem; border-radius: 50%; display: inline-grid; place-items: center;
+  font-size: .9rem; background: color-mix(in srgb, #8b5cf6 22%, transparent); color: #c4b5fd; }
+.ap-search { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: .5rem; align-items: center; margin-bottom: .7rem; }
+.ap-results { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: .6rem; }
+.ap-ranges { display: grid; gap: .5rem; margin-bottom: .6rem; }
+.ap-range { display: grid; grid-template-columns: 6rem auto minmax(0, 1fr) auto auto; gap: .8rem; align-items: center;
+  padding: .6rem .8rem; border-radius: 12px; border: 1px solid var(--border); background: rgb(127 127 127 / .05); }
+.ap-range-local { font-weight: 700; }
+.ap-range-eps { display: inline-flex; align-items: center; gap: .35rem; }
+.ap-range-eps input, .ap-range-start input { width: 4.6rem; padding: .35rem .5rem; }
+.ap-range-target { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; min-width: 0; }
+.ap-range-target select { font-size: .85rem; max-width: 100%; }
+.ap-versions { display: inline-flex; flex-wrap: wrap; gap: .3rem; }
+.ap-version { padding: .2rem .7rem; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: inherit;
+  font-size: .8rem; font-weight: 600; cursor: pointer; }
+.ap-version.on { background: #8b5cf6; border-color: #8b5cf6; color: #fff; }
+.ap-range-start { display: grid; gap: .15rem; justify-items: start; }
+.ap-range-start label { display: flex; align-items: center; gap: .35rem; }
+.ap-range-tools { display: flex; gap: .6rem; }
+.ap-split-actions { display: flex; justify-content: flex-end; }
+@media (max-width: 900px) {
+  .ap-range { grid-template-columns: minmax(0, 1fr) auto; }
+  .ap-range-target, .ap-range-start { grid-column: 1 / -1; }
+  .ap-search { grid-template-columns: minmax(0, 1fr); }
+}

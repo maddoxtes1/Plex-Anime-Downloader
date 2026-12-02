@@ -151,6 +151,19 @@ class JobsEndToEndTest(ClientServerTest):
         self.assertEqual(meta["works"]["1"]["label"], "Saison 1")
         self.assertEqual(meta["episodes"], {})
         self.assertEqual(self.session.get(f"{self.base}/clients/999/meta").status_code, 404)
+        # Approbation : recherche dans le catalogue (saisons + versions) et épisodes d'une œuvre pour le client.
+        found = self.session.get(f"{self.base}/clients/{cid}/find?q=fool").json()["catalog"]
+        self.assertEqual([(f["title"], [w["label"] for w in f["works"]]) for f in found], [("Fool Night", ["Saison 1"])])
+        self.assertEqual(self.session.get(f"{self.base}/clients/{cid}/find?f={self.franchise}").json()["catalog"][0]["franchise_id"],
+                         self.franchise)
+        import requests as rq
+        token = {"Authorization": f"Bearer {self.connection['token']}"}
+        eps = rq.post(f"{self.base}/api/v1/client/library/episodes", json={"media_ids": [1, 999]}, headers=token)
+        self.assertEqual(eps.status_code, 200, eps.text)
+        eps = eps.json()
+        self.assertEqual((list(eps["found"]), eps["found"]["1"]["franchise_id"], len(eps["found"]["1"]["episodes"])),
+                         (["1"], self.franchise, 2))
+        self.assertEqual(rq.post(f"{self.base}/api/v1/client/library/episodes", json={"media_ids": [1]}).status_code, 401)
         fragment = self.session.get(f"{self.base}/anime/{self.franchise}/episodes?season=1").text
         self.assertIn('id="hero-cover" class="hero-cover" hx-swap-oob="true"', fragment)   # images de la saison
         self.db.execute("DELETE FROM planning")

@@ -7,7 +7,8 @@
   relier à AniList tout seul. Liste -> un dossier à la fois (#<id>) : propositions, ID AniList,
   ignorer. Les choix restent en brouillon jusqu'à « Enregistrer ».
 #}
-<div id="approval" data-client-page="approval" data-client-id="{{ client.id }}">
+<div id="approval" data-client-page="approval" data-client-id="{{ client.id }}"
+     data-find-url="{{ url_for('pages.client_find', client_id=client.id) }}">
   <section data-view="list">
     <header class="cl-head">
       <h1>{{ t("nav.approval") }}</h1>
@@ -24,23 +25,53 @@
       <div>
         <h1 class="ap-folder" data-folder></h1>
         <code class="lib-path" data-path></code>
-        <span class="muted small" data-files></span>
+        <span class="ap-groups" data-groups></span>
       </div>
       <span class="ap-state" data-state></span>
     </header>
     <p class="ap-preview" data-preview hidden></p>
-    <h2 class="ap-sub">{{ t("ap.candidates") }}</h2>
-    <div class="ap-candidates" data-candidates></div>
-    <p class="muted small" data-no-candidates hidden>{{ t("ap.no_candidates") }}</p>
-    <div class="ap-other">
-      <form class="ap-manual" data-manual>
-        <label><span class="sr-only">{{ t("library.manual_ph") }}</span>
-          <input name="anilist" placeholder="{{ t('library.manual_ph') }}" autocomplete="off"></label>
-        <button type="submit" class="small-button">{{ t("library.manual") }}</button>
+
+    {# 1. Trouver l'anime : catalogue du serveur (avec ses saisons et versions) ou AniList. #}
+    <section class="ap-step">
+      <h2 class="ap-step-title"><span>1</span> {{ t("ap.step_find") }}</h2>
+      <form class="ap-search" data-search>
+        <label class="lib-search">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <span class="sr-only">{{ t("ap.search") }}</span>
+          <input name="q" placeholder="{{ t('ap.search') }}" autocomplete="off">
+        </label>
+        <span class="cl-filter" role="radiogroup" aria-label="{{ t('ap.where') }}">
+          <label><input type="radio" name="where" value="catalog" checked><span>{{ t("ap.catalog") }}</span></label>
+          <label><input type="radio" name="where" value="anilist"><span>AniList</span></label>
+        </span>
+        <button type="submit" class="small-button">{{ t("ap.search_go") }}</button>
       </form>
-      <button type="button" class="small-button" data-ignore>{{ t("ap.ignore") }}</button>
-      <button type="button" class="link small" data-undo hidden>{{ t("ap.undo") }}</button>
-    </div>
+      <p class="muted small" data-search-status hidden></p>
+      <div class="ap-results" data-results></div>
+      <div data-suggest-box hidden>
+        <h3 class="ap-sub">{{ t("ap.candidates") }}</h3>
+        <div class="ap-results" data-suggest></div>
+      </div>
+      <div class="ap-other">
+        <form class="ap-manual" data-manual>
+          <label><span class="sr-only">{{ t("library.manual_ph") }}</span>
+            <input name="anilist" placeholder="{{ t('library.manual_ph') }}" autocomplete="off"></label>
+          <button type="submit" class="small-button">{{ t("library.manual") }}</button>
+        </form>
+        <button type="button" class="small-button" data-ignore>{{ t("ap.ignore") }}</button>
+        <button type="button" class="link small" data-undo hidden>{{ t("ap.undo") }}</button>
+      </div>
+    </section>
+
+    {# 2. Répartir les épisodes du dossier sur les saisons (et versions) de l'anime choisi. #}
+    <section class="ap-step" data-split hidden>
+      <h2 class="ap-step-title"><span>2</span> {{ t("ap.step_split") }} <span class="muted small" data-split-title></span></h2>
+      <div class="ap-ranges" data-ranges></div>
+      <p class="muted small">{{ t("ap.split_help") }}</p>
+      <div class="ap-split-actions">
+        <button type="button" class="small-button primary" data-apply-split>{{ t("ap.use_split") }}</button>
+      </div>
+    </section>
   </section>
 
   <label class="cl-password" hidden data-password>{{ t("login.password") }}
@@ -67,16 +98,37 @@
     <span class="cl-pill" data-badge></span>
   </a>
 </template>
-<template id="ap-candidate">
+<template id="ap-result">
   <button type="button" class="ap-card">
     <span class="ap-card-cover"><img data-cover alt="" loading="lazy" referrerpolicy="no-referrer" hidden></span>
     <span class="ap-card-text">
       <strong data-title></strong>
       <span class="muted small" data-info></span>
-      <span class="ap-score" data-score></span>
-      <a class="cl-link small" data-link target="_blank" rel="noopener noreferrer">AniList ↗</a>
+      <span class="ap-score" data-badge></span>
     </span>
   </button>
+</template>
+<template id="ap-range">
+  <div class="ap-range">
+    <span class="ap-range-local" data-local></span>
+    <span class="ap-range-eps">
+      <label><span class="sr-only">{{ t("ap.from") }}</span><input type="number" min="0" data-from></label>
+      <span aria-hidden="true">→</span>
+      <label><span class="sr-only">{{ t("ap.to") }}</span><input type="number" min="0" data-to></label>
+    </span>
+    <span class="ap-range-target">
+      <select class="pill-select" data-work aria-label="{{ t('ap.target') }}"></select>
+      <span class="ap-versions" data-versions></span>
+    </span>
+    <span class="ap-range-start">
+      <label class="small">{{ t("ap.becomes") }} <input type="number" min="0" data-start></label>
+      <span class="muted small" data-result></span>
+    </span>
+    <span class="ap-range-tools">
+      <button type="button" class="link small" data-cut title="{{ t('ap.cut') }}">✂ {{ t("ap.cut") }}</button>
+      <button type="button" class="link small" data-drop title="{{ t('ap.drop') }}" aria-label="{{ t('ap.drop') }}">✕</button>
+    </span>
+  </div>
 </template>
 {% endblock %}
 {% block scripts %}

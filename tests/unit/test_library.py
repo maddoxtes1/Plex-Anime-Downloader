@@ -183,6 +183,39 @@ class LibraryTest(unittest.TestCase):
             self.assertIn(name, actions.APPLY)
             self.assertEqual(actions.PERMISSIONS[name], ("manage_client",))
 
+    def test_manual_split(self):
+        """Approbation : tranches d'épisodes -> œuvres du catalogue (version Kai comprise)."""
+        self.build()
+        library.scan(self.db, self.plex)
+        item = self.db.one("SELECT id FROM library_items WHERE folder = 'a-certain-scientific-railgun'")["id"]
+        ranges = [{"kind": "tv", "season": 1, "from": 1, "to": 3, "media_id": -5, "start": 1},
+                  {"kind": "tv", "season": 2, "from": 1, "to": 1, "media_id": -5, "start": 4}]
+        library.map_item(self.db, {"item_id": item, "franchise_id": 7, "title": "Railgun Kai", "ranges": ranges})
+        row = self.db.one("SELECT * FROM library_items WHERE id = ?", (item,))
+        self.assertEqual((row["status"], row["anilist_id"], row["title"]), ("manual", None, "Railgun Kai"))
+        for bad in ([], [{**ranges[0], "kind": "x"}], [{**ranges[0], "from": 5, "to": 2}], [{**ranges[0], "media_id": 0}]):
+            with self.assertRaises(ValueError):
+                library.map_item(self.db, {"item_id": item, "ranges": bad})
+        asked = []
+
+        def lookup(ids):
+            asked.append(ids)
+            return {"-5": {"franchise_id": 9, "episodes": [[n, 100 + n] for n in range(1, 5)]}}
+        self.assertEqual(library.link_mapped(self.db, lookup), 1)
+        self.assertEqual(asked, [[-5]])
+        files = {r["episode_id"]: r["path"] for r in self.db.all("SELECT * FROM library_files WHERE item_id = ?", (item,))}
+        self.assertEqual(sorted(files), [101, 102, 103, 104])                       # S2E01 -> ép. 4 de la version
+        self.assertEqual(files[104], "season 2/railgun s2 01.mp4")
+        self.assertEqual(self.db.one("SELECT franchise_id FROM library_items WHERE id = ?", (item,))["franchise_id"], 9)
+        self.assertEqual(library.link_mapped(self.db, lookup), 0)                   # déjà lié
+        state = library.state(self.db)
+        entry = next(i for i in state["library"]["items"] if i["id"] == item)
+        self.assertEqual(entry["groups"], [["tv", 1, 1, 3, 3], ["tv", 2, 1, 1, 1]])
+        self.assertEqual(entry["mapping"], ranges)
+        library.choose(self.db, item, 42)                                            # un ID AniList remplace la répartition
+        self.assertIsNone(self.db.one("SELECT mapping_json FROM library_items WHERE id = ?", (item,))["mapping_json"])
+        self.assertIn("library.map", actions.APPLY)
+
     def test_view_includes_own_downloads(self):
         """La page « Bibliothèque » montre aussi les dossiers remplis par ce client."""
         self.build()

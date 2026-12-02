@@ -65,6 +65,21 @@ def library_lookup():
     return jsonify(found=jobs.library_lookup(db, ids))
 
 
+@bp.post("/api/v1/client/library/episodes")
+def library_episodes():
+    """Répartition manuelle d'un dossier (page Approbation) : le client demande les épisodes des
+    œuvres choisies (saisons, versions Kai…), par ID d'œuvre du catalogue."""
+    from apps.server.core.client_meta import episodes_of_works
+    db = current_app.config["DB"]
+    client = clients.authenticate(db, _bearer())
+    if client is None:
+        return jsonify(error="auth.bad_token"), 401
+    ids = (request.get_json(silent=True) or {}).get("media_ids")
+    if not isinstance(ids, list):
+        return jsonify(error="bad_request"), 400
+    return jsonify(found=episodes_of_works(db, ids))
+
+
 def check_ws_auth():
     """Avant la poignée de main WebSocket : 401 si le token est inconnu ou révoqué."""
     if request.path != "/ws/client":

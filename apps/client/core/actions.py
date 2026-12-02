@@ -35,7 +35,8 @@ PERMISSIONS = {
     "library.choose": ("manage_client",),
     "library.ignore": ("manage_client",),
     "library.reset": ("manage_client",),
-    "library.delete": ("manage_client",),      # supprimer une série / saison / des épisodes du disque
+    "library.delete": ("manage_client",),
+    "library.map": ("manage_client",),         # page Approbation : tranches d'épisodes -> œuvres du catalogue      # supprimer une série / saison / des épisodes du disque
 }
 
 
@@ -263,6 +264,7 @@ APPLY = {"watchlist.add": _watchlist_add, "watchlist.remove": _watchlist_remove,
          "library.choose": _library(lambda lib, db, d: lib.choose(db, d.get("item_id"), d.get("anilist_id"))),
          "library.ignore": _library(lambda lib, db, d: lib.set_status(db, d.get("item_id"), "ignored")),
          "library.reset": _library(lambda lib, db, d: lib.set_status(db, d.get("item_id"), "new")),
+         "library.map": _library(lambda lib, db, d: lib.map_item(db, d)),
          "library.delete": _library(lambda lib, db, d: lib.delete(
              db, lib._scanner.plex_dir if lib._scanner is not None else None, d))}
 

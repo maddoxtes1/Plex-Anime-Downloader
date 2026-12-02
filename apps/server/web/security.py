@@ -46,8 +46,10 @@ def init_security(app: Flask) -> None:
             else:
                 g.user = user
         # Toutes les routes qui modifient quelque chose (le WebSocket du client est un GET).
-        # /api/v1/pair : appelé par le client (pas un navigateur, pas de cookie) -> pas de CSRF possible.
-        if request.method in UNSAFE_METHODS and request.path != "/api/v1/pair":
+        # /api/v1/pair et /api/v1/client/… : appelés par le client (jeton « Bearer », pas un navigateur,
+        # pas de cookie) -> pas de CSRF possible.
+        machine = request.path == "/api/v1/pair" or request.path.startswith("/api/v1/client/")
+        if request.method in UNSAFE_METHODS and not machine:
             if not _same_origin():
                 return jsonify(error="security.cross_origin"), 403
         return None

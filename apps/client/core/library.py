@@ -295,7 +295,8 @@ def items_to_match(db: Database, now: int | None = None):
 
 def fill_manual(db: Database, client: al.AniListClient) -> None:
     """ID AniList tapé à la main : le titre et l'image viennent d'AniList."""
-    for item in db.all("SELECT * FROM library_items WHERE status = 'manual' AND title IS NULL LIMIT 20"):
+    for item in db.all("SELECT * FROM library_items WHERE status = 'manual' AND title IS NULL "
+                       "AND anilist_id IS NOT NULL LIMIT 20"):
         media = client.media(item["anilist_id"])
         if media is None:
             db.execute("UPDATE library_items SET title = ? WHERE id = ?", (f"#{item['anilist_id']} ?", item["id"]))
@@ -374,7 +375,7 @@ def choose(db: Database, item_id, anilist_id) -> None:
         raise ValueError("action.bad_data")
     known = next((c for c in json.loads(item["candidates_json"]) if c["id"] == anilist_id), None)
     db.execute("UPDATE library_items SET status = 'manual', anilist_id = ?, title = ?, cover = ?, franchise_id = NULL, "
-               "linked_at = NULL WHERE id = ?",
+               "linked_at = NULL, mapping_json = NULL WHERE id = ?",
                (anilist_id, known["title"] if known else None, known["cover"] if known else None, item_id))
     db.execute("DELETE FROM library_files WHERE item_id = ?", (item_id,))
 
@@ -384,8 +385,103 @@ def set_status(db: Database, item_id, status: str) -> None:
     if not isinstance(item_id, int) or db.one("SELECT 1 FROM library_items WHERE id = ?", (item_id,)) is None:
         raise ValueError("action.bad_data")
     db.execute("UPDATE library_items SET status = ?, anilist_id = NULL, title = NULL, cover = NULL, franchise_id = NULL, "
-               "linked_at = NULL, next_try = NULL WHERE id = ?", (status, item_id))
+               "linked_at = NULL, next_try = NULL, mapping_json = NULL WHERE id = ?", (status, item_id))
     db.execute("DELETE FROM library_files WHERE item_id = ?", (item_id,))
+
+
+# --- Répartition manuelle (page Approbation) -----------------------------------------------------
+
+KINDS = ("tv", "ova", "special", "film")
+MAX_RANGES = 200
+
+
+def map_item(db: Database, data: dict) -> None:
+    """« Ces épisodes du dossier vont sur ces œuvres du catalogue » : tranches
+    [{kind, season, from, to, media_id, start}] — les épisodes `from`…`to` de la saison locale
+    deviennent les épisodes `start`… de l'œuvre `media_id` (une version Kai a son propre ID)."""
+    item_id, ranges = data.get("item_id"), data.get("ranges")
+    item = db.one("SELECT id FROM library_items WHERE id = ?", (item_id,)) if isinstance(item_id, int) else None
+    if item is None or not isinstance(ranges, list) or not 0 < len(ranges) <= MAX_RANGES:
+        raise ValueError("action.bad_data")
+    clean = []
+    for r in ranges:
+        if not isinstance(r, dict) or r.get("kind") not in KINDS:
+            raise ValueError("action.bad_data")
+        nums = [r.get(k) for k in ("season", "from", "to", "media_id", "start")]
+        if not all(isinstance(n, int) and not isinstance(n, bool) for n in nums):
+            raise ValueError("action.bad_data")
+        season, first, last, media_id, start = nums
+        if not (0 <= season < 1000 and 0 <= first <= last < 100000 and media_id != 0 and 0 <= start < 100000):
+            raise ValueError("action.bad_data")
+        clean.append({"kind": r["kind"], "season": season, "from": first, "to": last, "media_id": media_id,
+                      "start": start})
+    franchise = data.get("franchise_id") if isinstance(data.get("franchise_id"), int) else None
+    title = str(data.get("title") or "")[:200] or None
+    cover = str(data.get("cover") or "")[:500] or None
+    db.execute("UPDATE library_items SET status = 'manual', anilist_id = NULL, title = ?, cover = ?, franchise_id = ?, "
+               "mapping_json = ?, linked_at = NULL WHERE id = ?", (title, cover, franchise, json.dumps(clean), item_id))
+    db.execute("DELETE FROM library_files WHERE item_id = ?", (item_id,))
+
+
+def map_ranges(files: list, ranges: list, found: dict) -> list[tuple[int, str]]:
+    """Fichiers locaux -> épisodes du catalogue d'après les tranches. `found` = {media_id: {episodes}}."""
+    out = []
+    for kind, season, episode, path in files:
+        for r in ranges:
+            if r["kind"] == kind and r["season"] == season and r["from"] <= episode <= r["to"]:
+                episodes = dict(map(tuple, (found.get(str(r["media_id"])) or {}).get("episodes", [])))
+                episode_id = episodes.get(episode - r["from"] + r["start"])
+                if episode_id is not None:
+                    out.append((episode_id, path))
+                break
+    return out
+
+
+def mapped_to_link(db: Database):
+    return db.all("SELECT * FROM library_items WHERE mapping_json IS NOT NULL AND linked_at IS NULL LIMIT ?",
+                  (LOOKUP_BATCH,))
+
+
+def link_mapped(db: Database, episodes_lookup: Callable[[list[int]], dict]) -> int:
+    """Relie au catalogue les dossiers répartis à la main. Retourne le nombre de dossiers liés."""
+    items = mapped_to_link(db)
+    if not items:
+        return 0
+    media_ids = sorted({r["media_id"] for i in items for r in json.loads(i["mapping_json"])})
+    found = episodes_lookup(media_ids)
+    now = int(time.time())
+    for item in items:
+        ranges = json.loads(item["mapping_json"])
+        franchise = next((found[str(r["media_id"])]["franchise_id"] for r in ranges if str(r["media_id"]) in found),
+                         item["franchise_id"])
+        with db.transaction():
+            db.execute("DELETE FROM library_files WHERE item_id = ?", (item["id"],))
+            for episode_id, path in map_ranges(json.loads(item["files_json"]), ranges, found):
+                db.execute("INSERT OR IGNORE INTO library_files (episode_id, item_id, path) VALUES (?, ?, ?)",
+                           (episode_id, item["id"], path))
+            db.execute("UPDATE library_items SET franchise_id = ?, linked_at = ? WHERE id = ?",
+                       (franchise, now, item["id"]))
+    return len(items)
+
+
+def http_episodes(connection: dict) -> Callable[[list[int]], dict]:
+    def lookup(ids: list[int]) -> dict:
+        response = requests.post(f"{connection['server_url']}/api/v1/client/library/episodes",
+                                 json={"media_ids": ids}, timeout=(5, 30),
+                                 headers={"Authorization": f"Bearer {connection['token']}"})
+        response.raise_for_status()
+        return response.json().get("found") or {}
+    return lookup
+
+
+def groups_of(files: list) -> list[list]:
+    """Fichiers -> [[catégorie, saison, premier épisode, dernier, nombre], ...] (page Approbation)."""
+    groups: dict[tuple, list] = {}
+    for kind, season, episode, _ in files:
+        g = groups.setdefault((kind, season), [kind, season, episode, episode, 0])
+        g[2], g[3], g[4] = min(g[2], episode), max(g[3], episode), g[4] + 1
+    order = {k: i for i, k in enumerate(KINDS)}
+    return sorted(groups.values(), key=lambda g: (order.get(g[0], 9), g[1]))
 
 
 # --- Vue « Bibliothèque » du site et suppression ------------------------------------------------
@@ -483,7 +579,8 @@ def state(db: Database, plex_dir: Path | None = None) -> dict:
             "id": r["id"], "library": r["library_folder"], "folder": r["folder"], "status": r["status"],
             "anilist_id": r["anilist_id"], "title": r["title"], "cover": r["cover"], "score": r["score"],
             "franchise_id": r["franchise_id"], "linked": bool(r["linked_at"]), "files": len(files),
-            "present": counts.get(r["id"], 0),
+            "present": counts.get(r["id"], 0), "groups": groups_of(files),
+            "mapping": json.loads(r["mapping_json"]) if r["mapping_json"] else None,
             "candidates": json.loads(r["candidates_json"]) if r["status"] in ("review", "not_found") else [],
         })
     episodes = [r["episode_id"] for r in db.all("SELECT DISTINCT episode_id FROM library_files ORDER BY 1")]
@@ -515,8 +612,9 @@ class LibraryScanner:
 
     def __init__(self, db: Database, plex_dir: Path, lookup: Callable[[list[int]], dict] | None,
                  on_change: Callable[[], None] = lambda: None, client: al.AniListClient | None = None,
-                 stop: threading.Event | None = None):
+                 stop: threading.Event | None = None, episodes: Callable[[list[int]], dict] | None = None):
         self.db = db
+        self.episodes = episodes
         self.plex_dir = plex_dir
         self.lookup = lookup
         self.on_change = on_change
@@ -560,6 +658,12 @@ class LibraryScanner:
                         self.db.execute("UPDATE library_items SET linked_at = ? WHERE anilist_id = ?",
                                         (int(time.time()), missing))
                     changed = True
+        if self.episodes is not None and mapped_to_link(self.db):
+            try:
+                log.info("Bibliothèque : %d dossier(s) répartis à la main liés.", link_mapped(self.db, self.episodes))
+                changed = True
+            except Exception as exc:                    # serveur injoignable : au prochain tour
+                log.warning("Épisodes du catalogue introuvables (%s)", type(exc).__name__)
         if changed:
             self.on_change()
         return len(pending) > 5 or bool(lookup_ok and self.lookup and ids_to_link(self.db))
