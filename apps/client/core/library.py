@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import threading
 import time
 from pathlib import Path
@@ -387,12 +388,92 @@ def set_status(db: Database, item_id, status: str) -> None:
     db.execute("DELETE FROM library_files WHERE item_id = ?", (item_id,))
 
 
+# --- Vue « Bibliothèque » du site et suppression ------------------------------------------------
+
+MAX_VIEW_FILES = 30000
+
+
+def view(db: Database, plex_dir: Path | None) -> list[dict]:
+    """Tous les animes des bibliothèques : dossiers trouvés au scan + dossiers remplis par ce client
+    (ses téléchargements, que le scan laisse de côté). Fichiers [catégorie, saison, épisode, chemin]."""
+    entries, seen, total = [], set(), 0
+    for r in db.all("SELECT * FROM library_items WHERE status != 'ignored' ORDER BY folder"):
+        files = json.loads(r["files_json"])
+        seen.add((r["library_folder"], r["folder"]))
+        entries.append({"library": r["library_folder"], "folder": r["folder"], "item_id": r["id"],
+                        "franchise_id": r["franchise_id"], "anilist_id": r["anilist_id"],
+                        "title": r["title"] or r["name"], "cover": r["cover"], "files": files})
+    if plex_dir is not None:
+        groups: dict[tuple[str, str], dict] = {}
+        for d in db.all("SELECT d.final_path, d.library_folder, "
+                        "(SELECT j.franchise_id FROM jobs j WHERE j.episode_id = d.episode_id ORDER BY j.id DESC LIMIT 1) "
+                        "AS franchise_id FROM downloads d ORDER BY d.final_path"):
+            try:
+                rel = Path(d["final_path"]).resolve().relative_to((plex_dir / d["library_folder"]).resolve())
+            except (ValueError, OSError):
+                continue
+            if len(rel.parts) < 2 or (d["library_folder"], rel.parts[0]) in seen:
+                continue
+            inner = Path(*rel.parts[1:])
+            if not (plex_dir / d["library_folder"] / rel).exists():
+                continue
+            group = groups.setdefault((d["library_folder"], rel.parts[0]), {
+                "library": d["library_folder"], "folder": rel.parts[0], "item_id": None,
+                "franchise_id": d["franchise_id"], "anilist_id": None, "title": None, "cover": None, "files": []})
+            group["files"].append([*(parse_episode(inner) or ("film", 1, 1)), inner.as_posix()])
+        entries.extend(groups.values())
+    for entry in entries:
+        entry["files"] = sorted(entry["files"])[:max(0, MAX_VIEW_FILES - total)]
+        total += len(entry["files"])
+    return entries
+
+
+def delete(db: Database, plex_dir: Path | None, data: dict) -> None:
+    """Supprime une série (tout le dossier), une saison ou des épisodes d'une bibliothèque.
+    `data` = {library, folder, paths: [chemins relatifs au dossier] | "all"}. Jamais en dehors du dossier."""
+    library, folder, paths = data.get("library"), data.get("folder"), data.get("paths")
+    if plex_dir is None or not isinstance(library, str) or not isinstance(folder, str):
+        raise ValueError("action.bad_data")
+    root = (plex_dir / library).resolve()
+    base = (root / folder).resolve()
+    if base.parent != root or not base.is_dir() or folder in ("", ".", ".."):
+        raise ValueError("action.bad_data")
+    removed: list[Path] = []
+    if paths == "all":
+        removed = [p for p in base.rglob("*") if p.is_file()]
+        shutil.rmtree(base)
+    elif isinstance(paths, list) and paths and len(paths) <= 5000 and all(isinstance(p, str) for p in paths):
+        targets = []
+        for rel in paths:
+            target = (base / rel).resolve()
+            if base not in target.parents or not target.is_file():
+                raise ValueError("action.bad_data")
+            targets.append(target)
+        for target in targets:
+            target.unlink()
+            removed.append(target)
+            parent = target.parent                      # dossier de saison vide : enlevé aussi
+            while parent != base and parent.is_dir() and not any(parent.iterdir()):
+                parent.rmdir()
+                parent = parent.parent
+    else:
+        raise ValueError("action.bad_data")
+    gone = {str(p) for p in removed}
+    for row in db.all("SELECT episode_id, library_folder, final_path FROM downloads WHERE library_folder = ?", (library,)):
+        path = Path(row["final_path"]).resolve()
+        if str(path) in gone or (paths == "all" and base in path.parents):
+            db.execute("DELETE FROM downloads WHERE episode_id = ? AND library_folder = ?",
+                       (row["episode_id"], row["library_folder"]))
+    log.info("Bibliothèque : %d fichier(s) supprimé(s) dans %s/%s", len(removed), library, folder)
+    scan(db, plex_dir)                                  # met la liste à jour tout de suite
+
+
 # --- État pour le site (copie chiffrée) ----------------------------------------------------------
 
 MAX_ITEMS = 800
 
 
-def state(db: Database) -> dict:
+def state(db: Database, plex_dir: Path | None = None) -> dict:
     scanned = db.one("SELECT value FROM settings WHERE key = 'library_scanned_at'")
     counts = {r["item_id"]: r["n"] for r in db.all("SELECT item_id, COUNT(*) n FROM library_files GROUP BY item_id")}
     items = []
@@ -407,7 +488,10 @@ def state(db: Database) -> dict:
         })
     episodes = [r["episode_id"] for r in db.all("SELECT DISTINCT episode_id FROM library_files ORDER BY 1")]
     franchises = sorted({i["franchise_id"] for i in items if i["franchise_id"]})
-    return {"library": {"scanned_at": int(scanned["value"]) if scanned else None, "items": items},
+    if plex_dir is None and _scanner is not None:
+        plex_dir = _scanner.plex_dir
+    return {"library": {"scanned_at": int(scanned["value"]) if scanned else None, "items": items,
+                        "view": view(db, plex_dir)},
             "library_episodes": episodes, "library_franchises": franchises}
 
 

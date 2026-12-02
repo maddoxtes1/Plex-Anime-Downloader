@@ -1,0 +1,27 @@
+{% extends "client_base.html" %}
+{% block title %}{{ t("nav.history") }} · {{ client.name }}{% endblock %}
+{% block client_tab %}history{% endblock %}
+{% block client_content %}
+<header class="cl-head">
+  <h1>{{ t("nav.history") }}</h1>
+  <span class="cl-filter" role="radiogroup" aria-label="{{ t('cl.filter') }}" data-filter>
+    <label><input type="radio" name="f" value="all" checked><span>{{ t("cl.filter.all") }}</span></label>
+    <label><input type="radio" name="f" value="done"><span>{{ t("cl.filter.done") }}</span></label>
+    <label><input type="radio" name="f" value="failed"><span>{{ t("cl.filter.failed") }}</span></label>
+  </span>
+</header>
+<div id="cl-page" data-client-page="history" data-client-id="{{ client.id }}"
+     data-meta-url="{{ url_for('pages.client_meta', client_id=client.id) }}">
+  <p class="alert" data-status role="status">{{ t("cs.loading") }}</p>
+  <label class="cl-password" hidden data-password>{{ t("login.password") }}
+    <input type="password" autocomplete="current-password">
+    <span class="muted small">{{ t("add.password_why") }}</span>
+  </label>
+  <p class="alert" data-action-status role="status" hidden></p>
+  <div class="cl-list" data-rows></div>
+</div>
+{% include "_client_row.html" %}
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/client-lists.js') }}" defer></script>
+{% endblock %}

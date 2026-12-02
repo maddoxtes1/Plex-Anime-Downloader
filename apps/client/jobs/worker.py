@@ -142,7 +142,7 @@ class JobQueue:
                         (status, step[:120], error, percent, int(time.time()), job["id"]))
         extra = {"percent": percent} if percent is not None else {}
         self.emit("job_status", job_id=job["id"], episode_id=job["episode_id"], status=status, step=step[:120],
-                  title=title[:200], **extra)
+                  title=title[:200], lang=job["lang"], **extra)
 
     def _progress(self, job, step: str, title: str):
         """Fonction d'avancement pour mp4mdl : envoie le pourcentage au plus toutes les PROGRESS_EVERY s."""

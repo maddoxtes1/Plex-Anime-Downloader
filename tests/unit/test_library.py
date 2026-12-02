@@ -179,9 +179,43 @@ class LibraryTest(unittest.TestCase):
         self.assertEqual(self.db.one("SELECT status FROM library_items WHERE id = ?", (item,))["status"], "ignored")
         with self.assertRaises(ValueError):
             library.choose(self.db, 12345, 1)
-        for name in ("library.scan", "library.choose", "library.ignore", "library.reset"):
+        for name in ("library.scan", "library.choose", "library.ignore", "library.reset", "library.delete"):
             self.assertIn(name, actions.APPLY)
             self.assertEqual(actions.PERMISSIONS[name], ("manage_client",))
+
+    def test_view_includes_own_downloads(self):
+        """La page « Bibliothèque » montre aussi les dossiers remplis par ce client."""
+        self.build()
+        own = self.plex / "Anime VOSTFR/Fool Night/Season 1/Fool Night - S01E02.mp4"
+        own.parent.mkdir(parents=True, exist_ok=True)
+        own.write_text("", encoding="utf-8")
+        self.db.execute("INSERT INTO jobs (episode_id, franchise_id, season_number, episode_number, lang, library_folder, "
+                        "status, created_at, updated_at) VALUES (7, 42, 1, 2, 'vostfr', 'Anime VOSTFR', 'done', 0, 0)")
+        self.db.execute("INSERT INTO downloads (episode_id, library_folder, lang, final_path, link_host, size_bytes, "
+                        "downloaded_at) VALUES (7, 'Anime VOSTFR', 'vostfr', ?, 'h', 1, 1)", (str(own),))
+        library.scan(self.db, self.plex)
+        view = {e["folder"]: e for e in library.view(self.db, self.plex)}
+        self.assertEqual(view["Fool Night"]["franchise_id"], 42)
+        self.assertEqual(view["Fool Night"]["files"], [["tv", 1, 2, "Season 1/Fool Night - S01E02.mp4"]])
+        self.assertEqual(len(view["a-certain-scientific-railgun"]["files"]), 4)
+
+    def test_delete(self):
+        """Supprimer un épisode, puis toute la série ; jamais en dehors du dossier."""
+        self.build()
+        library.scan(self.db, self.plex)
+        base = {"library": "Anime VOSTFR", "folder": "a-certain-scientific-railgun"}
+        library.delete(self.db, self.plex, {**base, "paths": ["season 2/railgun s2 01.mp4"]})
+        self.assertFalse((self.plex / "Anime VOSTFR/a-certain-scientific-railgun/season 2").exists())  # dossier vide enlevé
+        files = json.loads(self.db.one("SELECT files_json FROM library_items WHERE folder = ?", (base["folder"],))["files_json"])
+        self.assertEqual(len(files), 3)
+        for bad in ({**base, "paths": ["../mystery/season 1/mystery s1 01.mp4"]}, {**base, "folder": ".."},
+                    {**base, "paths": []}, {"library": "Anime VOSTFR", "folder": "nope", "paths": "all"}):
+            with self.assertRaises(ValueError):
+                library.delete(self.db, self.plex, bad)
+        self.assertTrue((self.plex / "Anime VOSTFR/mystery/season 1/mystery s1 01.mp4").exists())
+        library.delete(self.db, self.plex, {**base, "paths": "all"})
+        self.assertFalse((self.plex / "Anime VOSTFR/a-certain-scientific-railgun").exists())
+        self.assertIsNone(self.db.one("SELECT 1 FROM library_items WHERE folder = ?", (base["folder"],)))
 
 
 try:

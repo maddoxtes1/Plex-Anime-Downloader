@@ -1,11 +1,12 @@
-{% extends "base.html" %}
-{% block title %}{{ client.name }}{% endblock %}
-{% block content %}
-<h1>{{ client.name }}</h1>
-{% set tab = "downloads" %}{% include "_client_tabs.html" %}
-<p class="muted small">#{{ client.id }} · {{ client.platform or "?" }} · v{{ client.client_version or "?" }}</p>
+{% extends "client_base.html" %}
+{% block title %}{{ t("nav.downloads") }} · {{ client.name }}{% endblock %}
+{% block client_tab %}downloads{% endblock %}
+{% block client_content %}
+<header class="cl-head">
+  <h1>{{ t("nav.downloads") }}</h1>
+  {% if online %}<span class="badge status-ok">{{ t("clients.online") }}</span>{% else %}<span class="badge status-offline">{{ t("clients.offline") }}</span>{% endif %}
+</header>
 <div hx-get="{{ url_for('pages.client_page', client_id=client.id) }}" hx-trigger="every 3s" hx-swap="innerHTML">
   {% include "_client_jobs.html" %}
 </div>
-<p class="muted small">{{ t("client.downloads_help") }}</p>
 {% endblock %}

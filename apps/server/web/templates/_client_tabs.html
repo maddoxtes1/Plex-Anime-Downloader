@@ -1,8 +1,0 @@
-{# Onglets des pages d'un client. `client` = le client affiché, `tab` = l'onglet actif. #}
-<nav class="tabs client-tabs" aria-label="{{ client.name }}">
-  <a href="{{ url_for('pages.client_page', client_id=client.id) }}" {% if tab == 'downloads' %}aria-current="page"{% endif %}>{{ t("nav.downloads") }}</a>
-  <a href="{{ url_for('pages.client_requests', client_id=client.id) }}" {% if tab == 'requests' %}aria-current="page"{% endif %}>{{ t("nav.requests") }} <span class="count-badge" data-requests-count hidden></span></a>
-  <a href="{{ url_for('pages.client_members', client_id=client.id) }}" {% if tab == 'members' %}aria-current="page"{% endif %}>{{ t("nav.members") }}</a>
-  <a href="{{ url_for('pages.client_library', client_id=client.id) }}" {% if tab == 'library' %}aria-current="page"{% endif %}>{{ t("nav.library") }}</a>
-  <a href="{{ url_for('pages.client_settings', client_id=client.id) }}" {% if tab == 'settings' %}aria-current="page"{% endif %}>{{ t("nav.settings") }}</a>
-</nav>

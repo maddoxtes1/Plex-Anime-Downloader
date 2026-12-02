@@ -269,10 +269,52 @@ def client_page(client_id: int):
         abort(404)
     selected_client()
     g.current_client = client
-    context = {"client": client, "online": hub.is_online(client_id), "jobs": hub.jobs(client_id)}
+    from apps.server.core.client_meta import describe_jobs
+    # En cours seulement : les terminés et les échecs sont dans « Historique ».
+    active = [j for j in hub.jobs(client_id) if j.get("status") in ("running", "queued", "waiting_links")]
+    active.sort(key=lambda j: (j.get("status") != "running", -j.get("at", 0)))
+    context = {"client": client, "online": hub.is_online(client_id), "jobs": describe_jobs(db, active)}
     if request.headers.get("HX-Request"):
         return render_template("_client_jobs.html", **context)
     return render_template("client.html", **context)
+
+
+@bp.get("/clients/<int:client_id>/history")
+@login_required
+def client_history(client_id: int):
+    """Historique : téléchargés et échecs (copie chiffrée du client) + titres et images du catalogue."""
+    client = _member_client(client_id)
+    return render_template("client_history.html", client=client, js_messages=("cl.", "cs.", "job."))
+
+
+@bp.get("/clients/<int:client_id>/follows")
+@login_required
+def client_follows(client_id: int):
+    """Animes suivis par le client (copie chiffrée) + prochaine sortie au planning."""
+    client = _member_client(client_id)
+    return render_template("client_follows.html", client=client, js_messages=("cl.", "cs.", "planning.day"))
+
+
+@bp.get("/clients/<int:client_id>/approval")
+@login_required
+def client_approval(client_id: int):
+    """Approbation : dossiers des bibliothèques à relier à AniList (comme l'indexation)."""
+    client = _member_client(client_id)
+    return render_template("client_approval.html", client=client,
+                           js_messages=("cl.", "cs.", "library.", "ap.", "anilist.score"))
+
+
+@bp.get("/clients/<int:client_id>/meta")
+@login_required
+def client_meta(client_id: int):
+    """Infos publiques du catalogue pour des ID donnés par la copie du client (titres, images,
+    « Saison 2 », prochaine sortie). `e` = épisodes, `f` = franchises, `m` = œuvres (listes « 1,2,3 »)."""
+    from apps.server.core import client_meta as meta
+    _member_client(client_id)
+    db = current_app.config["DB"]
+    split = lambda key: [v for v in (request.args.get(key) or "").split(",") if v]
+    return {"episodes": meta.episodes(db, split("e")), "franchises": meta.franchises(db, split("f")),
+            "works": meta.works(db, split("m"))}
 
 
 def _member_client(client_id: int):
@@ -301,7 +343,8 @@ def client_members(client_id: int):
 @login_required
 def client_requests(client_id: int):
     client = _member_client(client_id)
-    return render_template("client_requests.html", client=client, js_messages=("requests.", "cs.", "request."))
+    return render_template("client_requests.html", client=client,
+                           js_messages=("requests.", "cs.", "request.", "cl."))
 
 
 @bp.get("/clients/<int:client_id>/library")
@@ -310,7 +353,7 @@ def client_library(client_id: int):
     """D55 : animes déjà présents dans les bibliothèques du client (liste dans sa copie chiffrée)."""
     client = _member_client(client_id)
     return render_template("client_library.html", client=client,
-                           js_messages=("library.", "cs.", "anilist.score", "anilist.choose"))
+                           js_messages=("library.", "cs.", "cl.", "add.cancel"))
 
 
 @bp.get("/invite/<int:client_id>")

@@ -1,0 +1,37 @@
+/*
+ * Barre de gauche des pages d'un client : cache ce que je n'ai pas le droit de voir (d'après la
+ * copie chiffrée) et compte ce qui attend une approbation (dossiers de bibliothèque à relier).
+ */
+(function () {
+  "use strict";
+
+  const S = window.PadClientState;
+  const side = document.querySelector("[data-client-side]");
+  if (!S || !side) return;
+  const myId = parseInt(document.body.dataset.userId, 10);
+
+  function apply(state) {
+    const me = (state.raw.members || []).find((m) => m.user_id === myId);
+    if (me) {
+      const can = (perm) => me.role === "owner" || Boolean(me.permissions && me.permissions[perm])
+        || (perm === "manage_queue" && Boolean(me.permissions && me.permissions.manage_client));
+      side.querySelectorAll("[data-need]").forEach((el) => { el.hidden = !can(el.dataset.need); });
+    }
+    const lib = state.raw.library;
+    const waiting = lib ? lib.items.filter((i) => i.status === "review" || i.status === "not_found").length : 0;
+    side.querySelectorAll("[data-approval-count]").forEach((el) => {
+      el.hidden = !waiting;
+      el.textContent = String(waiting);
+    });
+  }
+
+  // Petit écran (barre en ligne qui défile) : la page ouverte est visible.
+  const active = side.querySelector('[aria-current="page"]');
+  const nav = side.querySelector(".client-side-nav");
+  if (active && nav && nav.scrollWidth > nav.clientWidth) {
+    nav.scrollLeft = active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2;
+  }
+
+  S.onChange(apply);
+  S.get();
+})();

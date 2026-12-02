@@ -1,8 +1,8 @@
-{% extends "base.html" %}
+{% extends "client_base.html" %}
 {% block title %}{{ t("members.title") }} · {{ client.name }}{% endblock %}
-{% block content %}
-<h1>{{ client.name }}</h1>
-{% set tab = "members" %}{% include "_client_tabs.html" %}
+{% block client_tab %}members{% endblock %}
+{% block client_content %}
+<header class="cl-head"><h1>{{ t("nav.members") }}</h1></header>
 <p class="muted small">{{ t("members.intro") }}</p>
 
 <div id="members" data-client-page="members" data-client-id="{{ client.id }}">

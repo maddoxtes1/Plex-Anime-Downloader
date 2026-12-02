@@ -143,6 +143,14 @@ class JobsEndToEndTest(ClientServerTest):
         self.assertIn(f'data-client-id="{cid}"', page)                  # client choisi dans l'en-tête
         self.assertIn('data-airing="1"', page)                          # saison au planning : suivie si « suivre »
         self.assertIn(f'/clients/{cid}/settings', page)                 # Paramètres du client choisi
+        # Pages du client (barre de gauche) et infos du catalogue pour les ID de sa copie.
+        for tab in ("", "/requests", "/history", "/follows", "/library", "/approval", "/members"):
+            self.assertEqual(self.session.get(f"{self.base}/clients/{cid}{tab}").status_code, 200, tab)
+        meta = self.session.get(f"{self.base}/clients/{cid}/meta?f={self.franchise}&m=1&e=999").json()
+        self.assertEqual(meta["franchises"][str(self.franchise)]["title"], "Fool Night")
+        self.assertEqual(meta["works"]["1"]["label"], "Saison 1")
+        self.assertEqual(meta["episodes"], {})
+        self.assertEqual(self.session.get(f"{self.base}/clients/999/meta").status_code, 404)
         fragment = self.session.get(f"{self.base}/anime/{self.franchise}/episodes?season=1").text
         self.assertIn('id="hero-cover" class="hero-cover" hx-swap-oob="true"', fragment)   # images de la saison
         self.db.execute("DELETE FROM planning")

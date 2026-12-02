@@ -35,6 +35,7 @@ PERMISSIONS = {
     "library.choose": ("manage_client",),
     "library.ignore": ("manage_client",),
     "library.reset": ("manage_client",),
+    "library.delete": ("manage_client",),      # supprimer une série / saison / des épisodes du disque
 }
 
 
@@ -261,7 +262,9 @@ APPLY = {"watchlist.add": _watchlist_add, "watchlist.remove": _watchlist_remove,
          "library.scan": _library(lambda lib, db, d: lib.request_scan()),
          "library.choose": _library(lambda lib, db, d: lib.choose(db, d.get("item_id"), d.get("anilist_id"))),
          "library.ignore": _library(lambda lib, db, d: lib.set_status(db, d.get("item_id"), "ignored")),
-         "library.reset": _library(lambda lib, db, d: lib.set_status(db, d.get("item_id"), "new"))}
+         "library.reset": _library(lambda lib, db, d: lib.set_status(db, d.get("item_id"), "new")),
+         "library.delete": _library(lambda lib, db, d: lib.delete(
+             db, lib._scanner.plex_dir if lib._scanner is not None else None, d))}
 
 
 def subscriptions(db: Database) -> list[dict]:

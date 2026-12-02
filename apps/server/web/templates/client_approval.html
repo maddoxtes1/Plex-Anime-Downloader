@@ -1,0 +1,84 @@
+{% extends "client_base.html" %}
+{% block title %}{{ t("nav.approval") }} · {{ client.name }}{% endblock %}
+{% block client_tab %}approval{% endblock %}
+{% block client_content %}
+{#
+  Approbation (comme l'indexation, pour les bibliothèques) : les dossiers que le client n'a pas su
+  relier à AniList tout seul. Liste -> un dossier à la fois (#<id>) : propositions, ID AniList,
+  ignorer. Les choix restent en brouillon jusqu'à « Enregistrer ».
+#}
+<div id="approval" data-client-page="approval" data-client-id="{{ client.id }}">
+  <section data-view="list">
+    <header class="cl-head">
+      <h1>{{ t("nav.approval") }}</h1>
+      <span class="muted small" data-summary></span>
+    </header>
+    <p class="muted small">{{ t("ap.intro") }}</p>
+    <p class="alert" data-status role="status">{{ t("cs.loading") }}</p>
+    <div class="ap-list" data-list></div>
+  </section>
+
+  <section data-view="item" hidden>
+    <a href="#" class="cl-link small lib-back" data-back>← {{ t("nav.approval") }}</a>
+    <header class="ap-head">
+      <div>
+        <h1 class="ap-folder" data-folder></h1>
+        <code class="lib-path" data-path></code>
+        <span class="muted small" data-files></span>
+      </div>
+      <span class="ap-state" data-state></span>
+    </header>
+    <p class="ap-preview" data-preview hidden></p>
+    <h2 class="ap-sub">{{ t("ap.candidates") }}</h2>
+    <div class="ap-candidates" data-candidates></div>
+    <p class="muted small" data-no-candidates hidden>{{ t("ap.no_candidates") }}</p>
+    <div class="ap-other">
+      <form class="ap-manual" data-manual>
+        <label><span class="sr-only">{{ t("library.manual_ph") }}</span>
+          <input name="anilist" placeholder="{{ t('library.manual_ph') }}" autocomplete="off"></label>
+        <button type="submit" class="small-button">{{ t("library.manual") }}</button>
+      </form>
+      <button type="button" class="small-button" data-ignore>{{ t("ap.ignore") }}</button>
+      <button type="button" class="link small" data-undo hidden>{{ t("ap.undo") }}</button>
+    </div>
+  </section>
+
+  <label class="cl-password" hidden data-password>{{ t("login.password") }}
+    <input type="password" autocomplete="current-password">
+    <span class="muted small">{{ t("add.password_why") }}</span>
+  </label>
+  <p class="alert" data-action-status role="status" hidden></p>
+
+  {# Brouillon : rien n'est envoyé avant « Enregistrer ». #}
+  <div class="rc-draftbar ap-draftbar" data-draftbar hidden>
+    <span data-draft-count></span>
+    <button type="button" class="link" data-discard>{{ t("ap.discard") }}</button>
+    <button type="button" class="small-button" data-save-next hidden>{{ t("ap.save_next") }}</button>
+    <button type="button" class="small-button primary" data-save>{{ t("ap.save") }}</button>
+  </div>
+</div>
+
+<template id="ap-row">
+  <a class="ap-row" href="#">
+    <span class="ap-row-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="20" height="20"><path d="M3 7h6l2 2h10v10H3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+    </span>
+    <span class="ap-row-text"><strong data-folder></strong><span class="muted small" data-info></span></span>
+    <span class="cl-pill" data-badge></span>
+  </a>
+</template>
+<template id="ap-candidate">
+  <button type="button" class="ap-card">
+    <span class="ap-card-cover"><img data-cover alt="" loading="lazy" referrerpolicy="no-referrer" hidden></span>
+    <span class="ap-card-text">
+      <strong data-title></strong>
+      <span class="muted small" data-info></span>
+      <span class="ap-score" data-score></span>
+      <a class="cl-link small" data-link target="_blank" rel="noopener noreferrer">AniList ↗</a>
+    </span>
+  </button>
+</template>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/client-approval.js') }}" defer></script>
+{% endblock %}

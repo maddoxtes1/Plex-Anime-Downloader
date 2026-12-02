@@ -1,64 +1,97 @@
-{% extends "base.html" %}
+{% extends "client_base.html" %}
 {% block title %}{{ t("library.title") }} · {{ client.name }}{% endblock %}
-{% block content %}
-<h1>{{ client.name }}</h1>
-{% set tab = "library" %}{% include "_client_tabs.html" %}
-<p class="muted small">{{ t("library.intro") }}</p>
+{% block client_tab %}library{% endblock %}
+{% block client_content %}
+<div id="library" data-client-page="library" data-client-id="{{ client.id }}"
+     data-meta-url="{{ url_for('pages.client_meta', client_id=client.id) }}">
+  {# Liste : recherche, bibliothèque, affiches. #}
+  <section data-view="grid">
+    <header class="cl-head">
+      <h1>{{ t("nav.library") }}</h1>
+      <span class="muted small" data-scanned></span>
+      <button type="button" class="small-button lib-scan" data-scan hidden>{{ t("library.scan") }}</button>
+    </header>
+    <div class="lib-tools">
+      <label class="lib-search">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <span class="sr-only">{{ t("library.search") }}</span>
+        <input type="search" data-search placeholder="{{ t('library.search') }}" autocomplete="off">
+      </label>
+      <select class="pill-select lib-select" data-library-select aria-label="{{ t('nav.library') }}">
+        <option value="">{{ t("library.all") }}</option>
+      </select>
+    </div>
+    <p class="alert" data-status role="status">{{ t("cs.loading") }}</p>
+    <div class="lib-grid" data-grid></div>
+  </section>
 
-<div id="library" data-client-page="library" data-client-id="{{ client.id }}">
-  <p class="alert" data-status role="status">{{ t("cs.loading") }}</p>
-  <label hidden data-password>{{ t("login.password") }}
+  {# Fiche d'un anime : dossier, fichier choisi, saisons. #}
+  <section data-view="item" hidden>
+    <a href="#" class="cl-link small lib-back" data-back>← {{ t("nav.library") }}</a>
+    <div class="lib-top">
+      <div class="lib-anime">
+        <span class="lib-cover"><img data-item-cover alt="" referrerpolicy="no-referrer" hidden></span>
+        <div class="lib-anime-text">
+          <h1 data-item-title></h1>
+          <code class="lib-path" data-item-path></code>
+          <span class="muted small" data-item-count></span>
+          <div class="lib-anime-actions">
+            <a class="cl-link small" data-item-page hidden>{{ t("cl.see_page") }} ↗</a>
+            <button type="button" class="lib-danger" data-delete-series>{{ t("library.delete_series") }}</button>
+          </div>
+        </div>
+      </div>
+      <aside class="lib-file" data-file-panel>
+        <p class="muted small" data-file-empty>{{ t("library.pick_file") }}</p>
+        <div data-file hidden>
+          <span class="lib-file-label" data-file-label></span>
+          <strong class="lib-file-name" data-file-name></strong>
+          <code class="lib-path" data-file-path></code>
+          <button type="button" class="lib-danger" data-delete-file>{{ t("library.delete_episode") }}</button>
+        </div>
+      </aside>
+    </div>
+    <div data-seasons></div>
+  </section>
+
+  <label class="cl-password" hidden data-password>{{ t("login.password") }}
     <input type="password" autocomplete="current-password">
     <span class="muted small">{{ t("add.password_why") }}</span>
   </label>
-
-  <div data-body hidden>
-    <section class="stats" data-stats></section>
-    <div class="row-actions library-tools">
-      <span class="muted small" data-scanned></span>
-      <button type="button" class="small-button" data-scan hidden>{{ t("library.scan") }}</button>
-      <input type="search" data-filter placeholder="{{ t('library.filter') }}" aria-label="{{ t('library.filter') }}">
-    </div>
-    <p class="alert" data-action-status role="status" hidden></p>
-    {% for group in ("review", "not_found", "new", "matched", "ignored") %}
-    <details class="library-group" data-group="{{ group }}" {% if group in ("review", "not_found") %}open{% endif %} hidden>
-      <summary><h2>{{ t("library.group." ~ group) }} <span class="count-badge" data-count></span></h2></summary>
-      <div class="table" data-rows></div>
-    </details>
-    {% endfor %}
-  </div>
+  <p class="alert" data-action-status role="status" hidden></p>
 </div>
 
-<template id="library-row">
-  <article class="row review">
-    <div class="row-main">
-      <strong data-folder></strong>
-      <span class="badge" data-lib></span>
-      <span class="muted small" data-files></span>
+<dialog class="lib-confirm" data-confirm aria-labelledby="lib-confirm-title">
+  <form method="dialog">
+    <h2 id="lib-confirm-title" data-confirm-title></h2>
+    <p data-confirm-text></p>
+    <p class="muted small">{{ t("library.delete_note") }}</p>
+    <div class="lib-confirm-actions">
+      <button value="cancel">{{ t("add.cancel") }}</button>
+      <button value="ok" class="lib-danger solid">{{ t("library.delete") }}</button>
     </div>
-    <div class="row-meta small" data-match hidden>
-      <span class="season-anilist"><img data-cover alt="" loading="lazy" referrerpolicy="no-referrer" hidden>
-        <span><a data-anilist target="_blank" rel="noopener noreferrer"></a><br><span class="muted" data-catalog></span></span></span>
-    </div>
-    <div class="candidates" data-candidates></div>
-    <div class="row-actions" data-actions hidden>
-      <form class="inline-form" data-manual novalidate>
-        <input name="anilist_id" inputmode="numeric" placeholder="{{ t('library.manual_ph') }}" aria-label="{{ t('library.manual_ph') }}">
-        <button type="submit" class="small-button">{{ t("library.manual") }}</button>
-      </form>
-      <button type="button" class="small-button" data-reset>{{ t("library.reset") }}</button>
-      <button type="button" class="small-button danger" data-ignore>{{ t("library.ignore") }}</button>
-    </div>
-  </article>
-</template>
+  </form>
+</dialog>
 
-<template id="library-candidate">
-  <div class="candidate">
-    <img data-cover alt="" loading="lazy" referrerpolicy="no-referrer">
-    <span class="small"><a data-title target="_blank" rel="noopener noreferrer"></a><br><span data-info></span></span>
-    <span class="badge" data-score></span>
-    <button type="button" class="small-button" data-choose hidden>{{ t("anilist.choose") }}</button>
-  </div>
+<template id="lib-card">
+  <a class="lib-card" href="#">
+    <span class="lib-card-cover"><img data-cover alt="" loading="lazy" referrerpolicy="no-referrer" hidden><span data-initial></span></span>
+    <span class="lib-card-title" data-title></span>
+    <span class="muted small" data-info></span>
+  </a>
+</template>
+<template id="lib-season">
+  <section class="lib-season">
+    <header><h2 data-season-title></h2><span class="muted small" data-season-count></span>
+      <button type="button" class="lib-danger small" data-delete-season>{{ t("library.delete_season") }}</button></header>
+    <div class="lib-eps" data-eps></div>
+  </section>
+</template>
+<template id="lib-ep">
+  <button type="button" class="lib-ep">
+    <span class="lib-ep-thumb"><span data-number></span></span>
+    <span class="lib-ep-name" data-name></span>
+  </button>
 </template>
 {% endblock %}
 {% block scripts %}

@@ -1,31 +1,23 @@
-{% extends "base.html" %}
-{% block title %}{{ t("requests.title") }} · {{ client.name }}{% endblock %}
-{% block content %}
-<h1>{{ client.name }}</h1>
-{% set tab = "requests" %}{% include "_client_tabs.html" %}
-<p class="muted small">{{ t("requests.intro") }}</p>
-
-<div id="requests" data-client-page="requests" data-client-id="{{ client.id }}">
+{% extends "client_base.html" %}
+{% block title %}{{ t("nav.requests") }} · {{ client.name }}{% endblock %}
+{% block client_tab %}requests{% endblock %}
+{% block client_content %}
+<header class="cl-head">
+  <h1>{{ t("nav.requests") }}</h1>
+  
+</header>
+<div id="cl-page" data-client-page="requests" data-client-id="{{ client.id }}"
+     data-meta-url="{{ url_for('pages.client_meta', client_id=client.id) }}">
   <p class="alert" data-status role="status">{{ t("cs.loading") }}</p>
-  <label hidden data-password>{{ t("login.password") }}
+  <label class="cl-password" hidden data-password>{{ t("login.password") }}
     <input type="password" autocomplete="current-password">
     <span class="muted small">{{ t("add.password_why") }}</span>
   </label>
-  <div class="table" data-request-rows></div>
   <p class="alert" data-action-status role="status" hidden></p>
+  <div class="cl-list" data-rows></div>
 </div>
-
-<template id="request-row">
-  <div class="row">
-    <div class="row-main"><a data-title></a> <span class="badge" data-lang></span> <span class="muted small" data-mode></span></div>
-    <div class="row-meta small muted" data-who></div>
-    <div class="row-actions" data-decide hidden>
-      <button type="button" class="small-button primary" data-approve>{{ t("requests.approve") }}</button>
-      <button type="button" class="small-button danger" data-refuse>{{ t("requests.refuse") }}</button>
-    </div>
-  </div>
-</template>
+{% include "_client_row.html" %}
 {% endblock %}
 {% block scripts %}
-<script src="{{ url_for('static', filename='js/client-requests.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/client-lists.js') }}" defer></script>
 {% endblock %}

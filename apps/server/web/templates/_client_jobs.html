@@ -1,17 +1,31 @@
-{% if online %}<span class="badge status-ok">{{ t("clients.online") }}</span>{% else %}<span class="badge status-offline">{{ t("clients.offline") }}</span>{% endif %}
-<div class="table jobs">
+{# Téléchargements en cours (direct du client) : image, titre, « voir la page », langue · saison · épisode, avancement. #}
+<div class="cl-list">
   {% for j in jobs %}
-  <div class="row">
-    <div class="row-main">
-      <strong>{{ j.title or ("#" ~ j.episode_id) }}</strong>
-      <span class="badge status-{{ {'done': 'ok', 'running': 'paused', 'queued': 'unknown', 'waiting_links': 'paused', 'failed': 'offline'}.get(j.status, 'unknown') }}">{{ t("job.status." ~ j.status) }}</span>
+  {% set e = j.episode %}
+  <article class="cl-row">
+    <span class="cl-cover">{% if j.cover %}<img src="{{ j.cover }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% endif %}</span>
+    <div class="cl-body">
+      <div class="cl-title">
+        <strong>{{ j.franchise.title if j.franchise else (j.title or ("#" ~ j.episode_id)) }}</strong>
+        {% if e %}<a class="cl-link small" href="{{ url_for('pages.anime', franchise_id=e.franchise_id) }}">{{ t("cl.see_page") }} ↗</a>{% endif %}
+      </div>
+      <div class="cl-what">
+        {% if j.lang %}<span class="badge">{{ j.lang|upper }}</span>{% endif %}
+        {% if e and e.kind == "film" %}<span>{{ e.title or e.label }}</span>
+        {% elif e %}<span>{{ e.label }}</span><span class="cl-sep">·</span><span>{{ t("cl.episode", n=e.number) }}</span>{% endif %}
+      </div>
+      {% if j.step %}<div class="cl-step muted small">{{ j.step }}</div>{% endif %}
     </div>
-    {% if j.step %}<div class="row-meta small muted"><code>{{ j.step }}</code></div>{% endif %}
-    {% if j.status == "running" and j.percent is defined and j.percent is not none %}
-    <div class="job-progress"><progress max="100" value="{{ j.percent|round(1) }}"></progress><small>{{ j.percent|round|int }} %</small></div>
-    {% endif %}
-  </div>
+    <div class="cl-side">
+      {% if j.status == "running" and j.percent is not none and j.percent is defined %}
+      <progress class="cl-progress" max="100" value="{{ j.percent|round(1) }}"></progress>
+      <span class="small">{{ j.percent|round|int }} %</span>
+      {% else %}
+      <span class="badge status-{{ {'running': 'paused', 'queued': 'unknown', 'waiting_links': 'paused'}.get(j.status, 'unknown') }}">{{ t("job.status." ~ j.status) }}</span>
+      {% endif %}
+    </div>
+  </article>
   {% else %}
-  <p class="muted">{{ t("client.no_downloads") }}</p>
+  <p class="cl-empty muted">{{ t("client.no_downloads") }}</p>
   {% endfor %}
 </div>
