@@ -1,0 +1,27 @@
+{% extends "admin/_layout.html" %}
+{% block title %}{{ t("admin.nav.logs") }}{% endblock %}
+{% block admin_content %}
+<form class="ad-logs-tools" method="get">
+  <label class="lib-search">
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    <span class="sr-only">{{ t("ad.lg.search") }}</span>
+    <input type="search" name="q" value="{{ query }}" placeholder="{{ t('ad.lg.search') }}">
+  </label>
+  <span class="cl-filter" role="radiogroup" aria-label="{{ t('ad.lg.level') }}">
+    {% for key in ("error", "warning", "all") %}
+    <label><input type="radio" name="level" value="{{ key }}" {% if level == key %}checked{% endif %} data-autosubmit-radio><span>{{ t("ad.lg." ~ key) }}</span></label>
+    {% endfor %}
+  </span>
+  <button type="submit" class="small-button">{{ t("ap.search_go") }}</button>
+</form>
+<div class="ad-logs">
+  {% for l in lines %}
+  <div class="ad-log {{ l.level|lower }}">
+    <span class="muted small">{{ l.when[5:] }}</span>
+    <span class="ad-log-level">{{ l.level }}</span>
+    <span class="ad-log-name small">{{ l.name }}</span>
+    <span class="ad-log-text small">{{ l.text }}</span>
+  </div>
+  {% else %}<p class="ad-ok">✓ {{ t("ad.no_errors") }}</p>{% endfor %}
+</div>
+{% endblock %}

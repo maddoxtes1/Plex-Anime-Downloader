@@ -110,10 +110,10 @@
     document.title = document.title.replace(/^[^·]+/, (planning ? "Planning" : "Catalogue") + " ");
   });
 
-  // Un <select data-autosubmit> envoie son formulaire dès qu'on change la valeur.
+  // Un <select data-autosubmit> (ou un bouton radio data-autosubmit-radio) envoie son formulaire.
   document.addEventListener("change", (event) => {
     const el = event.target;
-    if (el.matches && el.matches("select[data-autosubmit]") && el.form) el.form.requestSubmit();
+    if (el.matches && el.matches("select[data-autosubmit], input[data-autosubmit-radio]") && el.form) el.form.requestSubmit();
   });
 
   // Image morte (ex. vieille vignette Crunchyroll) : on affiche l'image de secours.

@@ -136,9 +136,13 @@ class AdminPagesTest(unittest.TestCase):
         return self.http.post(url, data=data, headers={**HEADERS, "HX-Request": "true"}, base_url=f"http://{HOST}")
 
     def test_pages_and_banner(self):
-        for url in ("/admin/", "/admin/egresses", "/admin/settings"):
+        for url in ("/admin/", "/admin/egresses", "/admin/settings", "/admin/players", "/admin/planning",
+                    "/admin/users", "/admin/logs", "/admin/logs?level=all&q=x", "/admin/crawlers", "/admin/links"):
             self.assertEqual(self.http.get(url).status_code, 200, url)
-        self.assertIn("les scrapers sont en pause", self.http.get("/admin/").get_data(as_text=True))
+        overview = self.http.get("/admin/").get_data(as_text=True)
+        self.assertIn("les scrapers sont en pause", overview)
+        self.assertIn("Flaresolverr", overview)                         # santé du serveur
+        self.assertIn("animes visibles", overview)                     # chiffres clés
 
     def test_add_test_delete(self):
         html = self.post("/admin/egresses", {"name": "vpn-1", "url": "http://gluetun-1:8191"}).get_data(as_text=True)

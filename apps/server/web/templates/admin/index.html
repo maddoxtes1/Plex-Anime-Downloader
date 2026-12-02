@@ -1,20 +1,83 @@
 {% extends "admin/_layout.html" %}
 {% block title %}{{ t("admin.title") }}{% endblock %}
+{% block admin_actions %}<span class="muted small ad-updated">{{ t("ad.updated") }} {{ at|hour }}</span>{% endblock %}
 {% block admin_content %}
-<section class="stats">
-  <div class="stat"><span class="stat-value">{{ stats.users }}</span><span class="muted">{{ t("admin.stat.users") }}</span></div>
-  <div class="stat"><span class="stat-value">{{ stats.clients }}</span><span class="muted">{{ t("admin.stat.clients") }}</span></div>
-  <div class="stat"><span class="stat-value">{{ stats.franchises }}</span><span class="muted">{{ t("admin.stat.franchises") }}</span></div>
-  <div class="stat"><span class="stat-value">{{ stats.links_pending }}</span><span class="muted">{{ t("admin.stat.links_pending") }}</span></div>
-  <div class="stat"><span class="stat-value">{{ usable_count }} / {{ egresses|length }}</span><span class="muted">{{ t("admin.stat.egresses") }}</span></div>
+{# Santé du serveur : une ligne de voyants. #}
+<section class="ad-health">
+  {% for h in health %}
+  <div class="ad-health-item {{ h.state }}">
+    <span class="ad-dot" aria-hidden="true"></span>
+    <span><strong>{{ t("ad.health." ~ h.key) }}</strong><span class="muted small">{{ h.value }}</span></span>
+  </div>
+  {% endfor %}
 </section>
 
-<h2>{{ t("admin.visibility") }}</h2>
-<section class="stats">
-  <div class="stat"><span class="stat-value">{{ visibility.visible }}</span><span class="muted">{{ t("admin.visibility.visible") }}</span></div>
-  <a class="stat" href="{{ url_for('admin.recognize') }}"><span class="stat-value">{{ visibility.to_review }}</span><span class="muted">{{ t("admin.visibility.to_review") }}</span></a>
-  <a class="stat" href="{{ url_for('admin.recognize') }}"><span class="stat-value">{{ visibility.waiting }}</span><span class="muted">{{ t("admin.visibility.waiting") }}</span></a>
-  <div class="stat"><span class="stat-value">{{ visibility.hidden }}</span><span class="muted">{{ t("admin.visibility.hidden") }}</span></div>
+{# Chiffres clés. #}
+<section class="ad-kpis">
+  {% for key, value, url in (("visible", kpis.visible, url_for('pages.catalogue')),
+                             ("to_index", kpis.to_index, url_for('admin.recognize')),
+                             ("links", kpis.links, url_for('admin.players')),
+                             ("links_day", kpis.links_day, url_for('admin.players')),
+                             ("queue", kpis.queue, url_for('admin.players')),
+                             ("clients", kpis.online ~ " / " ~ kpis.clients, url_for('admin.client_links')),
+                             ("users", kpis.users, url_for('admin.users')),
+                             ("site_pages", kpis.site_pages, url_for('admin.crawlers'))) %}
+  <a class="ad-kpi" href="{{ url }}">
+    <span class="ad-kpi-value">{% if key == "links_day" %}+{% endif %}{{ value|thousands if value is number else value }}</span>
+    <span class="muted small">{{ t("ad.kpi." ~ key) }}</span>
+  </a>
+  {% endfor %}
 </section>
-<p class="muted small">{{ t("admin.visibility.help_v3") }}</p>
+
+<div class="ad-grid">
+  <section class="ad-card">
+    <header><h2>{{ t("ad.hosts") }}</h2><a class="cl-link small" href="{{ url_for('admin.players') }}">{{ t("ad.see_all") }} →</a></header>
+    {% for h in hosts %}
+    <div class="ad-host">
+      <span class="ad-host-name">{{ h.host }}</span>
+      <meter class="ad-bar" min="0" max="100" value="{{ h.pct }}"></meter>
+      <span class="small">{{ h.total|thousands }}</span>
+      <span class="small {% if h.fails_day > h.oks_day and h.fails_day >= 3 %}ad-bad{% else %}muted{% endif %}" title="{{ t('ad.host_day') }}">
+        {{ h.oks_day }} ✓ · {{ h.fails_day }} ✕</span>
+    </div>
+    {% else %}<p class="muted small">{{ t("ad.no_links") }}</p>{% endfor %}
+  </section>
+
+  <section class="ad-card">
+    <header><h2>{{ t("ad.todo") }}</h2></header>
+    {% for item in todo %}
+    {% if item.url %}<a class="ad-todo" href="{{ url_for(item.url) }}">{% else %}<div class="ad-todo">{% endif %}
+      <span class="ad-todo-dot {{ 'bad' if item.key in ('no_egress', 'blocked_host') else '' }}"></span>
+      <span>{{ t("ad.todo." ~ item.key, n=item.n|thousands, host=item.host, name=item.name) }}</span>
+      {% if item.url %}<span class="muted">→</span>{% endif %}
+    {% if item.url %}</a>{% else %}</div>{% endif %}
+    {% else %}<p class="ad-ok">✓ {{ t("ad.todo_none") }}</p>{% endfor %}
+  </section>
+</div>
+
+<div class="ad-grid">
+  <section class="ad-card">
+    <header><h2>{{ t("ad.activity") }}</h2>
+      <span class="muted small">{{ t("ad.activity_day", auto=activity.get('auto', 0), admin=activity.get('admin', 0)) }}</span></header>
+    {% for r in recent %}
+    <div class="ad-line">
+      <span class="muted small">{{ r.ts|hour }}</span>
+      <span class="ad-pill {{ r.actor }}">{{ t("ad.actor." ~ r.actor) }}</span>
+      <span class="ad-line-text">{{ r.franchise_title or r.page_title }} · {{ r.label }}</span>
+      <span class="muted small">{{ t("ad.state." ~ r.new_state) }}</span>
+    </div>
+    {% else %}<p class="muted small">{{ t("ad.no_activity") }}</p>{% endfor %}
+  </section>
+
+  <section class="ad-card">
+    <header><h2>{{ t("ad.errors") }}</h2><a class="cl-link small" href="{{ url_for('admin.logs') }}">{{ t("ad.see_all") }} →</a></header>
+    {% for l in errors %}
+    <div class="ad-log">
+      <span class="muted small">{{ l.when[11:16] }}</span>
+      <span class="ad-log-name small">{{ l.name }}</span>
+      <span class="ad-log-text small">{{ l.text }}</span>
+    </div>
+    {% else %}<p class="ad-ok">✓ {{ t("ad.no_errors") }}</p>{% endfor %}
+  </section>
+</div>
 {% endblock %}

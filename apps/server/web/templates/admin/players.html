@@ -1,0 +1,56 @@
+{% extends "admin/_layout.html" %}
+{% block title %}{{ t("admin.nav.players") }}{% endblock %}
+{% block admin_content %}
+<section class="ad-kpis">
+  <div class="ad-kpi"><span class="ad-kpi-value">{{ hosts|sum(attribute="total")|thousands }}</span><span class="muted small">{{ t("ad.kpi.links") }}</span></div>
+  <div class="ad-kpi"><span class="ad-kpi-value">{{ hosts|sum(attribute="good")|thousands }}</span><span class="muted small">{{ t("ad.pl.good") }}</span></div>
+  <div class="ad-kpi"><span class="ad-kpi-value">{{ hosts|sum(attribute="dead")|thousands }}</span><span class="muted small">{{ t("ad.pl.dead") }}</span></div>
+  <div class="ad-kpi"><span class="ad-kpi-value">{{ (queue.total or 0)|thousands }}</span><span class="muted small">{{ t("ad.kpi.queue") }}</span></div>
+</section>
+
+<section class="ad-card">
+  <header><h2>{{ t("ad.hosts") }}</h2><span class="muted small">{{ t("ad.host_day") }}</span></header>
+  <div class="ad-table">
+    <div class="ad-tr ad-th"><span>{{ t("ad.pl.host") }}</span><span></span><span>{{ t("ad.kpi.links") }}</span><span>{{ t("ad.pl.good") }}</span><span>{{ t("ad.pl.dead") }}</span><span>{{ t("ad.pl.day") }}</span></div>
+    {% for h in hosts %}
+    <div class="ad-tr">
+      <span class="ad-host-name">{{ h.host }}</span>
+      <meter class="ad-bar" min="0" max="100" value="{{ h.pct }}"></meter>
+      <span>{{ h.total|thousands }}</span>
+      <span class="ad-good">{{ h.good|thousands }}</span>
+      <span class="{% if h.dead %}ad-bad{% else %}muted{% endif %}">{{ h.dead|thousands }}</span>
+      <span class="{% if h.fails_day > h.oks_day and h.fails_day >= 3 %}ad-bad{% else %}muted{% endif %}">{{ h.oks_day }} ✓ · {{ h.fails_day }} ✕</span>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<div class="ad-grid">
+  <section class="ad-card">
+    <header><h2>{{ t("ad.pl.queue") }}</h2></header>
+    <div class="ad-facts">
+      <span>{{ t("ad.pl.q_total") }}</span><strong>{{ (queue.total or 0)|thousands }}</strong>
+      <span>{{ t("ad.pl.q_retried") }}</span><strong>{{ (queue.retried or 0)|thousands }}</strong>
+      <span>{{ t("ad.pl.q_waiting") }}</span><strong>{{ (queue.waiting or 0)|thousands }}</strong>
+      <span>{{ t("ad.pl.q_oldest") }}</span><strong>{{ queue.oldest|datetime if queue.oldest else "—" }}</strong>
+    </div>
+    {% if errors %}
+    <h3 class="ad-sub">{{ t("ad.pl.q_errors") }}</h3>
+    {% for e in errors %}<div class="ad-line"><span class="ad-line-text small">{{ e.last_error }}</span><span class="muted small">{{ e.n|thousands }}</span></div>{% endfor %}
+    {% endif %}
+  </section>
+  <section class="ad-card">
+    <header><h2>{{ t("ad.pl.by_lang") }}</h2></header>
+    {% set top = (by_lang|map(attribute="n")|max) if by_lang else 1 %}
+    {% for l in by_lang %}
+    <div class="ad-host"><span class="ad-host-name">{{ l.lang|upper }}</span>
+      <meter class="ad-bar" min="0" max="{{ top }}" value="{{ l.n }}"></meter><span class="small">{{ l.n|thousands }}</span><span></span></div>
+    {% endfor %}
+    <h3 class="ad-sub">{{ t("ad.pl.last_day") }}</h3>
+    {% set peak = (day|map(attribute="n")|max) if day else 1 %}
+    <div class="ad-spark" aria-label="{{ t('ad.pl.last_day') }}">
+      {% for h in day %}<meter min="0" max="{{ peak }}" value="{{ h.n }}" title="{{ h.n }}"></meter>{% endfor %}
+    </div>
+  </section>
+</div>
+{% endblock %}

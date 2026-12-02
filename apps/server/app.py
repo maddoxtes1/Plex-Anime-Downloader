@@ -33,7 +33,9 @@ def create_app(env: Env | None = None, start_local_client: bool = True,
     )
     app.config["DB"] = open_server_db(env.server_db_path)
     from apps.server.web.speed import init_speed
-    init_speed(app)                                     # cache des fichiers statiques, pages compressées
+    init_speed(app)
+    from apps.server.core import admin_stats
+    admin_stats.LOG_DIR = env.logs_dir                  # page « Journaux » de l'admin                                     # cache des fichiers statiques, pages compressées
 
     if env.trust_proxy:
         from werkzeug.middleware.proxy_fix import ProxyFix
@@ -98,6 +100,14 @@ def create_app(env: Env | None = None, start_local_client: bool = True,
         import base64
         return base64.b64encode(bytes(data)).decode("ascii") if data else ""
 
+    @app.template_filter("thousands")
+    def _thousands(n):
+        """48920 -> « 48 920 » (espace fine insécable)."""
+        try:
+            return f"{int(n):,}".replace(",", " ")
+        except (TypeError, ValueError):
+            return n
+
     @app.template_filter("datetime")
     def _datetime(ts):
         return _time.strftime("%Y-%m-%d %H:%M", _time.localtime(int(ts))) if ts else ""
@@ -123,6 +133,8 @@ def create_app(env: Env | None = None, start_local_client: bool = True,
         app.config["RECOGNIZER"] = recognizer
         from apps.server.core.browse import start_warmer
         start_warmer(app.config["DB"])                  # caches du catalogue prêts avant les visiteurs
+        from apps.server.core import admin_stats
+        admin_stats.start_warmer(app.config["DB"], app.config.get("HUB"), env.server_db_path)
         from apps.server.core.jobs import JobDispatcher
         dispatcher = JobDispatcher(app.config["DB"], app.config["HUB"])
         dispatcher.start()

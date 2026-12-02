@@ -46,19 +46,60 @@ def scrapers_paused() -> bool:
 @bp.get("/", strict_slashes=False)
 @admin_required
 def index():
+    """Vue d'ensemble : santé, chiffres clés, lecteurs, choses à faire, activité (en cache 30 s)."""
+    from apps.server.core import admin_stats
+    env = current_app.config["ENV_CONFIG"]
+    data = admin_stats.overview(_db(), current_app.config.get("HUB"), env.server_db_path)
+    return render_template("admin/index.html", **data, **egress_context())
+
+
+@bp.get("/players")
+@admin_required
+def players():
+    """Liens de lecteur : par lecteur (bons, morts, 24 h), file de résolution, erreurs."""
+    from apps.server.core import admin_stats
+    return render_template("admin/players.html", **admin_stats.links_page(_db()), **egress_context())
+
+
+@bp.get("/planning")
+@admin_required
+def planning():
+    from apps.server.core import admin_stats
+    return render_template("admin/planning.html", **admin_stats.planning_page(_db()), **egress_context())
+
+
+@bp.get("/users")
+@admin_required
+def users():
     db = _db()
-    from apps.server.core import browse, recognize
-    stats = {
-        "users": db.one("SELECT COUNT(*) AS n FROM users")["n"],
-        "clients": db.one("SELECT COUNT(*) AS n FROM clients WHERE revoked = 0")["n"],
-        "franchises": db.one(f"SELECT COUNT(*) AS n FROM franchises f WHERE {browse.visible('f')}")["n"],
-        "links_pending": db.one("SELECT COUNT(*) AS n FROM resolve_queue")["n"],
-    }
-    rc = recognize.stats(db)
-    visibility = {"visible": stats["franchises"], "to_review": rc.get("to_review", 0),
-                  "waiting": db.one("SELECT COUNT(*) AS n FROM site_pages WHERE franchise_id IS NULL")["n"],
-                  "hidden": db.one("SELECT COUNT(*) AS n FROM franchises WHERE hidden = 1")["n"]}
-    return render_template("admin/index.html", stats=stats, visibility=visibility, **egress_context())
+    rows = db.all("SELECT u.id, u.username, u.is_server_admin, u.banned, u.created_at, "
+                  "(SELECT COUNT(*) FROM client_members_public m WHERE m.user_id = u.id) AS clients "
+                  "FROM users u ORDER BY u.is_server_admin DESC, u.username COLLATE NOCASE")
+    return render_template("admin/users.html", users=rows, **egress_context())
+
+
+@bp.post("/users/<int:user_id>/ban")
+@admin_required
+def users_ban(user_id: int):
+    """Bloquer / débloquer un compte (pas le sien). Un compte bloqué perd ses sessions."""
+    from flask import g
+    db = _db()
+    if user_id != g.user["id"] and db.one("SELECT 1 FROM users WHERE id = ?", (user_id,)):
+        db.execute("UPDATE users SET banned = 1 - banned WHERE id = ?", (user_id,))
+        flash("users.updated")
+    return redirect(url_for("admin.users"))
+
+
+@bp.get("/logs")
+@admin_required
+def logs():
+    from apps.server.core import admin_stats
+    level = request.args.get("level", "warning")
+    levels = {"all": ("INFO", "WARNING", "ERROR"), "warning": ("WARNING", "ERROR"), "error": ("ERROR",)}
+    level = level if level in levels else "warning"
+    query = (request.args.get("q") or "").strip()[:100]
+    return render_template("admin/logs.html", lines=admin_stats.log_lines(levels[level], 400, query),
+                           level=level, query=query, **egress_context())
 
 
 @bp.get("/egresses")
@@ -204,9 +245,11 @@ def crawlers():
                                                                "needs_flaresolverr", False)} for r in rows]
     sources = db.all("SELECT id, name FROM sources WHERE name IN (%s)" % ",".join("?" * len(links.RESOLVERS)),
                      tuple(links.RESOLVERS))
-    progress = {s["id"]: resolve.progress(db, s["id"]) for s in sources}
+    from apps.server.core import admin_stats
+    every, age = admin_stats.cached_progress()            # calculé en fond (quelques secondes sur une grosse base)
+    progress = {s["id"]: (every or {}).get(s["id"]) or resolve.EMPTY_PROGRESS for s in sources}
     return render_template("admin/crawlers.html", crawlers=items, link_sources=sources, progress=progress,
-                           **egress_context())
+                           progress_ready=every is not None, progress_age=int(age or 0), **egress_context())
 
 
 

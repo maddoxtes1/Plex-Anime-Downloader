@@ -1,0 +1,27 @@
+{% extends "admin/_layout.html" %}
+{% block title %}{{ t("admin.nav.planning") }}{% endblock %}
+{% block admin_content %}
+<section class="ad-kpis">
+  {% for s in sources %}
+  <div class="ad-kpi"><span class="ad-kpi-value">{{ s.n }}</span>
+    <span class="muted small">{{ s.source }} · {{ t("ad.pp.read") }} {{ s.fetched_at|datetime }}{% if s.unknown %} · {{ t("ad.pp.unknown", n=s.unknown) }}{% endif %}</span></div>
+  {% endfor %}
+</section>
+{% set names = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche", "none"] %}
+<div class="ad-week">
+  {% for d in range(8) if days.get(d) %}
+  <section class="ad-card">
+    <header><h2>{{ t("planning.day." ~ names[d]) if d < 7 else t("ad.pp.no_day") }}</h2><span class="muted small">{{ days[d]|length }}</span></header>
+    {% for p in days[d] %}
+    <div class="ad-line">
+      <span class="muted small">{% if p.release_ts %}{{ p.release_ts|hour }}{% else %}—{% endif %}</span>
+      <span class="ad-line-text">{% if p.franchise_id %}<a href="{{ url_for('pages.anime', franchise_id=p.franchise_id) }}">{{ p.franchise_title }}</a>{% else %}<span class="ad-bad">{{ p.title }}</span>{% endif %}
+        {% if p.season_label %}<span class="muted small">{{ p.season_label }}{% if p.episode %} · ép. {{ p.episode }}{% endif %}</span>{% endif %}</span>
+      <span class="badge">{{ p.lang|upper }}</span>
+      <span class="muted small">{{ p.source }}</span>
+    </div>
+    {% endfor %}
+  </section>
+  {% endfor %}
+</div>
+{% endblock %}

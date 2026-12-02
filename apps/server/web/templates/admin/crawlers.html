@@ -2,12 +2,16 @@
 {% block title %}{{ t("admin.tab.crawlers") }}{% endblock %}
 {% block admin_content %}
 <p class="muted">{{ t("crawlers.intro") }}</p>
+{% if not progress_ready %}<p class="alert">{{ t("ad.src.computing") }}</p>{% endif %}
 {% for s in link_sources %}{% set p = progress[s.id] %}
-<section class="stats">
-  <div class="stat"><span class="stat-value">{{ p.get("ok", 0) }}</span><span class="muted">{{ t("crawlers.links_ok", source=s.name) }}</span></div>
-  <div class="stat"><span class="stat-value">{{ p.get("pending", 0) }}</span><span class="muted">{{ t("crawlers.links_pending") }}</span></div>
-  <div class="stat"><span class="stat-value">{{ p.get("dead", 0) }}</span><span class="muted">{{ t("crawlers.links_dead") }}</span></div>
-  <div class="stat"><span class="stat-value">{{ p.last_hour }}</span><span class="muted">{{ t("crawlers.links_hour") }}</span></div>
+<section class="ad-card ad-source">
+  <header><h2>{{ s.name }}</h2>{% if progress_ready %}<span class="muted small">{{ t("ad.src.age", n=(progress_age // 60)) }}</span>{% endif %}</header>
+  <div class="ad-kpis">
+    <div class="ad-kpi"><span class="ad-kpi-value ad-good">{{ p.get("ok", 0)|thousands }}</span><span class="muted small">{{ t("crawlers.links_ok", source=s.name) }}</span></div>
+    <div class="ad-kpi"><span class="ad-kpi-value">{{ p.get("pending", 0)|thousands }}</span><span class="muted small">{{ t("crawlers.links_pending") }}</span></div>
+    <div class="ad-kpi"><span class="ad-kpi-value {% if p.get('dead') %}ad-bad{% endif %}">{{ p.get("dead", 0)|thousands }}</span><span class="muted small">{{ t("crawlers.links_dead") }}</span></div>
+    <div class="ad-kpi"><span class="ad-kpi-value">{{ p.last_hour|thousands }}</span><span class="muted small">{{ t("crawlers.links_hour") }}</span></div>
+  </div>
 </section>
 {% endfor %}
 <div class="table" id="crawler-list">

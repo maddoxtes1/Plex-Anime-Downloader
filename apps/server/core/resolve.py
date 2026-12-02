@@ -81,6 +81,10 @@ def release(db: Database, key_id: int, delay: int = 0, now: int | None = None) -
                (now + delay, key_id))
 
 
+EMPTY_PROGRESS = {"ok": 0, "dead": 0, "pending": 0, "new": 0, "recheck": 0, "last_hour": 0, "per_min": 0,
+                  "eta_hours": None, "last_host": None, "last_at": None}
+
+
 def progress(db: Database, source_id: int | None = None) -> dict:
     """Pour la page Crawlers : URL envoyables / mortes, file (nouveaux + revérifications), débit."""
     now = int(time.time())

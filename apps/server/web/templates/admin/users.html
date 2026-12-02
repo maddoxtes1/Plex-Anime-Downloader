@@ -1,0 +1,24 @@
+{% extends "admin/_layout.html" %}
+{% block title %}{{ t("admin.nav.users") }}{% endblock %}
+{% block admin_content %}
+<div class="cl-list">
+  {% for u in users %}
+  <article class="cl-row ad-user">
+    <span class="avatar avatar-big" aria-hidden="true">{{ u.username[:1]|upper }}</span>
+    <div class="cl-body">
+      <div class="cl-title"><strong>{{ u.username }}</strong>
+        {% if u.is_server_admin %}<span class="badge">{{ t("nav.role_admin") }}</span>{% endif %}
+        {% if u.banned %}<span class="badge status-offline">{{ t("ad.us.banned") }}</span>{% endif %}</div>
+      <span class="muted small">{{ t("ad.us.since", date=u.created_at|datetime) }} · {{ t("ad.us.clients", n=u.clients) }}</span>
+    </div>
+    <div class="cl-side">
+      {% if u.id != g.user.id %}
+      <form method="post" action="{{ url_for('admin.users_ban', user_id=u.id) }}">
+        <button type="submit" class="{{ 'small-button' if u.banned else 'lib-danger small' }}">{{ t("ad.us.unban") if u.banned else t("ad.us.ban") }}</button>
+      </form>
+      {% else %}<span class="muted small">{{ t("ad.us.you") }}</span>{% endif %}
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% endblock %}
