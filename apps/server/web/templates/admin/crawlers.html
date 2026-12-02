@@ -1,5 +1,6 @@
 {% extends "admin/_layout.html" %}
-{% block title %}{{ t("admin.tab.crawlers") }}{% endblock %}
+{% from "_media_links.html" import source_logo %}
+{% block title %}{{ t("admin.nav.sources") }}{% endblock %}
 {% block admin_content %}
 <p class="muted">{{ t("crawlers.intro") }}</p>
 {% if not progress_ready %}<p class="alert">{{ t("ad.src.computing") }}</p>{% endif %}
@@ -14,15 +15,18 @@
   </div>
 </section>
 {% endfor %}
-<div class="table" id="crawler-list">
+<h2 class="ad-section-title">{{ t("ad.src.crawlers") }}</h2>
+<div class="ad-crawlers" id="crawler-list">
   {% for c in crawlers %}
-  <form class="row" method="post" action="{{ url_for('admin.crawlers_update', crawler_id=c.id) }}">
-    <div class="row-main">
+  <form class="ad-crawler" method="post" action="{{ url_for('admin.crawlers_update', crawler_id=c.id) }}">
+    <div class="ad-crawler-head">
+      <span class="ad-dot-wrap {{ 'ok' if c.enabled and not c.cursor.last_error else ('warn' if c.enabled else 'bad') }}"><span class="ad-dot" aria-hidden="true"></span></span>
+      {{ source_logo(c.source_name) }}
       <strong>{{ c.source_name }}</strong>
       <span class="badge">{{ t("crawlers.kind." ~ c.kind) }}</span>
       {% if not c.enabled %}<span class="badge status-offline">{{ t("crawlers.disabled") }}</span>{% endif %}
     </div>
-    <div class="row-meta small muted">
+    <div class="ad-crawler-meta small muted">
       {% set cur = c.cursor %}
       {% if c.kind == "links" %}{% set p = progress.get(c.source_id) %}
       {% if p %}<span>{{ t("crawlers.rate", n=p.per_min) }}</span>
@@ -36,7 +40,7 @@
       {% endif %}
       {% if cur.last_error %}<span class="error-text">{{ cur.last_error }}</span>{% endif %}
     </div>
-    <div class="row-actions crawler-form">
+    <div class="ad-crawler-form">
       <label class="small">{{ t("crawlers.egress") }}
         {% if c.kind == "links" %}
         <select name="proxy_id">

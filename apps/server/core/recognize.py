@@ -987,7 +987,24 @@ def group_for(db: Database, page_id: int, main: int | None = None, all_works: bo
     return group_view(db, members, main=main, all_works=all_works)
 
 
+_review_cache: dict = {"mark": None, "db": None, "value": None}
+
+
 def review_list(db: Database) -> list[dict]:
+    """En cache tant que rien ne bouge (aucune décision, aucune saison ajoutée ou relue) : la liste
+    et « Anime suivant » ne refont pas le regroupement (~0,3 s sur une grosse base) à chaque page."""
+    mark = tuple(db.one(
+        "SELECT (SELECT IFNULL(MAX(id), 0) FROM match_history) AS a, (SELECT IFNULL(MAX(id), 0) FROM site_seasons) AS b, "
+        "(SELECT COUNT(*) FROM site_seasons WHERE match_state = 'pending' AND checked_at IS NOT NULL) AS c, "
+        "(SELECT COUNT(*) FROM site_pages WHERE franchise_id IS NOT NULL) AS d"))
+    if _review_cache["db"] is db and _review_cache["mark"] == mark:
+        return _review_cache["value"]
+    value = _review_list(db)
+    _review_cache.update(mark=mark, db=db, value=value)
+    return value
+
+
+def _review_list(db: Database) -> list[dict]:
     """La liste légère des animes à reconnaître (une ligne par demande) : titre, sites, fiches et
     saisons à vérifier. `page_id` = la fiche à ouvrir (la première qui attend un choix)."""
     pending = db.all(

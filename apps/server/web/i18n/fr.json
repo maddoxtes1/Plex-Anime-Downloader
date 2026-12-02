@@ -980,5 +980,18 @@
   "ad.st.resources": "Ressources",
   "ad.st.mode_help.invite": "Seul l'admin crée des liens de client (usage unique).",
   "ad.st.mode_help.public": "Un lien fixe pour tout le monde, affiché sur la page d'accueil.",
-  "ad.st.mode_help.closed": "Plus aucun nouveau client ni invitation."
+  "ad.st.mode_help.closed": "Plus aucun nouveau client ni invitation.",
+  "ad.src.crawlers": "Crawlers",
+  "ad.rc.done": "{pct} % des saisons de site reconnues",
+  "ad.rc.back": "toute la liste",
+  "ad.rc.filters": "Filtres",
+  "ad.rc.show.all": "Tout",
+  "ad.rc.show.linked": "Déjà rattachés",
+  "ad.rc.show.new": "Nouveaux",
+  "ad.rc.src.all": "Tous les sites",
+  "ad.rc.src.anime-sama": "Anime-Sama",
+  "ad.rc.src.franime": "FrAnime",
+  "ad.rc.src.both": "Les deux",
+  "ad.rc.new": "nouveau",
+  "ad.rc.page": "page {page} / {pages}"
 }

@@ -1,81 +1,109 @@
 {% extends "admin/_layout.html" %}
 {% from "_media_links.html" import source_logo %}
 {% from "_media_links.html" import SITE_NAMES %}
-{% block title %}{{ t("admin.tab.recognize") }}{% endblock %}
+{% block title %}{{ t("admin.nav.recognize") }}{% endblock %}
 {% block admin_content %}
-<p class="muted">{{ t("recognize.intro") }}</p>
-<section class="stats">
-  {% for key in ("auto", "admin", "pending", "unknown", "ignored") %}
-  <div class="stat"><span class="stat-value">{{ stats.get(key, 0) }}</span><span class="muted">{{ t("recognize.state." ~ key) }}</span></div>
+{% set here = {"show": show, "src": src} %}
+{# Lien vers la liste avec des filtres changés (vide / « all » = pas de filtre). #}
+{% macro qs(changes) -%}
+{%- set p = dict(here, **changes) -%}
+{{ url_for('admin.recognize', show=(p.show if p.show and p.show != "all" else none), src=(p.src or none),
+           page=(p.page or none)) }}
+{%- endmacro %}
+
+<section class="ad-kpis">
+  <div class="ad-kpi ad-kpi-main"><span class="ad-kpi-value">{{ stats.to_review|thousands }}</span><span class="muted small">{{ t("recognize.to_review") }}</span></div>
+  {% for key in ("auto", "admin", "unknown", "ignored") %}
+  <div class="ad-kpi"><span class="ad-kpi-value">{{ stats.get(key, 0)|thousands }}</span><span class="muted small">{{ t("recognize.state." ~ key) }}</span></div>
   {% endfor %}
-  <div class="stat"><span class="stat-value">{{ stats.to_review }}</span><span class="muted">{{ t("recognize.to_review") }}</span></div>
-  <div class="stat"><span class="stat-value">{{ stats.franchises }}</span><span class="muted">{{ t("recognize.franchises") }}</span></div>
+  <div class="ad-kpi"><span class="ad-kpi-value">{{ stats.franchises|thousands }}</span><span class="muted small">{{ t("recognize.franchises") }}</span></div>
 </section>
-
-<form method="get" action="{{ url_for('admin.recognize') }}" class="inline-form">
-  <input type="search" name="q" value="{{ query }}" placeholder="{{ t('recognize.search_placeholder') }}">
-  <button type="submit" class="small-button">{{ t("recognize.search") }}</button>
-</form>
-
-{% if query %}
-<h2>{{ t("recognize.results") }}</h2>
-{% if not results %}<p class="muted">{{ t("recognize.no_result") }}</p>{% endif %}
-<div class="table">
-  {% for r in results %}
-  <article class="row">
-    <div class="row-main">
-      {{ source_logo(r.source_name) }}
-      <strong><a href="{{ url_for('admin.recognize_page', page_id=r.id) }}">{{ r.title }}</a></strong>
-      <code class="small">{{ r.key }}</code>
-      {% if r.franchise_title %}<span class="badge">{{ r.franchise_title }}</span>{% endif %}
-      <span class="muted small">{{ t("recognize.count", ok=r.recognized or 0, n=r.seasons) }}{% if r.pending %} · {{ t("recognize.pending_n", n=r.pending) }}{% endif %}</span>
-    </div>
-    <div class="row-actions"><a class="small-button" href="{{ url_for('admin.recognize_page', page_id=r.id) }}">{{ t("recognize.open") }}</a></div>
-  </article>
-  {% endfor %}
+<div class="ad-progress-line">
+  <meter class="ad-bar" min="0" max="100" value="{{ done_pct }}"></meter>
+  <span class="small muted">{{ t("ad.rc.done", pct=done_pct) }}</span>
 </div>
-{% else %}
-<h2>{{ t("recognize.title") }} {% if queue %}<span class="muted small">· {{ t("rc.list_count", n=queue|length) }}</span>{% endif %}</h2>
-{% if not queue %}<p class="muted">{{ t("recognize.nothing") }}</p>
-{% else %}<p class="small muted">{{ t("rc.list_help") }}</p>{% endif %}
-<ul class="rc-list">
-  {% for item in queue %}
-  <li>
-    <a class="rc-list-item" href="{{ url_for('admin.recognize_page', page_id=item.page_id) }}">
-      <span class="rc-list-logos">{% for name in item.sources %}{{ source_logo(name) }}{% endfor %}</span>
-      <span class="rc-list-title">{{ item.title }}</span>
-      <span class="rc-list-meta">
-        {% if item.pages > 1 %}<span class="muted small">{{ t("rc.list_pages", n=item.pages) }} · {% for name in item.sources %}{{ SITE_NAMES.get(name, name) }}{% if not loop.last %} + {% endif %}{% endfor %}</span>{% endif %}
-        <span class="rc-state pending">{{ t("rc.list_pending", n=item.pending) }}</span>
+
+<div class="ad-rc">
+  <div class="ad-rc-main">
+    <form method="get" action="{{ url_for('admin.recognize') }}" class="ad-rc-search">
+      <label class="lib-search">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <span class="sr-only">{{ t("recognize.search") }}</span>
+        <input type="search" name="q" value="{{ query }}" placeholder="{{ t('recognize.search_placeholder') }}">
+      </label>
+      <button type="submit" class="small-button">{{ t("recognize.search") }}</button>
+    </form>
+
+    {% if query %}
+    <p class="small"><a class="cl-link" href="{{ url_for('admin.recognize') }}">← {{ t("ad.rc.back") }}</a> · {{ t("recognize.results") }}</p>
+    <div class="ad-rc-list">
+      {% for r in results %}
+      <a class="ad-rc-item" href="{{ url_for('admin.recognize_page', page_id=r.id) }}">
+        <span class="rc-list-logos">{{ source_logo(r.source_name) }}</span>
+        <span class="ad-rc-title"><strong>{{ r.title }}</strong>
+          <span class="muted small"><code>{{ r.key }}</code>{% if r.franchise_title %} · {{ r.franchise_title }}{% endif %}</span></span>
+        <span class="muted small">{{ t("recognize.count", ok=r.recognized or 0, n=r.seasons) }}</span>
+        {% if r.pending %}<span class="ad-rc-badge">{{ r.pending }}</span>{% else %}<span></span>{% endif %}
+        <span class="muted" aria-hidden="true">›</span>
+      </a>
+      {% else %}<p class="cl-empty muted">{{ t("recognize.no_result") }}</p>{% endfor %}
+    </div>
+    {% else %}
+    <nav class="ad-rc-filters" aria-label="{{ t('ad.rc.filters') }}">
+      <span class="cl-filter">
+        {% for key in ("all", "linked", "new") %}
+        <a href="{{ qs({'show': key if key != 'all' else '', 'page': ''}) }}" {% if show == key %}class="on"{% endif %}><span>{{ t("ad.rc.show." ~ key) }}</span></a>
+        {% endfor %}
       </span>
-      <span class="rc-list-go" aria-hidden="true">›</span>
-    </a>
-  </li>
-  {% endfor %}
-</ul>
-
-{% if recent %}
-<h2>{{ t("recognize.recent") }}</h2>
-<div class="table">
-  {% for h in recent %}
-  <article class="row">
-    <div class="row-main small">
-      {{ source_logo(h.source_name) }}
-      <strong><a href="{{ url_for('admin.recognize_page', page_id=h.site_page_id) }}">{{ h.page_title }}</a></strong> · {{ h.label }}
-      → {{ h.new_title or t("recognize.state." ~ h.new_state) }}
-      <span class="badge">{{ t("recognize.actor." ~ h.actor) }}</span>
-      <span class="muted">{{ h.ts|datetime }}</span>
+      <span class="cl-filter">
+        {% for key in ("", "anime-sama", "franime", "both") %}
+        <a href="{{ qs({'src': key, 'page': ''}) }}" {% if src == key %}class="on"{% endif %}><span>{{ t("ad.rc.src." ~ (key or "all")) }}</span></a>
+        {% endfor %}
+      </span>
+      <span class="muted small">{{ t("rc.list_count", n=total) }}</span>
+    </nav>
+    <div class="ad-rc-list">
+      {% for item in queue %}
+      <a class="ad-rc-item" href="{{ url_for('admin.recognize_page', page_id=item.page_id) }}">
+        <span class="rc-list-logos">{% for name in item.sources %}{{ source_logo(name) }}{% endfor %}</span>
+        <span class="ad-rc-title"><strong>{{ item.title }}</strong>
+          <span class="muted small">{% for name in item.sources %}{{ SITE_NAMES.get(name, name) }}{% if not loop.last %} + {% endif %}{% endfor %}
+            {% if item.pages > 1 %} · {{ t("rc.list_pages", n=item.pages) }}{% endif %}
+            {% if not item.linked %} · <span class="ad-new">{{ t("ad.rc.new") }}</span>{% endif %}</span></span>
+        <span></span>
+        <span class="ad-rc-badge" title="{{ t('rc.list_pending', n=item.pending) }}">{{ item.pending }}</span>
+        <span class="muted" aria-hidden="true">›</span>
+      </a>
+      {% else %}<p class="ad-ok">✓ {{ t("recognize.nothing") }}</p>{% endfor %}
     </div>
-    {% if h.actor != "undo" %}
-    <div class="row-actions">
-      <form method="post" action="{{ url_for('admin.recognize_undo', history_id=h.id) }}">
-        <button type="submit" class="small-button">{{ t("recognize.undo") }}</button>
-      </form>
-    </div>
+    {% if pages > 1 %}
+    <nav class="ad-pages">
+      {% if page > 1 %}<a class="small-button" href="{{ qs({'page': page - 1}) }}">←</a>{% endif %}
+      <span class="small muted">{{ t("ad.rc.page", page=page, pages=pages) }}</span>
+      {% if page < pages %}<a class="small-button" href="{{ qs({'page': page + 1}) }}">→</a>{% endif %}
+    </nav>
     {% endif %}
-  </article>
-  {% endfor %}
+    {% endif %}
+  </div>
+
+  {% if recent %}
+  <aside class="ad-card ad-rc-recent">
+    <header><h2>{{ t("recognize.recent") }}</h2></header>
+    {% for h in recent %}
+    <div class="ad-rc-decision">
+      <div class="ad-rc-decision-text">
+        <a href="{{ url_for('admin.recognize_page', page_id=h.site_page_id) }}"><strong>{{ h.page_title }}</strong></a>
+        <span class="small">{{ h.label }} → {{ h.new_title or t("recognize.state." ~ h.new_state) }}</span>
+        <span class="muted small"><span class="ad-pill {{ h.actor }}">{{ t("recognize.actor." ~ h.actor) }}</span> {{ h.ts|datetime }}</span>
+      </div>
+      {% if h.actor != "undo" %}
+      <form method="post" action="{{ url_for('admin.recognize_undo', history_id=h.id) }}">
+        <button type="submit" class="link small">{{ t("recognize.undo") }}</button>
+      </form>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </aside>
+  {% endif %}
 </div>
-{% endif %}
-{% endif %}
 {% endblock %}

@@ -13,6 +13,7 @@ from apps.server.web.security import admin_required
 bp = Blueprint("admin", __name__, url_prefix="/admin")
 
 REGISTRATION_MODES = ("invite", "public", "closed")
+RECOGNIZE_PAGE = 50                 # animes par page dans la liste d'indexation
 
 
 def _db():
@@ -290,7 +291,27 @@ def recognize():
     from apps.server.core import recognize as rc
     db = _db()
     query = (request.args.get("q") or "").strip()[:100]
-    return render_template("admin/recognize.html", queue=[] if query else rc.review_list(db), stats=rc.stats(db),
+    show = request.args.get("show") if request.args.get("show") in ("linked", "new") else "all"
+    src = request.args.get("src") if request.args.get("src") in ("anime-sama", "franime", "both") else ""
+    page = max(request.args.get("page", 1, type=int) or 1, 1)
+    queue, total, pages = [], 0, 1
+    if not query:
+        everything = rc.review_list(db)
+        if show != "all":
+            everything = [i for i in everything if i["linked"] == (show == "linked")]
+        if src == "both":
+            everything = [i for i in everything if len(i["sources"]) > 1]
+        elif src:
+            everything = [i for i in everything if src in i["sources"]]
+        total = len(everything)
+        pages = max((total + RECOGNIZE_PAGE - 1) // RECOGNIZE_PAGE, 1)
+        page = min(page, pages)
+        queue = everything[(page - 1) * RECOGNIZE_PAGE:page * RECOGNIZE_PAGE]
+    stats = rc.stats(db)
+    seasons = sum(stats.get(k, 0) for k in ("auto", "admin", "pending", "unknown", "ignored"))
+    done = stats.get("auto", 0) + stats.get("admin", 0)
+    return render_template("admin/recognize.html", queue=queue, total=total, page=page, pages=pages, show=show,
+                           src=src, stats=stats, done_pct=round(100 * done / seasons) if seasons else 0,
                            recent=[] if query else rc.recent_decisions(db), query=query,
                            results=rc.search_pages(db, query) if query else [])
 
