@@ -251,12 +251,21 @@ def claim(client_id: int):
                            js_messages=JS_MESSAGE_PREFIXES + ("claim.",))
 
 
+@bp.get("/account")
+@login_required
+def account():
+    """Mon compte : profil, thème, mes clients, sécurité."""
+    from apps.server.core.clients import for_user
+    db, hub = current_app.config["DB"], current_app.config["HUB"]
+    selected_client()
+    return render_template("account.html", clients=for_user(db, g.user["id"]), online=hub.online_ids())
+
+
 @bp.get("/clients")
 @login_required
 def my_clients():
-    from apps.server.core.clients import for_user
-    db, hub = current_app.config["DB"], current_app.config["HUB"]
-    return render_template("clients.html", clients=for_user(db, g.user["id"]), online=hub.online_ids())
+    """Ancienne page « Mes clients » : maintenant dans Mon compte."""
+    return redirect(url_for("pages.account") + "#clients")
 
 
 @bp.get("/clients/<int:client_id>")

@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}{{ t("nav.account") }}{% endblock %}
+{% block content %}
+<div class="acc">
+  {# Profil #}
+  <section class="acc-hero">
+    <span class="avatar acc-avatar" aria-hidden="true">{{ g.user.username[:1]|upper }}</span>
+    <div class="acc-hero-text">
+      <h1>{{ g.user.username }}</h1>
+      <span class="muted">{{ t("nav.role_admin") if g.user.is_server_admin else t("nav.role_user") }}
+        · {{ t("acc.since", date=g.user.created_at|datetime) }}</span>
+    </div>
+    <form method="post" action="{{ url_for('pages.logout') }}" class="acc-logout">
+      <button type="submit" class="lib-danger">{{ t("nav.logout") }}</button>
+    </form>
+  </section>
+
+  <div class="acc-grid">
+    {# Apparence : le thème (avant dans le menu de l'avatar). #}
+    <section class="ad-card acc-theme" id="theme">
+      <header><h2>{{ t("acc.appearance") }}</h2></header>
+      <form method="post" action="{{ url_for('pages.set_theme') }}" class="acc-themes">
+        <input type="hidden" name="next" value="{{ url_for('pages.account') }}">
+        {% for name in ("auto", "noir", "blanc") %}
+        <button type="submit" name="theme" value="{{ name }}" class="acc-theme-choice {% if theme == name %}on{% endif %}"
+                aria-pressed="{{ 'true' if theme == name else 'false' }}">
+          <span class="acc-theme-preview {{ name }}" aria-hidden="true"><span></span><span></span><span></span></span>
+          <strong>{{ t("theme." ~ name) }}</strong>
+          <span class="muted small">{{ t("acc.theme." ~ name) }}</span>
+        </button>
+        {% endfor %}
+      </form>
+    </section>
+
+    {# Sécurité : chiffrement de bout en bout, mot de passe. #}
+    <section class="ad-card">
+      <header><h2>{{ t("acc.security") }}</h2></header>
+      <div class="acc-security">
+        <span class="acc-lock" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><rect x="5" y="11" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 11V8a4 4 0 018 0v3" fill="none" stroke="currentColor" stroke-width="2"/></svg></span>
+        <p class="small">{{ t("acc.e2e") }}</p>
+      </div>
+      <div class="acc-soon">
+        <span><strong>{{ t("acc.password") }}</strong><span class="muted small">{{ t("acc.password_help") }}</span></span>
+        <span class="muted small">{{ t("nav.soon") }}</span>
+      </div>
+    </section>
+  </div>
+
+  {# Mes clients (remplace l'ancienne page « Mes clients »). #}
+  <section class="ad-card" id="clients">
+    <header><h2>{{ t("nav.clients") }}</h2><span class="muted small">{{ t("acc.clients_n", n=clients|length) }}</span></header>
+    {% for c in clients %}
+    {% set is_online = c.id in online %}
+    <article class="acc-client">
+      <span class="ad-client-icon {% if is_online %}on{% endif %}" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22"><path d="M4 5h16v11H4zM8 20h8M12 16v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </span>
+      <div class="cl-body">
+        <div class="cl-title"><strong>{{ c.name }}</strong>
+          {% if is_online %}<span class="badge status-ok">{{ t("clients.online") }}</span>{% else %}<span class="badge">{{ t("clients.offline") }}</span>{% endif %}
+          {% if current_client and current_client.id == c.id %}<span class="badge acc-current">{{ t("acc.current") }}</span>{% endif %}</div>
+        <span class="muted small">#{{ c.id }} · {{ c.platform or "?" }} · v{{ c.client_version or "?" }}
+          {% if c.last_seen and not is_online %} · {{ t("clients.last_seen") }} {{ c.last_seen|datetime }}{% endif %}</span>
+      </div>
+      <div class="acc-client-actions">
+        {% if not (current_client and current_client.id == c.id) %}
+        <form method="post" action="{{ url_for('pages.set_client') }}">
+          <input type="hidden" name="client" value="{{ c.id }}">
+          <input type="hidden" name="next" value="{{ url_for('pages.account') }}">
+          <button type="submit" class="small-button">{{ t("acc.use") }}</button>
+        </form>
+        {% endif %}
+        <a class="small-button primary" href="{{ url_for('pages.client_page', client_id=c.id) }}">{{ t("nav.manage_client") }}</a>
+      </div>
+    </article>
+    {% else %}
+    <p class="cl-empty muted">{{ t("clients.none") }}</p>
+    {% endfor %}
+    <p class="muted small">{{ t("acc.add_client") }}</p>
+  </section>
+</div>
+{% endblock %}

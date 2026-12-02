@@ -993,5 +993,18 @@
   "ad.rc.src.franime": "FrAnime",
   "ad.rc.src.both": "Les deux",
   "ad.rc.new": "nouveau",
-  "ad.rc.page": "page {page} / {pages}"
+  "ad.rc.page": "page {page} / {pages}",
+  "acc.since": "inscrit le {date}",
+  "acc.appearance": "Apparence",
+  "acc.theme.auto": "Suit le réglage de ton appareil",
+  "acc.theme.noir": "Fond sombre",
+  "acc.theme.blanc": "Fond clair",
+  "acc.security": "Sécurité",
+  "acc.e2e": "Tes clés sont tirées de ton mot de passe, dans ton navigateur : le serveur ne voit ni ton mot de passe, ni ce que tes clients ont (listes, bibliothèques, réglages).",
+  "acc.password": "Changer de mot de passe",
+  "acc.password_help": "Il faudra rechiffrer tes clés et prévenir tes clients.",
+  "acc.clients_n": "{n} client(s)",
+  "acc.current": "choisi",
+  "acc.use": "Choisir",
+  "acc.add_client": "Pour ajouter un client : lance-le avec un lien de jumelage donné par l'admin, puis ouvre le lien de réclamation affiché dans ses journaux."
 }

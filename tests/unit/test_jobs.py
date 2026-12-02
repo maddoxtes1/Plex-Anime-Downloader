@@ -143,6 +143,12 @@ class JobsEndToEndTest(ClientServerTest):
         self.assertIn(f'data-client-id="{cid}"', page)                  # client choisi dans l'en-tête
         self.assertIn('data-airing="1"', page)                          # saison au planning : suivie si « suivre »
         self.assertIn(f'href="/clients/{cid}"', page)                 # « Gérer le client » (menu de l'avatar)
+        # Mon compte : profil, thème (plus dans le menu de l'avatar), mes clients.
+        account = self.session.get(f"{self.base}/account").text
+        self.assertIn('name="theme" value="noir"', account)
+        self.assertIn(f'/clients/{cid}', account)
+        self.assertNotIn('name="theme"', page)
+        self.assertTrue(self.session.get(f"{self.base}/clients", allow_redirects=False).headers["Location"].endswith("/account#clients"))
         # Pages du client (barre de gauche) et infos du catalogue pour les ID de sa copie.
         for tab in ("", "/requests", "/history", "/follows", "/library", "/approval", "/members"):
             self.assertEqual(self.session.get(f"{self.base}/clients/{cid}{tab}").status_code, 200, tab)
