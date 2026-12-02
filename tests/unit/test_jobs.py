@@ -141,16 +141,18 @@ class JobsEndToEndTest(ClientServerTest):
         page = self.session.get(f"{self.base}/anime/{self.franchise}").text
         self.assertIn('id="add-dialog"', page)
         self.assertIn(f'data-client-id="{cid}"', page)                  # client choisi dans l'en-tête
-        self.assertIn("data-auto checked", page)                        # saison au planning : « suivre » proposé
+        self.assertIn('data-airing="1"', page)                          # saison au planning : suivie si « suivre »
         self.assertIn(f'/clients/{cid}/settings', page)                 # Paramètres du client choisi
         fragment = self.session.get(f"{self.base}/anime/{self.franchise}/episodes?season=1").text
         self.assertIn('id="hero-cover" class="hero-cover" hx-swap-oob="true"', fragment)   # images de la saison
         self.db.execute("DELETE FROM planning")
         page = self.session.get(f"{self.base}/anime/{self.franchise}").text
-        section = page[page.index('data-season="1"'):]
-        section = section[:section.index("</section>")]
-        self.assertNotIn("data-auto checked", section)                  # saison hors planning : une fois seulement
-        self.assertIn('data-season-pick="all"', page)                   # « Tout l'anime » (saisons à venir) proposé
+        self.assertNotIn('data-airing="1"', page)                       # saison hors planning : une fois seulement
+        self.assertIn("data-follow checked", page)                      # « suivre » : tout l'anime (saisons à venir)
+        self.assertIn('data-quick-kind="tv"', page)                     # tout prendre d'un coup
+        episodes = self.session.get(f"{self.base}/anime/{self.franchise}/add-episodes?media=1&lang=vostfr")
+        self.assertEqual(episodes.status_code, 200)
+        self.assertEqual(self.session.get(f"{self.base}/anime/{self.franchise}/add-episodes?media=999&lang=vostfr").status_code, 404)
         # Choix du client (cookie) ; un client qui n'est pas à moi est ignoré.
         response = self.session.post(f"{self.base}/web/client", data={"client": str(cid), "next": f"/clients/999/settings"},
                                      allow_redirects=False)

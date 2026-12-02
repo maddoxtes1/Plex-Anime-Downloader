@@ -139,10 +139,10 @@ def accept_invite(db: Database, client_id: int, member: dict, invite_pk: str, si
 def add_request(db: Database, member: dict, item: dict) -> int:
     return db.execute(
         "INSERT INTO requests (user_id, franchise_id, media_id, lang, library_folder, mode, title_cache, "
-        "include_films, include_ova, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "include_films, include_ova, episodes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         (member["user_id"], item["franchise_id"], item["media_id"], item["lang"], item["library_folder"],
          item["mode"], item["title"], item.get("include_films", 0), item.get("include_ova", 0),
-         int(time.time()))).lastrowid
+         item.get("episodes"), int(time.time()))).lastrowid
 
 
 def decide_request(db: Database, actor: dict, request_id, approve: bool):

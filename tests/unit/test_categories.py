@@ -132,6 +132,32 @@ class ClientTest(unittest.TestCase):
         self.db.execute("UPDATE watchlist SET include_films = 0")
         self.assertIsNone(queue.offer(dict(film, id=13), [{"id": 4, "url": "u", "host": "h"}]))
 
+    def test_episode_selection(self):
+        """Popup « Ajouter » : une œuvre avec une sélection d'épisodes ne prend que ceux-là ; une
+        nouvelle sélection s'ajoute à l'ancienne."""
+        from apps.client.core.db import load_config
+        _, cfg = load_config(self.db)
+        item = actions._watchlist_item({"franchise_id": 1, "media_id": 7, "lang": "vostfr", "mode": "once",
+                                        "episodes": [3, 1, 3], "title": "S"}, cfg)
+        self.assertEqual(item["episodes"], "[1, 3]")
+        actions._watchlist_put(self.db, item, 1)
+        actions._watchlist_put(self.db, dict(item, episodes="[5]"), 1)
+        self.assertEqual(self.db.one("SELECT episodes FROM watchlist")["episodes"], "[1, 3, 5]")
+        for bad in ({"episodes": []}, {"episodes": ["1"]}, {"media_id": None}):
+            with self.assertRaises(actions.ActionError):
+                actions._watchlist_item({"franchise_id": 1, "media_id": 7, "lang": "vostfr", "episodes": [1],
+                                         "title": "S", **bad}, cfg)
+        queue = JobQueue(self.db, self.root / "plex", self.root / "tmp", emit=lambda *a, **k: None)
+        base = {"franchise_id": 1, "media_id": 7, "season_number": 1, "lang": "vostfr", "series_title": "Shana",
+                "episode_title": "", "year": 2005, "season_kind": "tv"}
+        link = [{"id": 1, "url": "u", "host": "h"}]
+        self.assertIsNotNone(queue.offer(dict(base, id=31, episode_number=3), link))
+        self.assertIsNone(queue.offer(dict(base, id=32, episode_number=2), link))
+        # La franchise suivie en entier prend le reste.
+        self.db.execute("INSERT INTO watchlist (franchise_id, media_id, lang, library_folder, mode, title_cache, "
+                        "added_by, added_at) VALUES (1, NULL, 'vostfr', 'anime', 'auto', 'S', 1, 0)")
+        self.assertIsNotNone(queue.offer(dict(base, id=33, episode_number=2), link))
+
 
     def test_reason_and_progress_from_mp4mdl(self):
         """mp4mdl 0.2.0 : la raison de l'échec part au serveur (vote juste) ; l'avancement est envoyé."""

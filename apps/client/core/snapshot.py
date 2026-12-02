@@ -32,8 +32,8 @@ def plex_folders(plex_dir: Path | None) -> list[str]:
 
 def state(db: Database, plex_dir: Path | None) -> tuple[int, dict]:
     version, config = load_config(db)
-    watchlist = [dict(r) for r in db.all(
-        "SELECT id, franchise_id, media_id, lang, library_folder, mode, include_films, include_ova, "
+    watchlist = [{**dict(r), "episodes": json.loads(r["episodes"]) if r["episodes"] else None} for r in db.all(
+        "SELECT id, franchise_id, media_id, lang, library_folder, mode, include_films, include_ova, episodes, "
         "title_cache AS title, added_at FROM watchlist ORDER BY added_at DESC")]
     # Téléchargé : [épisode, langue] ; franchises qui ont au moins un épisode sur ce client.
     downloads = [[r["episode_id"], r["lang"]] for r in db.all(

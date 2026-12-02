@@ -182,24 +182,51 @@ def anime(franchise_id: int):
     context = _episode_context(detail, request.args.get("season", type=int), request.args.get("lang"),
                                request.args.get("version", type=int), request.args.get("cat"))
     airing = airing_works(current_app.config["DB"], franchise_id)
-    # Popup « Ajouter » (plan v3) : « Tout l'anime » (saisons TV, + films / OAV si cochés, y compris
-    # ce qui sortira plus tard) ou une œuvre précise.
-    # Les variantes (mini-épisodes, Kai…) s'ajoutent une par une, jamais avec « tout l'anime ».
-    shown_ids = {s["season"]["id"] for s in detail["all_seasons"]}
-    add_seasons = [{"id": s["season"]["id"], "label": s.get("add_label") or s["season"]["label"],
-                    "kind": s["season"]["kind"], "variant": bool(s["season"].get("variant")),
-                    "title": s["media_title"] or s["season"]["label"], "airing": s["season"]["id"] in airing,
-                    "langs": [l["lang"] for l in s["langs"] if l["lang"] in LANGS]}
-                   for s in detail["all_seasons"] + [v for v in detail["variant_entries"] if v["season"]["id"] not in shown_ids]]
-    add_seasons = [s for s in add_seasons if s["langs"]]
-    main = [s for s in add_seasons if not s["variant"]]
-    kinds = {s["kind"] for s in main}
-    add_all = {"langs": sorted({l for s in main if s["kind"] == "tv" for l in s["langs"]} or
-                               {l for s in main for l in s["langs"]}),
-               "films": "film" in kinds, "ova": bool(kinds & {"ova", "special"}),
-               "show": len(main) > 1 or "tv" in kinds}
-    return render_template("anime.html", **detail, **context, add_seasons=add_seasons, add_all=add_all,
+    # Popup « Ajouter » : une ligne par saison / OAV / spécial / film (langue, version, tous les
+    # épisodes ou une sélection). Les variantes (mini-épisodes, Kai…) sont choisies dans la ligne de
+    # leur saison ; « suivre » + toutes les saisons = tout l'anime, prochaines saisons comprises.
+    def langs_of(entry):
+        have = {l["lang"] for l in entry["langs"]}
+        return [l for l in LANGS if l in have]
+
+    def row(s):
+        versions = [{"id": v["season"]["id"], "label": v["season"]["label"], "langs": langs_of(v),
+                     "count": v["episode_count"]} for v in s.get("variants", []) if langs_of(v)]
+        film = s["season"]["kind"] == "film"
+        return {"id": s["season"]["id"], "kind": s["season"]["kind"], "variant": bool(s["season"].get("variant")),
+                "label": (s["media_title"] or s["season"]["label"]) if film else (s.get("add_label") or s["season"]["label"]),
+                "title": None if film else s["media_title"], "airing": s["season"]["id"] in airing,
+                "langs": langs_of(s), "count": s["episode_count"], "versions": versions,
+                "year": s["media"]["year"] if s.get("media") else None}
+    add_rows = [r for r in (row(s) for s in detail["all_seasons"]) if r["langs"] or r["versions"]]
+    for r in add_rows:
+        if not r["langs"]:                     # seulement une variante en ligne : elle devient la ligne
+            first = r["versions"].pop(0)
+            r.update(id=first["id"], langs=first["langs"], count=first["count"], variant=True,
+                     label=f"{r['label']} · {first['label']}")
+    add_groups = [{"kind": k, "rows": [r for r in add_rows if r["kind"] == k]}
+                  for k in ("tv", "ova", "special", "film") if any(r["kind"] == k for r in add_rows)]
+    add_langs = [l for l in LANGS if any(l in r["langs"] or any(l in v["langs"] for v in r["versions"])
+                                         for r in add_rows)]
+    add_ids = {r["id"] for r in add_rows}
+    # Langue proposée d'office : celle qu'ont le plus de saisons (une seule langue = tout l'anime possible).
+    tv_rows = [r for r in add_rows if r["kind"] == "tv"] or add_rows
+    add_lang = max(add_langs, key=lambda l: (sum(l in r["langs"] for r in tv_rows), -add_langs.index(l)), default=None)
+    return render_template("anime.html", **detail, **context, add_groups=add_groups, add_langs=add_langs,
+                           add_ids=add_ids, add_lang=add_lang,
                            js_messages=("action.", "error."))
+
+
+@bp.get("/anime/<int:franchise_id>/add-episodes")
+@login_required
+def add_episodes(franchise_id: int):
+    """Fragment du popup « Ajouter » : les épisodes d'une œuvre dans une langue (cases à cocher)."""
+    from apps.server.core.browse import episodes_for
+    db = current_app.config["DB"]
+    media_id, lang = request.args.get("media", type=int), request.args.get("lang", "")
+    if db.one("SELECT 1 FROM works WHERE media_id = ? AND franchise_id = ?", (media_id, franchise_id)) is None:
+        abort(404)
+    return render_template("_add_episodes.html", episodes=episodes_for(db, media_id, lang[:10]))
 
 
 @bp.get("/anime/<int:franchise_id>/episodes")

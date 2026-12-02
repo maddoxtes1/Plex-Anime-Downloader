@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import inspect
+import json
 import logging
 import os
 import shutil
@@ -77,11 +78,13 @@ class JobQueue:
         """Un épisode prêt envoyé par le serveur. Retourne l'id du job créé / mis à jour, ou None."""
         kind = episode.get("season_kind") or "tv"
         # L'œuvre suivie seule, sinon la franchise (saisons TV, + films / OAV si les cases sont cochées).
-        entry = self.db.one(
+        # Une œuvre suivie avec une sélection d'épisodes ne prend que ceux-là.
+        entry = next((row for row in self.db.all(
             "SELECT * FROM watchlist WHERE lang = ? AND (media_id = ? OR (media_id IS NULL AND franchise_id = ? "
             "AND (? = 'tv' OR (? = 'film' AND include_films = 1) OR (? IN ('ova', 'special') AND include_ova = 1)))) "
-            "ORDER BY media_id IS NULL LIMIT 1",
+            "ORDER BY media_id IS NULL",
             (episode["lang"], episode.get("media_id"), episode.get("franchise_id"), kind, kind, kind))
+            if row["episodes"] is None or episode.get("episode_number") in json.loads(row["episodes"])), None)
         if entry is None or not links:
             return None
         library = entry["library_folder"]

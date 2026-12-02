@@ -1,0 +1,8 @@
+{# Popup « Ajouter » : épisodes d'une œuvre dans une langue (chargés quand la ligne est dépliée). #}
+{% for e in episodes %}
+<label class="ep-chip{% if not e.ready %} not-ready{% endif %}"{% if e.title %} title="{{ e.title }}"{% endif %}>
+  <input type="checkbox" data-ep="{{ e.number }}"><span>{{ t("add.ep", n=e.number) }}</span>
+</label>
+{% else %}
+<p class="muted small">{{ t("add.no_episodes") }}</p>
+{% endfor %}
