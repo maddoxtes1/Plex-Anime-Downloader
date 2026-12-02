@@ -44,6 +44,8 @@ LANGS = {"vostfr": "vostfr", "vf": "vf"}         # langue de l'API (en minuscule
 PLAYERS_TTL = 3 * 24 * 3600                       # lecteurs d'un épisode gardés en mémoire entre deux tours
 EMPTY_TTL = 3600                                  # épisode sans lecteur : redemandé plus tôt
 CACHE_MAX = 200_000
+PAGE_RETRIES = 3
+RETRY_WAIT = 10                                   # secondes, ×1 puis ×2 entre deux essais
 SITEMAP_TTL = 30 * 60
 
 _ANIME_URL = re.compile(r"/anime/(\d+)/([A-Za-z0-9][A-Za-z0-9\-]*)")
@@ -259,12 +261,13 @@ class NakanimeSource(Source):
     lap_pause = 12 * 3600          # une page par épisode : on ne relit pas le catalogue en boucle
 
     def __init__(self, base_url: str, fetcher, pacer=None, api_url: str | None = None,
-                 session: requests.Session | None = None, clock=time.time):
+                 session: requests.Session | None = None, clock=time.time, sleep=time.sleep):
         super().__init__(base_url, fetcher, pacer, api_url)
         self.session = session or requests.Session()
         self.session.headers.update({"User-Agent": BROWSER_UA, "Accept": "application/json",
                                      "Accept-Language": "fr-FR,fr;q=0.9", "Origin": self.base_url})
         self.clock = clock
+        self.sleep = sleep
         self._episode_ids: dict[tuple[int, int], int] = {}   # (saison, épisode) -> id déjà lu
         self.api_seconds = 0.0                                # temps passé dans l'API (log par saison)
 
@@ -274,15 +277,25 @@ class NakanimeSource(Source):
         navigateur pour les appels à l'API qui suivent."""
         if not isinstance(self.fetcher, FlaresolverrFetcher):
             return self.fetch(path)
-        self.pacer.wait()
         url = self.url(path)
-        try:
-            result = self.fetcher.client.get(url)
-        except EgressError as exc:
-            if exc.key == "egress.solver_error":
-                raise BlockedError(f"Flaresolverr : {exc.detail}") from exc
-            raise FetchError(exc.key) from exc
-        body = _check_response(result.status, result.body, None, url)
+        # Cloudflare rate parfois un défi (délai dépassé, 403 d'un coup) : un raté isolé ne doit pas
+        # mettre la sortie en pause pour tout le monde. Bloqué seulement après RETRIES essais.
+        for attempt in range(1, PAGE_RETRIES + 1):
+            self.pacer.wait()
+            try:
+                result = self.fetcher.client.get(url)
+                body = _check_response(result.status, result.body, None, url)
+                break
+            except EgressError as exc:
+                if exc.key != "egress.solver_error":
+                    raise FetchError(exc.key) from exc
+                error = BlockedError(f"Flaresolverr : {exc.detail}")
+            except BlockedError as exc:
+                error = exc
+            log.info("[nakanime] %s : essai %d raté (%s)", path, attempt, error)
+            if attempt == PAGE_RETRIES:
+                raise error
+            self.sleep(RETRY_WAIT * attempt)
         for cookie in result.cookies:
             if isinstance(cookie, dict) and cookie.get("name"):
                 self.session.cookies.set(cookie["name"], str(cookie.get("value") or ""),

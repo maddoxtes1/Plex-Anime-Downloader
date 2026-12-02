@@ -187,7 +187,8 @@ class SourceTests(unittest.TestCase):
         })
         self.session = FakeSession({95410: FakeResponse(encrypt(SOURCES)),
                                     95409: FakeResponse(json.dumps(SOURCES[:2]).encode(), headers={})})
-        self.source = nk.NakanimeSource(base, FlaresolverrFetcher(self.client), session=self.session)
+        self.source = nk.NakanimeSource(base, FlaresolverrFetcher(self.client), session=self.session,
+                                        sleep=lambda s: None)
 
     def test_catalog(self):
         page = self.source.catalog_page(1)
@@ -231,6 +232,22 @@ class SourceTests(unittest.TestCase):
         season = self.source.series(CatalogItem("1326", "x", "/anime/1326/x")).seasons[0]
         page = self.source.season_lang(season, "vostfr")
         self.assertEqual([len(e) for e in page.episodes], [2])          # épisode 2 sans lecteur, pas d'erreur
+
+    def test_challenge_failure_is_retried(self):
+        from apps.server.core.egress import EgressError
+        from apps.server.scrapers.base import BlockedError
+        real_get, fails = self.client.get, [2]
+
+        def flaky(url, timeout_ms=None):
+            if fails[0]:
+                fails[0] -= 1
+                raise EgressError("egress.solver_error", "Timeout after 60.0 seconds")
+            return real_get(url)
+        self.client.get = flaky
+        self.assertEqual(self.source.series(CatalogItem("1326", "x", "/anime/1326/x")).key, "1326")
+        fails[0] = 3
+        with self.assertRaises(BlockedError):
+            self.source.page("/anime/1326/season/1/episode/2")
 
     def test_resolver(self):
         resolver = links.RESOLVERS["nakanime"]("https://nakanime.tv", proxy_url=None)
