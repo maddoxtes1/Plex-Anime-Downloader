@@ -1,12 +1,19 @@
 {% extends "admin/_layout.html" %}
-{% block title %}{{ t("admin.tab.egresses") }}{% endblock %}
+{% block title %}{{ t("admin.nav.network") }}{% endblock %}
 {% block admin_content %}
-<p class="muted">{{ t("egress.intro") }}</p>
-{% include "admin/_egress_list.html" %}
-{% include "admin/_egress_form.html" %}
-
-<h2 class="section-title">{{ t("proxy.title") }}</h2>
-<p class="muted">{{ t("proxy.intro") }}</p>
-{% include "admin/_proxy_list.html" %}
-{% include "admin/_proxy_form.html" %}
+<div class="ad-grid ad-net">
+  <section class="ad-card">
+    <header><h2>{{ t("ad.net.flaresolverr") }}</h2>
+      <span class="badge {% if usable_count %}status-ok{% else %}status-offline{% endif %}">{{ t("ad.net.usable", n=usable_count, total=egresses|length) }}</span></header>
+    <p class="muted small">{{ t("egress.intro") }}</p>
+    {% include "admin/_egress_list.html" %}
+    {% include "admin/_egress_form.html" %}
+  </section>
+  <section class="ad-card">
+    <header><h2>{{ t("proxy.title") }}</h2></header>
+    <p class="muted small">{{ t("proxy.intro") }}</p>
+    {% include "admin/_proxy_list.html" %}
+    {% include "admin/_proxy_form.html" %}
+  </section>
+</div>
 {% endblock %}

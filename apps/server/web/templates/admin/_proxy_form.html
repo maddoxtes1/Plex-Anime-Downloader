@@ -1,6 +1,6 @@
 {# Ajout d'un proxy HTTP Gluetun. La réponse renvoie ce formulaire + la liste en hx-swap-oob. #}
-<form id="proxy-form" class="form card add-form" hx-post="{{ url_for('admin.proxies_add') }}" hx-target="this" hx-swap="outerHTML">
-  <h2>{{ t("proxy.add") }}</h2>
+<form id="proxy-form" class="form ad-net-form" hx-post="{{ url_for('admin.proxies_add') }}" hx-target="this" hx-swap="outerHTML">
+  <h3 class="ad-sub">{{ t("proxy.add") }}</h3>
   <label>{{ t("egress.name") }}
     <input name="name" required maxlength="40" placeholder="gluetun-1" value="{{ form_values.name if form_values else '' }}">
   </label>

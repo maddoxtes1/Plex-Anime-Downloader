@@ -1,25 +1,41 @@
 {% extends "admin/_layout.html" %}
-{% block title %}{{ t("admin.tab.settings") }}{% endblock %}
+{% block title %}{{ t("admin.nav.settings") }}{% endblock %}
 {% block admin_content %}
-<form method="post" class="form card narrow-left">
-  <label>{{ t("settings.server_name") }}
-    <input name="server_name" required maxlength="60" value="{{ values.server_name }}">
-    {% if errors.server_name %}<span class="error-text small">{{ t(errors.server_name) }}</span>{% endif %}
-  </label>
-  <label>{{ t("settings.registration_mode") }}
-    <select name="registration_mode">
-      {% for m in modes %}<option value="{{ m }}" {% if values.registration_mode == m %}selected{% endif %}>{{ t("settings.mode." ~ m) }}</option>{% endfor %}
-    </select>
-    <span class="muted small">{{ t("settings.registration_help") }}</span>
-  </label>
-  <label>{{ t("settings.unclaimed_ttl") }}
-    <input name="unclaimed_client_ttl_days" type="number" min="1" max="365" value="{{ values.unclaimed_client_ttl_days }}">
-    {% if errors.unclaimed_client_ttl_days %}<span class="error-text small">{{ t(errors.unclaimed_client_ttl_days) }}</span>{% endif %}
-  </label>
-  <label>{{ t("settings.ram_threshold") }}
-    <input name="ram_warning_threshold" type="number" min="1" max="50" value="{{ values.ram_warning_threshold }}">
-    {% if errors.ram_warning_threshold %}<span class="error-text small">{{ t(errors.ram_warning_threshold) }}</span>{% endif %}
-  </label>
-  <button type="submit" class="primary">{{ t("settings.save") }}</button>
+<form method="post" class="ad-settings">
+  <section class="ad-card">
+    <header><h2>{{ t("ad.st.server") }}</h2></header>
+    <label class="ad-field">{{ t("settings.server_name") }}
+      <input name="server_name" required maxlength="60" value="{{ values.server_name }}">
+      {% if errors.server_name %}<span class="error-text small">{{ t(errors.server_name) }}</span>{% endif %}
+    </label>
+  </section>
+
+  <section class="ad-card">
+    <header><h2>{{ t("settings.registration_mode") }}</h2></header>
+    <div class="ad-choices" role="radiogroup" aria-label="{{ t('settings.registration_mode') }}">
+      {% for m in modes %}
+      <label class="ad-choice"><input type="radio" name="registration_mode" value="{{ m }}" {% if values.registration_mode == m %}checked{% endif %}>
+        <span><strong>{{ t("settings.mode." ~ m) }}</strong><span class="muted small">{{ t("ad.st.mode_help." ~ m) }}</span></span></label>
+      {% endfor %}
+    </div>
+  </section>
+
+  <div class="ad-grid">
+    <section class="ad-card">
+      <header><h2>{{ t("ad.st.clients") }}</h2></header>
+      <label class="ad-field">{{ t("settings.unclaimed_ttl") }}
+        <input name="unclaimed_client_ttl_days" type="number" min="1" max="365" value="{{ values.unclaimed_client_ttl_days }}">
+        {% if errors.unclaimed_client_ttl_days %}<span class="error-text small">{{ t(errors.unclaimed_client_ttl_days) }}</span>{% endif %}
+      </label>
+    </section>
+    <section class="ad-card">
+      <header><h2>{{ t("ad.st.resources") }}</h2></header>
+      <label class="ad-field">{{ t("settings.ram_threshold") }}
+        <input name="ram_warning_threshold" type="number" min="1" max="50" value="{{ values.ram_warning_threshold }}">
+        {% if errors.ram_warning_threshold %}<span class="error-text small">{{ t(errors.ram_warning_threshold) }}</span>{% endif %}
+      </label>
+    </section>
+  </div>
+  <div class="st-save"><button type="submit" class="primary">{{ t("settings.save") }}</button></div>
 </form>
 {% endblock %}

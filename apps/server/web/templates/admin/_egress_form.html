@@ -1,6 +1,6 @@
 {# Formulaire d'ajout d'une sortie. La réponse renvoie ce formulaire + la liste en hx-swap-oob. #}
-<form id="egress-form" class="form card add-form" hx-post="{{ url_for('admin.egresses_add') }}" hx-target="this" hx-swap="outerHTML">
-  <h2>{{ t("egress.add") }}</h2>
+<form id="egress-form" class="form ad-net-form" hx-post="{{ url_for('admin.egresses_add') }}" hx-target="this" hx-swap="outerHTML">
+  <h3 class="ad-sub">{{ t("egress.add") }}</h3>
   <label>{{ t("egress.name") }}
     <input name="name" required maxlength="40" placeholder="vpn-1" value="{{ form_values.name if form_values else '' }}">
   </label>

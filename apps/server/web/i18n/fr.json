@@ -967,5 +967,18 @@
   "ad.lg.warning": "Avertissements",
   "ad.lg.all": "Tout",
   "ad.src.computing": "Calcul de l'avancement des liens en cours… (quelques secondes après le démarrage du serveur)",
-  "ad.src.age": "chiffres d'il y a {n} min"
+  "ad.src.age": "chiffres d'il y a {n} min",
+  "ad.cl.paired": "clients jumelés",
+  "ad.cl.follows_total": "animes suivis (tous clients)",
+  "ad.cl.add": "Ajouter un client",
+  "ad.cl.members": "{n} membre(s)",
+  "ad.cl.follows": "{n} anime(s) suivi(s)",
+  "ad.net.flaresolverr": "Sorties Flaresolverr",
+  "ad.net.usable": "{n}/{total} utilisable(s)",
+  "ad.st.server": "Serveur",
+  "ad.st.clients": "Clients",
+  "ad.st.resources": "Ressources",
+  "ad.st.mode_help.invite": "Seul l'admin crée des liens de client (usage unique).",
+  "ad.st.mode_help.public": "Un lien fixe pour tout le monde, affiché sur la page d'accueil.",
+  "ad.st.mode_help.closed": "Plus aucun nouveau client ni invitation."
 }

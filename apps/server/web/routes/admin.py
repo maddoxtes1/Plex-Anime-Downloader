@@ -454,6 +454,11 @@ def public_base() -> str:
     return env.public_url or request.host_url.rstrip("/")
 
 
+def _follows(db) -> dict[int, int]:
+    """Nombre d'animes suivis par client (page Clients)."""
+    return {r["client_id"]: r["n"] for r in db.all("SELECT client_id, COUNT(*) AS n FROM client_follows GROUP BY client_id")}
+
+
 @bp.get("/links")
 @admin_required
 def client_links():
@@ -466,7 +471,8 @@ def client_links():
     mode = get_setting(db, "registration_mode")
     return render_template("admin/links.html", links=clients.active_links(db), all_clients=clients.all_clients(db),
                            online=current_app.config["HUB"].online_ids(), base=public_base(), mode=mode,
-                           new_code=None, public=clients.public_code(db) if mode == "public" else None)
+                           new_code=None, public=clients.public_code(db) if mode == "public" else None,
+                           follows=_follows(db))
 
 
 @bp.post("/links")
@@ -485,7 +491,8 @@ def client_links_create():
     # Le code n'est montré qu'une fois (seul son hash est gardé).
     return render_template("admin/links.html", links=clients.active_links(db), all_clients=clients.all_clients(db),
                            online=current_app.config["HUB"].online_ids(), base=public_base(),
-                           mode=get_setting(db, "registration_mode"), new_code=code, public=None)
+                           mode=get_setting(db, "registration_mode"), new_code=code, public=None,
+                           follows=_follows(db))
 
 
 @bp.post("/links/public/rotate")

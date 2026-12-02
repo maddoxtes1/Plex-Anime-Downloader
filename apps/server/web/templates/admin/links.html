@@ -1,85 +1,97 @@
 {% extends "admin/_layout.html" %}
-{% block title %}{{ t("admin.tab.links") }}{% endblock %}
+{% block title %}{{ t("admin.nav.clients") }}{% endblock %}
 {% block admin_content %}
-<p class="muted">{{ t("links.intro") }}</p>
+{% set live = all_clients|rejectattr("revoked")|list %}
+<section class="ad-kpis">
+  <div class="ad-kpi"><span class="ad-kpi-value">{{ live|length }}</span><span class="muted small">{{ t("ad.cl.paired") }}</span></div>
+  <div class="ad-kpi"><span class="ad-kpi-value ad-good">{{ live|selectattr("id", "in", online)|list|length }}</span><span class="muted small">{{ t("clients.online") }}</span></div>
+  <div class="ad-kpi"><span class="ad-kpi-value">{{ live|rejectattr("claimed")|list|length }}</span><span class="muted small">{{ t("links.unclaimed") }}</span></div>
+  <div class="ad-kpi"><span class="ad-kpi-value">{{ follows.values()|sum }}</span><span class="muted small">{{ t("ad.cl.follows_total") }}</span></div>
+</section>
 
-{% if new_code %}
-<section class="card">
-  <h2>{{ t("links.new") }}</h2>
-  <p>{{ t("links.new_help") }}</p>
-  <pre class="recovery-code">{{ base }}/link/{{ new_code }}</pre>
-  <p class="muted small">{{ t("links.compose") }}</p>
-  <pre class="code-block">services:
+{# Ajouter un client : lien à usage unique (invitation) ou lien fixe (public). #}
+<section class="ad-card ad-add-client">
+  <header><h2>{{ t("ad.cl.add") }}</h2><span class="badge">{{ t("settings.mode." ~ mode) }}</span></header>
+  <p class="muted small">{{ t("links.intro") }}</p>
+  {% if new_code %}
+  <div class="ad-code">
+    <strong>{{ t("links.new") }}</strong>
+    <span class="muted small">{{ t("links.new_help") }}</span>
+    <pre class="recovery-code">{{ base }}/link/{{ new_code }}</pre>
+  </div>
+  {% elif public %}
+  <div class="ad-code">
+    <strong>{{ t("links.public_title") }}</strong>
+    <span class="muted small">{{ t("links.public_help") }}</span>
+    <pre class="recovery-code">{{ base }}/link/{{ public }}</pre>
+    <form method="post" action="{{ url_for('admin.client_links_rotate') }}" data-confirm="{{ t('links.rotate_confirm') }}">
+      <button type="submit" class="lib-danger small">{{ t("links.rotate") }}</button>
+    </form>
+  </div>
+  {% endif %}
+  {% if not public %}
+  <form method="post" action="{{ url_for('admin.client_links_create') }}" class="ad-add-actions">
+    {% if mode == "closed" %}
+    <button type="button" class="primary" disabled>{{ t("links.create") }}</button>
+    <span class="muted small">{{ t("links.closed") }}</span>
+    {% else %}
+    <button type="submit" class="primary">{{ t("links.create") }}</button>
+    {% endif %}
+  </form>
+  {% endif %}
+  <details class="ad-compose">
+    <summary class="small">{{ t("links.compose") }}</summary>
+    <pre class="code-block">services:
   client:
     image: maddoxtes/plex-anime-downloader
     environment:
       MODE: client
-      LINK: {{ base }}/link/{{ new_code }}
+      LINK: {{ base }}/link/{{ new_code or public or "…" }}
     volumes:
       - /chemin/vers/donnees:/data
       - /chemin/vers/plex:/plex
     restart: unless-stopped</pre>
-</section>
-{% endif %}
-
-{% if public %}
-<section class="card">
-  <h2>{{ t("links.public_title") }}</h2>
-  <p>{{ t("links.public_help") }}</p>
-  <pre class="recovery-code">{{ base }}/link/{{ public }}</pre>
-  <form method="post" action="{{ url_for('admin.client_links_rotate') }}" data-confirm="{{ t('links.rotate_confirm') }}">
-    <button type="submit" class="small-button danger">{{ t("links.rotate") }}</button>
-  </form>
-</section>
-{% else %}
-<form method="post" action="{{ url_for('admin.client_links_create') }}" class="actions-left">
-  {% if mode == "closed" %}
-  <button type="button" class="primary" disabled>{{ t("links.create") }}</button>
-  <span class="muted small">{{ t("links.closed") }}</span>
-  {% else %}
-  <button type="submit" class="primary">{{ t("links.create") }}</button>
-  {% endif %}
-</form>
-{% endif %}
-
-{% if links %}
-<h2>{{ t("links.active") }}</h2>
-<div class="table">
+  </details>
+  {% if links %}
+  <h3 class="ad-sub">{{ t("links.active") }}</h3>
   {% for l in links %}
-  <div class="row"><div class="row-main small">
-    <span>{{ t("links.expires") }} {{ l.expires_at|datetime }}</span>
-    <span class="muted">{{ t("links.by") }} {{ l.username or "système" }}</span>
-  </div></div>
+  <div class="ad-line"><span class="muted small">{{ t("links.expires") }}</span><span>{{ l.expires_at|datetime }}</span>
+    <span class="ad-line-text muted small">{{ t("links.by") }} {{ l.username or "système" }}</span><span></span></div>
   {% endfor %}
-</div>
-{% endif %}
+  {% endif %}
+</section>
 
-<h2>{{ t("links.clients") }}</h2>
-<div class="table">
+<h2 class="ad-section-title">{{ t("links.clients") }}</h2>
+<div class="cl-list">
   {% for c in all_clients %}
-  <div class="row {% if c.revoked %}is-hidden{% endif %}">
-    <div class="row-main">
-      <strong>{{ c.name }}</strong> <span class="muted small">#{{ c.id }}</span>
-      {% if c.revoked %}<span class="badge status-offline">{{ t("links.revoked_badge") }}</span>
-      {% elif c.id in online %}<span class="badge status-ok">{{ t("clients.online") }}</span>
-      {% else %}<span class="badge">{{ t("clients.offline") }}</span>{% endif %}
-      {% if not c.claimed %}<span class="badge status-paused">{{ t("links.unclaimed") }}</span>{% endif %}
+  {% set is_online = c.id in online %}
+  <article class="cl-row ad-client {% if c.revoked %}is-hidden{% endif %}">
+    <span class="ad-client-icon {% if is_online and not c.revoked %}on{% endif %}" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="22" height="22"><path d="M4 5h16v11H4zM8 20h8M12 16v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </span>
+    <div class="cl-body">
+      <div class="cl-title"><strong>{{ c.name }}</strong> <span class="muted small">#{{ c.id }}</span>
+        {% if c.revoked %}<span class="badge status-offline">{{ t("links.revoked_badge") }}</span>
+        {% elif is_online %}<span class="badge status-ok">{{ t("clients.online") }}</span>
+        {% else %}<span class="badge">{{ t("clients.offline") }}</span>{% endif %}
+        {% if not c.claimed %}<span class="badge status-paused">{{ t("links.unclaimed") }}</span>{% endif %}</div>
+      <div class="cl-what muted small">
+        <span>{{ c.platform or "?" }}</span><span class="cl-sep">·</span><span>v{{ c.client_version or "?" }}</span>
+        {% if c.members %}<span class="cl-sep">·</span><span>{{ t("links.members") }} {{ c.members }}</span>{% endif %}
+        <span class="cl-sep">·</span><span>{{ t("ad.cl.follows", n=follows.get(c.id, 0)) }}</span>
+        {% if c.last_seen and not is_online %}<span class="cl-sep">·</span><span>{{ t("clients.last_seen") }} {{ c.last_seen|datetime }}</span>{% endif %}
+      </div>
     </div>
-    <div class="row-meta small muted">
-      <span>{{ c.platform or "?" }} · v{{ c.client_version or "?" }}</span>
-      {% if c.members %}<span>{{ t("links.members") }} {{ c.members }}</span>{% endif %}
-      {% if c.last_seen %}<span>{{ t("clients.last_seen") }} {{ c.last_seen|datetime }}</span>{% endif %}
-    </div>
-    {% if not c.revoked %}
-    <div class="row-actions">
+    <div class="cl-side">
+      {% if not c.revoked %}
       <form method="post" action="{{ url_for('admin.client_revoke', client_id=c.id) }}" data-confirm="{{ t('links.revoke_confirm', name=c.name) }}">
-        <button type="submit" class="small-button danger">{{ t("links.revoke") }}</button>
+        <button type="submit" class="lib-danger small">{{ t("links.revoke") }}</button>
       </form>
+      {% endif %}
     </div>
-    {% endif %}
-  </div>
+  </article>
   {% else %}
-  <p class="muted">{{ t("links.no_clients") }}</p>
+  <p class="cl-empty muted">{{ t("links.no_clients") }}</p>
   {% endfor %}
 </div>
 {% endblock %}

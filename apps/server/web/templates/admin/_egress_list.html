@@ -1,41 +1,36 @@
-{# Fragment HTMX : liste des sorties (rafraîchie toutes les 15 s). Le formulaire est à part pour ne pas perdre la saisie. #}
-<div id="egress-list" hx-get="{{ url_for('admin.egresses_list') }}" hx-trigger="every 15s" hx-swap="outerHTML"{% if oob %} hx-swap-oob="true"{% endif %}>
-  <p class="ram {% if egresses|length > ram_threshold %}alert warn{% else %}muted{% endif %}">
+{# Fragment HTMX : sorties Flaresolverr (rafraîchie toutes les 15 s). Le formulaire est à part pour ne pas perdre la saisie. #}
+<div id="egress-list" class="ad-net-list" hx-get="{{ url_for('admin.egresses_list') }}" hx-trigger="every 15s" hx-swap="outerHTML"{% if oob %} hx-swap-oob="true"{% endif %}>
+  <p class="small {% if egresses|length > ram_threshold %}alert warn{% else %}muted{% endif %}">
     {{ t("egress.ram", count=egresses|length, mb=ram_mb) }}
     {% if egresses|length > ram_threshold %}<br>{{ t("egress.ram_warning", threshold=ram_threshold) }}{% endif %}
   </p>
-
-  {% if egresses %}
-  <div class="table">
-    {% for e in egresses %}
-    <article class="row">
-      <div class="row-main">
-        <strong>{{ e.name }}</strong>
-        <span class="badge status-{{ e.status }}">{{ t("egress.status." ~ e.status) }}</span>
-        <code class="small">{{ e.flaresolverr_url }}</code>
+  {% for e in egresses %}
+    <article class="ad-net-row">
+      <span class="ad-dot-wrap {{ 'ok' if e.status == 'ok' else ('warn' if e.status == 'paused' else 'bad') }}"><span class="ad-dot" aria-hidden="true"></span></span>
+      <div class="ad-net-body">
+        <div class="cl-title"><strong>{{ e.name }}</strong>
+          <span class="badge status-{{ e.status }}">{{ t("egress.status." ~ e.status) }}</span></div>
+        <code class="small ad-net-url">{{ e.flaresolverr_url }}</code>
+        <div class="cl-what muted small">
+          <span>{{ t("egress.ip") }} : {{ e.last_ip or "—" }}</span><span class="cl-sep">·</span>
+          <span>{{ t("egress.crawlers", n=e.crawler_count) }}</span>
+          {% if e.status == "paused" and e.paused_until %}<span class="cl-sep">·</span><span>{{ t("egress.paused_until") }} {{ e.paused_until|datetime }}</span>{% endif %}
+          {% if e.last_check %}<span class="cl-sep">·</span><span>{{ t("egress.last_check") }} {{ e.last_check|datetime }}</span>{% endif %}
+        </div>
+        {% if tested_id == e.id and test_result %}
+        <p class="small {% if test_result.ok %}ok-text{% else %}error-text{% endif %}" role="status">
+          {{ t("egress.test_ok", ip=test_result.ip or "?") if test_result.ok else t("egress.test_fail") }}
+        </p>
+        {% endif %}
       </div>
-      <div class="row-meta small muted">
-        <span>{{ t("egress.ip") }} : {{ e.last_ip or "—" }}</span>
-        <span>{{ t("egress.crawlers", n=e.crawler_count) }}</span>
-        {% if e.status == "paused" and e.paused_until %}<span>{{ t("egress.paused_until") }} {{ e.paused_until|datetime }}</span>{% endif %}
-        {% if e.last_check %}<span>{{ t("egress.last_check") }} {{ e.last_check|datetime }}</span>{% endif %}
-      </div>
-      {% if tested_id == e.id and test_result %}
-      <p class="small {% if test_result.ok %}ok-text{% else %}error-text{% endif %}" role="status">
-        {{ t("egress.test_ok", ip=test_result.ip or "?") if test_result.ok else t("egress.test_fail") }}
-      </p>
-      {% endif %}
-      <div class="row-actions">
-        <button class="small-button" hx-post="{{ url_for('admin.egresses_test', egress_id=e.id) }}"
+      <div class="ad-net-actions">
+        <button class="small-button" hx-post="{{ url_for("admin.egresses_test", egress_id=e.id) }}"
                 hx-target="#egress-list" hx-swap="outerHTML" hx-disabled-elt="this">{{ t("egress.test") }}</button>
-        <button class="small-button danger" hx-post="{{ url_for('admin.egresses_delete', egress_id=e.id) }}"
-                hx-target="#egress-list" hx-swap="outerHTML" hx-confirm="{{ t('egress.confirm_delete', name=e.name) }}">{{ t("egress.delete") }}</button>
+        <button class="lib-danger small" hx-post="{{ url_for("admin.egresses_delete", egress_id=e.id) }}"
+                hx-target="#egress-list" hx-swap="outerHTML" hx-confirm="{{ t("egress.confirm_delete", name=e.name) }}">{{ t("egress.delete") }}</button>
       </div>
     </article>
-    {% endfor %}
-  </div>
   {% else %}
-  <p class="muted">{{ t("egress.none") }}</p>
-  {% endif %}
-
+  <p class="cl-empty muted">{{ t("egress.none") }}</p>
+  {% endfor %}
 </div>
