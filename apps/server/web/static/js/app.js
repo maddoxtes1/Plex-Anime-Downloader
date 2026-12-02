@@ -4,13 +4,18 @@
 
   document.documentElement.classList.add("js");
 
-  // Bouton ☰ (petit écran) : ouvre / ferme le menu.
+  // Barre du haut.
   document.addEventListener("click", (event) => {
-    const toggle = event.target.closest && event.target.closest(".nav-toggle");
-    if (!toggle) return;
-    const nav = document.getElementById(toggle.getAttribute("aria-controls"));
-    const open = nav.classList.toggle("open");
-    toggle.setAttribute("aria-expanded", String(open));
+    // Menu du compte (avatar) : se ferme d'un clic à côté.
+    const menu = document.querySelector("[data-user-menu][open]");
+    if (menu && !menu.contains(event.target)) menu.open = false;
+  });
+  document.addEventListener("keydown", (event) => {
+    const menu = document.querySelector("[data-user-menu][open]");
+    if (event.key === "Escape" && menu) {
+      menu.open = false;
+      menu.querySelector("summary").focus();
+    }
   });
 
   // Catalogue (petit écran) : bouton « Filtres » qui ouvre la colonne des tags.

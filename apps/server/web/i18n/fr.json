@@ -792,5 +792,9 @@
   "add.follow": "Suivre les nouveaux épisodes et les prochaines saisons",
   "add.already_whole": "Tout l'anime déjà suivi : {what}",
   "add.eps_n": "{n} ép. choisis",
-  "anime.cat.film": "Films"
+  "anime.cat.film": "Films",
+  "nav.role_admin": "Administrateur",
+  "nav.role_user": "Membre",
+  "nav.soon": "bientôt",
+  "nav.admin_panel": "Panneau admin"
 }
