@@ -36,6 +36,8 @@ SERVER_TO_CLIENT = {
     # Invitation acceptée (D50) : le CLIENT vérifie la signature faite avec la clé de l'invitation.
     "invite_accept": {"request_id": _STR, "member": _DICT, "invite_pk": _STR, "sig": _STR},
     "cancel": {"job_id": _INT},
+    # Changement de mot de passe d'un membre : certificats « ancienne clé -> nouvelle » (signés par l'ancienne).
+    "member_rekey": {"certs": _LIST},
     "revoked": {},
     "ping": {},
 }

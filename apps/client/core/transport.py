@@ -227,6 +227,10 @@ class ClientLink:
             self.send(ws, "claim_result", request_id=message["request_id"], ok=not error, error=error)
             if not error:
                 self.after_change(ws)
+        elif kind == "member_rekey":
+            # Un membre a changé de mot de passe : ses nouvelles clés (copie chiffrée renvoyée pour elles).
+            if members_mod.apply_rekeys(self.db, message["certs"]):
+                self.after_change(ws)
         elif kind == "ping":
             self.send(ws, "pong")
         elif kind == "revoked":

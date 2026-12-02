@@ -103,6 +103,44 @@ class JobsEndToEndTest(ClientServerTest):
         return self.session.post(f"{self.base}/api/v1/clients/{self.connection['client_id']}/action",
                                  json={"envelope": envelope})
 
+    def test_change_password(self):
+        """Nouveau mot de passe = nouvelles clés : le serveur les prend (preuve par l'ancienne et la
+        nouvelle clé), le client reçoit le certificat et accepte ensuite les actions signées par la
+        nouvelle clé (plus par l'ancienne)."""
+        db = self.app.config["DB"]
+        new_seed, new_box = os.urandom(32), nacl.public.PrivateKey.generate()
+        old_pk = crypto.public_key_from_seed(self.seed)
+        sign_pk = crypto.b64e(crypto.public_key_from_seed(new_seed))
+        box_pk = crypto.b64e(bytes(new_box.public_key))
+        salt = crypto.b64e(os.urandom(16))
+        body = {"purpose": "pad.rekey", "user_id": self.user_id, "old_sign_pk": crypto.b64e(old_pk),
+                "new_sign_pk": sign_pk, "new_box_pk": box_pk, "ts": int(time.time())}
+        cert = {"body": body, "sig": crypto.b64e(crypto.sign(self.seed, crypto.canonical_json(body)))}
+        proof = crypto.b64e(crypto.sign(new_seed, crypto.password_message(self.host, "maddox", salt, sign_pk, box_pk)))
+        payload = {"salt": salt, "kdf_params": crypto.KDF_PARAMS, "sign_pk": sign_pk, "box_pk": box_pk,
+                   "cert": cert, "proof": proof}
+        # Certificat signé par une autre clé : refusé.
+        forged = {"body": body, "sig": crypto.b64e(crypto.sign(new_seed, crypto.canonical_json(body)))}
+        response = self.session.post(f"{self.base}/api/v1/auth/password", json={**payload, "cert": forged})
+        self.assertEqual(response.status_code, 401, response.text)
+        response = self.session.post(f"{self.base}/api/v1/auth/password", json=payload)
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(bytes(db.one("SELECT sign_pk FROM users WHERE id = ?", (self.user_id,))["sign_pk"]),
+                         crypto.public_key_from_seed(new_seed))
+        # Le client (en ligne) reçoit le certificat et prend les nouvelles clés.
+        self.assertTrue(wait_for(lambda: bytes(self.client_db.one(
+            "SELECT sign_pk FROM members WHERE user_id = ?", (self.user_id,))["sign_pk"])
+            == crypto.public_key_from_seed(new_seed), 10))
+        data = {"franchise_id": self.franchise, "media_id": None, "lang": "vostfr", "mode": "auto",
+                "title": "Fool Night", "library_folder": ""}
+        self.assertEqual(self.action(data).status_code, 403)                     # ancienne clé : refusée
+        self.assertEqual(self.action(data, seed=new_seed).status_code, 200)      # nouvelle clé : acceptée
+        # Rejouer le certificat ne change rien (il ne sert qu'une fois).
+        from apps.client.core import members as members_mod
+        self.assertEqual(members_mod.apply_rekeys(self.client_db, [cert]), 0)
+        # Le même changement une 2e fois : refusé (la clé du compte n'est plus l'ancienne).
+        self.assertEqual(self.session.post(f"{self.base}/api/v1/auth/password", json=payload).status_code, 401)
+
     def test_add_download_and_vote(self):
         response = self.action({"franchise_id": self.franchise, "media_id": None, "lang": "vostfr", "mode": "auto",
                                 "title": "Fool Night", "library_folder": ""})

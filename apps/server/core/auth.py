@@ -102,6 +102,48 @@ def create_user(db: Database, user: NewUser, is_server_admin: bool = False) -> i
     return cursor.lastrowid
 
 
+def change_password(db: Database, user, payload: dict, host: str, now: int | None = None):
+    """Nouveau mot de passe = nouvelles clés (elles sont tirées du mot de passe). Il faut :
+    - `cert` : le certificat « ancienne clé -> nouvelle clé », signé par l'ANCIENNE clé (preuve
+      que c'est bien moi, et que mes clients pourront vérifier) ;
+    - `proof` : les nouvelles infos signées par la NOUVELLE clé (preuve que je l'ai).
+    Retourne la ligne `users` à jour. Les autres sessions sont fermées (key_changed_at)."""
+    now = int(time.time()) if now is None else now
+    if not isinstance(payload, dict):
+        raise AuthError("auth.malformed")
+    try:
+        crypto.validate_kdf_params(payload.get("kdf_params"))
+        body = crypto.check_rekey(payload.get("cert"), user["sign_pk"])
+    except crypto.CryptoError as exc:
+        raise AuthError(exc.key, 401 if exc.key in ("rekey.bad_signature", "rekey.not_current") else 400) from exc
+    salt = _b64_key(payload.get("salt"), "salt")
+    sign_pk = _b64_key(payload.get("sign_pk"), "sign_pk")
+    box_pk = _b64_key(payload.get("box_pk"), "box_pk")
+    if (body["user_id"] != user["id"] or body["new_sign_pk"] != payload["sign_pk"]
+            or body["new_box_pk"] != payload["box_pk"]):
+        raise AuthError("auth.malformed")
+    if sign_pk == bytes(user["sign_pk"]):
+        raise AuthError("auth.same_password")
+    message = crypto.password_message(host, user["username"], payload["salt"], payload["sign_pk"], payload["box_pk"])
+    proof = crypto.b64d(payload["proof"]) if isinstance(payload.get("proof"), str) else b""
+    if not crypto.verify_signature(sign_pk, message, proof):
+        raise AuthError("auth.bad_proof", 401)
+    with db.transaction():
+        db.execute("UPDATE users SET kdf_salt = ?, kdf_params = ?, sign_pk = ?, box_pk = ?, key_changed_at = ? "
+                   "WHERE id = ?", (salt, json.dumps(payload["kdf_params"]), sign_pk, box_pk, now, user["id"]))
+        db.execute("INSERT INTO key_changes (user_id, cert, created_at) VALUES (?, ?, ?)",
+                   (user["id"], json.dumps(payload["cert"]), now))
+    log.info("Mot de passe changé : %s", user["username"])
+    return get_user(db, user["id"])
+
+
+def key_changes_for_client(db: Database, client_id: int) -> list[dict]:
+    """Certificats de changement de clé des membres d'un client, dans l'ordre (à livrer au client)."""
+    return [json.loads(r["cert"]) for r in db.all(
+        "SELECT kc.cert FROM key_changes kc JOIN client_members_public m ON m.user_id = kc.user_id "
+        "WHERE m.client_id = ? ORDER BY kc.id", (client_id,))]
+
+
 def kdf_info(db: Database, username: str, secret_key: bytes) -> dict:
     """Sel et paramètres d'un compte. Pour un nom inconnu, un faux sel stable : on ne
     révèle pas quels comptes existent."""

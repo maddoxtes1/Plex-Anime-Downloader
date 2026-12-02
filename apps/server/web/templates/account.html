@@ -39,10 +39,20 @@
         <span class="acc-lock" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><rect x="5" y="11" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 11V8a4 4 0 018 0v3" fill="none" stroke="currentColor" stroke-width="2"/></svg></span>
         <p class="small">{{ t("acc.e2e") }}</p>
       </div>
-      <div class="acc-soon">
-        <span><strong>{{ t("acc.password") }}</strong><span class="muted small">{{ t("acc.password_help") }}</span></span>
-        <span class="muted small">{{ t("nav.soon") }}</span>
-      </div>
+      <form class="acc-password" data-password-form autocomplete="on">
+        <h3 class="ad-sub">{{ t("acc.password") }}</h3>
+        <input type="text" name="username" value="{{ g.user.username }}" autocomplete="username" hidden>
+        <label class="ad-field">{{ t("acc.pw.current") }}
+          <input type="password" name="current_password" autocomplete="current-password" required></label>
+        <label class="ad-field">{{ t("acc.pw.new") }}
+          <input type="password" name="new_password" autocomplete="new-password" required minlength="10">
+          <meter min="0" max="4" low="2" high="3" optimum="4" value="0" data-pw-strength></meter></label>
+        <label class="ad-field">{{ t("acc.pw.confirm") }}
+          <input type="password" name="confirm_password" autocomplete="new-password" required></label>
+        <p class="muted small">{{ t("acc.password_help") }}</p>
+        <p class="alert" data-pw-status role="status" hidden></p>
+        <button type="submit" class="primary">{{ t("acc.pw.submit") }}</button>
+      </form>
     </section>
   </div>
 
@@ -79,4 +89,12 @@
     <p class="muted small">{{ t("acc.add_client") }}</p>
   </section>
 </div>
+{% endblock %}
+{% block scripts %}
+{% if not current_client %}{# sinon déjà chargés par base.html #}
+<script src="{{ url_for('static', filename='vendor/tweetnacl-1.0.3.min.js') }}" defer></script>
+<script src="{{ url_for('static', filename='vendor/hash-wasm-argon2-4.12.0.min.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/keys.js') }}" defer></script>
+{% endif %}
+<script src="{{ url_for('static', filename='js/account-password.js') }}" defer></script>
 {% endblock %}

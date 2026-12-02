@@ -1203,3 +1203,7 @@ a.ad-todo:hover { background: rgb(127 127 127 / .1); }
   .acc-client { grid-template-columns: 3rem minmax(0, 1fr); }
   .acc-client-actions { grid-column: 1 / -1; justify-content: flex-start; }
 }
+
+.acc-password { display: grid; gap: .6rem; margin-top: .6rem; padding-top: .6rem; border-top: 1px solid var(--border); }
+.acc-password meter { width: 100%; height: .4rem; }
+.acc-password button { justify-self: start; }

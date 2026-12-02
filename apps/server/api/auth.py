@@ -69,6 +69,32 @@ def login():
     return jsonify(ok=True, user_id=user["id"], username=user["username"])
 
 
+@bp.post("/password")
+def password():
+    """Changer de mot de passe (connecté). Les clients des membres reçoivent le certificat de
+    changement de clé : tout de suite s'ils sont en ligne, sinon à leur prochaine connexion."""
+    from flask import g
+
+    from apps.server.web.security import start_session
+    user = g.get("user")
+    if user is None:
+        return _error("auth.required", 401)
+    if not _limiter("user").hit(f"password:{user['id']}"):
+        return _error("auth.rate_limited", 429)
+    db = current_app.config["DB"]
+    try:
+        updated = auth.change_password(db, user, _json(), request.host)
+    except auth.AuthError as exc:
+        return _error(exc.key, exc.status)
+    start_session(updated)                              # cette session continue, les autres sont fermées
+    hub = current_app.config.get("HUB")
+    if hub is not None:
+        for row in db.all("SELECT client_id FROM client_members_public WHERE user_id = ?", (user["id"],)):
+            if hub.is_online(row["client_id"]):
+                hub.send(row["client_id"], "member_rekey", certs=auth.key_changes_for_client(db, row["client_id"]))
+    return jsonify(ok=True)
+
+
 @bp.post("/logout")
 def logout():
     session.clear()

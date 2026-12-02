@@ -156,6 +156,11 @@ def handle_message(db, hub, client, message: dict) -> None:
         if not client["claimed"]:
             # Pas dans ce thread : la réponse du client arrive par cette même boucle de réception.
             threading.Thread(target=clients.try_local_claim, args=(db, hub), daemon=True).start()
+        # Mots de passe changés pendant qu'il était hors ligne : nouvelles clés des membres (avant les actions).
+        from apps.server.core.auth import key_changes_for_client
+        certs = key_changes_for_client(db, client["id"])
+        if certs:
+            hub.send(client["id"], "member_rekey", certs=certs)
         # Actions gardées pendant que le client était hors ligne (D19) : livrées maintenant.
         threading.Thread(target=_deliver_pending, args=(db, hub, client["id"]), daemon=True).start()
     elif kind in ("claim_result", "action_result", "invite_result"):

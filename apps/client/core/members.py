@@ -165,6 +165,29 @@ def public_list(db: Database) -> list[dict]:
             for r in db.all("SELECT user_id, username, role FROM members ORDER BY role DESC, username")]
 
 
+def apply_rekeys(db: Database, certs) -> int:
+    """Un membre a changé de mot de passe (donc de clés) : chaque certificat est signé par son
+    ANCIENNE clé, que ce client connaît. Appliqué seulement si la clé connue est encore l'ancienne
+    (les certificats déjà appliqués ou d'un autre client sont ignorés). Retourne le nombre appliqué."""
+    from apps.shared import crypto
+    done = 0
+    for cert in certs if isinstance(certs, list) else []:
+        body = cert.get("body") if isinstance(cert, dict) else None
+        user_id = body.get("user_id") if isinstance(body, dict) else None
+        row = db.one("SELECT user_id, username, sign_pk FROM members WHERE user_id = ?", (user_id,))             if isinstance(user_id, int) else None
+        if row is None:
+            continue
+        try:
+            body = crypto.check_rekey(cert, row["sign_pk"])
+        except crypto.CryptoError:
+            continue                                    # déjà appliqué, ou pas valable
+        db.execute("UPDATE members SET sign_pk = ?, box_pk = ? WHERE user_id = ?",
+                   (crypto.b64d(body["new_sign_pk"]), crypto.b64d(body["new_box_pk"]), user_id))
+        log.info("Nouvelles clés pour %s (mot de passe changé).", row["username"])
+        done += 1
+    return done
+
+
 def state(db: Database) -> dict:
     """Pour la copie chiffrée : membres + permissions, invitations actives, demandes en attente."""
     now = int(time.time())

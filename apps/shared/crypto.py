@@ -113,6 +113,37 @@ def invite_message(client_id: int, invite_pk: str, member: dict) -> bytes:
                            "recovery_pk": member["recovery_pk"]})
 
 
+def password_message(host: str, username: str, salt: str, sign_pk: str, box_pk: str) -> bytes:
+    """Nouveau mot de passe : la NOUVELLE clé signe ses propres infos (preuve qu'elle est à moi)."""
+    return canonical_json({"purpose": "pad.password", "host": host, "username": username,
+                           "salt": salt, "sign_pk": sign_pk, "box_pk": box_pk})
+
+
+REKEY_FIELDS = {"purpose", "user_id", "old_sign_pk", "new_sign_pk", "new_box_pk", "ts"}
+
+
+def check_rekey(cert, old_sign_pk: bytes) -> dict:
+    """Certificat de changement de clé : l'ANCIENNE clé signe « je suis remplacée par celle-ci ».
+    Pas de date limite (un client hors ligne longtemps doit pouvoir l'appliquer), mais il ne sert
+    qu'une fois : seulement si la clé connue est encore l'ancienne. Retourne le body, sinon lève."""
+    if not isinstance(cert, dict) or set(cert) != {"body", "sig"}:
+        raise CryptoError("rekey.malformed")
+    body = cert["body"]
+    if not isinstance(body, dict) or set(body) != REKEY_FIELDS or body["purpose"] != "pad.rekey":
+        raise CryptoError("rekey.malformed")
+    if not isinstance(body["user_id"], int) or not isinstance(body["ts"], int):
+        raise CryptoError("rekey.malformed")
+    for key in ("old_sign_pk", "new_sign_pk", "new_box_pk"):
+        if not isinstance(body[key], str) or len(b64d(body[key])) != 32:
+            raise CryptoError("rekey.malformed")
+    if b64d(body["old_sign_pk"]) != bytes(old_sign_pk):
+        raise CryptoError("rekey.not_current")
+    signature = b64d(cert["sig"]) if isinstance(cert["sig"], str) else b""
+    if not verify_signature(bytes(old_sign_pk), canonical_json(body), signature):
+        raise CryptoError("rekey.bad_signature")
+    return body
+
+
 def login_message(host: str, username: str, challenge: str) -> bytes:
     # `host` empêche un serveur malveillant de relayer le défi d'un autre serveur.
     return canonical_json({"purpose": "pad.login", "host": host, "username": username, "challenge": challenge})

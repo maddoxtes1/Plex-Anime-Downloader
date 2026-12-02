@@ -258,7 +258,8 @@ def account():
     from apps.server.core.clients import for_user
     db, hub = current_app.config["DB"], current_app.config["HUB"]
     selected_client()
-    return render_template("account.html", clients=for_user(db, g.user["id"]), online=hub.online_ids())
+    return render_template("account.html", clients=for_user(db, g.user["id"]), online=hub.online_ids(),
+                           js_messages=("acc.pw.", "auth.", "rekey."))
 
 
 @bp.get("/clients")
