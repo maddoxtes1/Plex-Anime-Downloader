@@ -853,5 +853,6 @@
   "ap.discard": "Tout annuler",
   "ap.save": "Enregistrer",
   "ap.save_next": "Enregistrer et passer au suivant",
-  "ap.saved": "{n} choix enregistré(s)."
+  "ap.saved": "{n} choix enregistré(s).",
+  "nav.manage_client": "Gérer le client"
 }

@@ -142,7 +142,7 @@ class JobsEndToEndTest(ClientServerTest):
         self.assertIn('id="add-dialog"', page)
         self.assertIn(f'data-client-id="{cid}"', page)                  # client choisi dans l'en-tête
         self.assertIn('data-airing="1"', page)                          # saison au planning : suivie si « suivre »
-        self.assertIn(f'/clients/{cid}/settings', page)                 # Paramètres du client choisi
+        self.assertIn(f'href="/clients/{cid}"', page)                 # « Gérer le client » (menu de l'avatar)
         # Pages du client (barre de gauche) et infos du catalogue pour les ID de sa copie.
         for tab in ("", "/requests", "/history", "/follows", "/library", "/approval", "/members"):
             self.assertEqual(self.session.get(f"{self.base}/clients/{cid}{tab}").status_code, 200, tab)
