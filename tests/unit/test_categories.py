@@ -2,6 +2,7 @@
 import tempfile
 import time
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from apps.shared.config_schema import ConfigError, accepts, library_formats, validate_config
@@ -188,6 +189,41 @@ class ClientTest(unittest.TestCase):
         self.assertEqual(results, [{"link_id": 1, "ok": False, "reason": "not_found"},
                                    {"link_id": 2, "ok": False, "reason": "network"}, {"link_id": 3, "ok": True}])
         self.assertIn(50.0, [f.get("percent") for kind, f in sent if kind == "job_status"])
+
+    def test_fake_video_is_refused(self):
+        """Un lecteur envoie un clip « temporairement indisponible » : refusé, lien noté no_video,
+        le lien suivant est essayé."""
+        self.db.execute("INSERT INTO watchlist (franchise_id, media_id, lang, library_folder, mode, title_cache, "
+                        "added_by, added_at) VALUES (1, NULL, 'vostfr', 'anime', 'auto', 'S', 1, 0)")
+        sent = []
+
+        def downloader(download_path, final_path, url, logger, progress=None):
+            Path(final_path).write_bytes(b"clip" if "sendvid" in url else b"episode")
+            return True, None
+
+        queue = JobQueue(self.db, self.root / "plex", self.root / "tmp",
+                         emit=lambda kind, **fields: sent.append((kind, fields)), downloader=downloader,
+                         verify=lambda path: "fausse vidéo" if path.read_bytes() == b"clip" else None)
+        episode = {"id": 21, "franchise_id": 1, "media_id": 9, "season_number": 1, "episode_number": 2,
+                   "lang": "vostfr", "series_title": "Shana", "episode_title": "", "year": 2005, "season_kind": "tv"}
+        job_id = queue.offer(episode, [{"id": 1, "url": "https://sendvid.com/x", "host": "sendvid.com"},
+                                       {"id": 2, "url": "https://video.sibnet.ru/y", "host": "video.sibnet.ru"}])
+        self.assertEqual(queue.run_job(self.db.one("SELECT * FROM jobs WHERE id = ?", (job_id,))), "done")
+        self.assertEqual([f for kind, f in sent if kind == "link_result"],
+                         [{"link_id": 1, "ok": False, "reason": "no_video"}, {"link_id": 2, "ok": True}])
+        final = self.db.one("SELECT final_path FROM downloads")["final_path"]
+        self.assertEqual(Path(final).read_bytes(), b"episode")
+
+    def test_video_problem(self):
+        from apps.client.jobs import video_check
+        clip = self.root / "clip.mp4"
+        clip.write_bytes(b"clip")
+        with mock.patch.dict(video_check.PLACEHOLDERS, {video_check._sha256(clip): "test"}),                 mock.patch.dict("sys.modules", {"mp4mdl": None}):
+            self.assertIn("fausse vidéo", video_check.video_problem(clip))
+        with mock.patch.object(video_check, "_duration", return_value=5.0), mock.patch.dict("sys.modules", {"mp4mdl": None}):
+            self.assertIn("trop courte", video_check.video_problem(clip))
+        with mock.patch.object(video_check, "_duration", return_value=1400.0), mock.patch.dict("sys.modules", {"mp4mdl": None}):
+            self.assertIsNone(video_check.video_problem(clip))
 
 
 if __name__ == "__main__":

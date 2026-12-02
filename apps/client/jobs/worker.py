@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Callable
 
 from apps.client.core.db import load_config
+from apps.client.jobs.video_check import video_problem
 from apps.shared.db import Database
 from apps.shared.log import get_logger
 from apps.shared.config_schema import accepts, library_formats
@@ -55,12 +56,15 @@ def in_schedule(schedule: dict, now: datetime | None = None) -> bool:
 
 class JobQueue:
     def __init__(self, db: Database, plex_dir: Path, temp_dir: Path, emit: Callable[..., None],
-                 downloader: Callable[..., bool] = default_downloader):
+                 downloader: Callable[..., bool] = default_downloader,
+                 verify: Callable[[Path], str | None] | None = None):
         self.db = db
         self.plex_dir = plex_dir
         self.temp_dir = temp_dir
         self.emit = emit                   # envoie un message au serveur (ignoré si hors ligne)
         self.downloader = downloader
+        # Fausse vidéo (« temporairement indisponible ») : vérifiée avec le vrai téléchargeur.
+        self.verify = verify if verify is not None else (video_problem if downloader is default_downloader else None)
         try:
             self._with_progress = "progress" in inspect.signature(downloader).parameters
         except (TypeError, ValueError):
@@ -208,6 +212,11 @@ class JobQueue:
             if reason == "file":                           # disque plein, droits : pas la faute du lien
                 self._status(job, "failed", error="disque : mp4mdl n'a pas pu écrire le fichier", title=title)
                 return "failed"
+            if ok and part.exists() and part.stat().st_size > 0 and self.verify is not None:
+                problem = self.verify(part)
+                if problem:
+                    log.warning("%s : lien %s refusé, %s", title, link["host"], problem)
+                    ok, reason = False, "no_video"         # le lien perd des points, on essaie le suivant
             if ok and part.exists() and part.stat().st_size > 0:
                 os.replace(part, final)                    # remplacement d'un coup (anti-fichier abîmé)
                 self.db.execute(
