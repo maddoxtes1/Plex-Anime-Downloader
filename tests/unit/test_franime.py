@@ -77,11 +77,17 @@ class FakeSession:
 
 
 class FakeSolver:
-    def __init__(self, status=200, body=""):
-        self.status, self.body, self.calls = status, body, []
+    base_url = "http://flaresolverr:8191"
 
-    def get(self, url):
+    def __init__(self, status=200, body=""):
+        self.status, self.body, self.calls, self.sessions = status, body, [], []
+
+    def create_session(self, name):
+        self.sessions.append(name)
+
+    def get(self, url, session=None, session_ttl_minutes=None):
         self.calls.append(url)
+        self.used_session = session
         return eg.FlaresolverrResponse(status=self.status, url=url, body=self.body, cookies=[], user_agent="")
 
 
@@ -236,6 +242,7 @@ class ResolverTest(unittest.TestCase):
         self.assertEqual(resolver.resolve(self.link()), "https://video.sibnet.ru/shell.php?videoid=5239410")
         self.assertEqual(resolver.session.calls, ["https://api.franime.fr/api/anime/13209/0/0/vo/1"])
         self.assertEqual(solver.calls, [self.WATCH])
+        self.assertEqual(solver.used_session, "pad-franime")          # session gardée : défi passé une fois
 
     def test_ban_answer(self):
         resolver = self.resolver([FakeResponse(text="https://video.sibnet.ru/shell.php?videoid=1")], FakeSolver())

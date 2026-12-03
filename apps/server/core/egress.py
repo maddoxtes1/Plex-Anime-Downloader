@@ -124,6 +124,32 @@ class FlaresolverrClient:
         )
 
 
+_sessions: set[tuple[str, str]] = set()          # (sortie, nom) : sessions Flaresolverr déjà créées
+_sessions_lock = threading.Lock()
+
+
+def get_in_session(client: FlaresolverrClient, url: str, name: str, ttl_minutes: int = 60) -> FlaresolverrResponse:
+    """`client.get` dans une session Flaresolverr gardée ouverte (créée au besoin) : le défi Cloudflare
+    n'est passé qu'une fois, les pages suivantes répondent en 1–2 s au lieu de 10–30 s. Session perdue
+    (Flaresolverr redémarré) : recréée et la page redemandée une fois."""
+    key = (client.base_url, name)
+    for attempt in (1, 2):
+        with _sessions_lock:
+            ready = key in _sessions
+        if not ready:
+            client.create_session(name)
+            with _sessions_lock:
+                _sessions.add(key)
+        try:
+            return client.get(url, session=name, session_ttl_minutes=ttl_minutes)
+        except EgressError as exc:
+            if attempt == 2 or exc.key != "egress.solver_error" or "session" not in exc.detail.lower():
+                raise
+            with _sessions_lock:
+                _sessions.discard(key)
+    raise AssertionError("inaccessible")
+
+
 def strip_pre(body: str) -> str:
     """Flaresolverr enveloppe un JSON/texte brut dans <html><body><pre>…</pre>."""
     match = re.search(r"<pre[^>]*>(.*?)</pre>", body, re.DOTALL | re.IGNORECASE)

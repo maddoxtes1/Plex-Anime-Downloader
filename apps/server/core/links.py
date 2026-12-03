@@ -147,7 +147,9 @@ class FranimeResolver:
         if self.solver is None:
             raise NetworkError("aucune sortie Flaresolverr pour la page watch2")
         try:
-            page = self.solver.get(text)
+            # Session gardée : le défi Cloudflare de watch2 n'est passé qu'une fois (≈ 10 s de moins par lien).
+            from apps.server.core.egress import get_in_session
+            page = get_in_session(self.solver, text, "pad-franime")
         except EgressError as exc:
             if exc.key == "egress.solver_error":
                 raise SolverBlocked(f"Flaresolverr : {exc.detail}") from exc

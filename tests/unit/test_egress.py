@@ -60,6 +60,32 @@ class EgressUnitTest(unittest.TestCase):
         eg.delete_egress(self.db, egress_id)
         self.assertIsNone(self.db.one("SELECT egress_id FROM crawlers")["egress_id"])
 
+    def test_session_created_once_and_recreated_when_lost(self):
+        class Solver:
+            base_url = "http://solver-test:8191"
+
+            def __init__(self):
+                self.created, self.lose = [], 0
+
+            def create_session(self, name):
+                self.created.append(name)
+
+            def get(self, url, session=None, session_ttl_minutes=None):
+                if self.lose:
+                    self.lose -= 1
+                    raise eg.EgressError("egress.solver_error", "This session does not exist.")
+                return eg.FlaresolverrResponse(200, url, "ok", [], "")
+        solver = Solver()
+        eg.get_in_session(solver, "https://a", "s1")
+        eg.get_in_session(solver, "https://b", "s1")
+        self.assertEqual(solver.created, ["s1"])
+        solver.lose = 1
+        self.assertEqual(eg.get_in_session(solver, "https://c", "s1").body, "ok")
+        self.assertEqual(solver.created, ["s1", "s1"])
+        solver.lose = 5
+        with self.assertRaises(eg.EgressError):
+            eg.get_in_session(solver, "https://d", "s1")
+
     def test_ban_is_counted_never_paused(self):
         a = eg.add_egress(self.db, "a", "http://a:8191")
         b = eg.add_egress(self.db, "b", "http://b:8191")
