@@ -27,6 +27,7 @@ from apps.shared.hosts import host_of, is_supported, is_supported_host
 def store_page(db: Database, source_id: int, details: SeriesDetails, now: int | None = None) -> int:
     now = now or int(time.time())
     info = json.dumps(getattr(details, "info", None) or {}, ensure_ascii=False)
+    old = db.one("SELECT id, info FROM site_pages WHERE source_id = ? AND key = ?", (source_id, details.key))
     db.execute(
         "INSERT INTO site_pages (source_id, key, path, title, info, first_seen, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?) "
         "ON CONFLICT(source_id, key) DO UPDATE SET path = excluded.path, title = excluded.title, "
@@ -34,6 +35,16 @@ def store_page(db: Database, source_id: int, details: SeriesDetails, now: int | 
         "last_seen = excluded.last_seen",
         (source_id, details.key, details.path, details.title, info, now, now))
     page_id = db.one("SELECT id FROM site_pages WHERE source_id = ? AND key = ?", (source_id, details.key))["id"]
+    mal = (getattr(details, "info", None) or {}).get("mal")
+    if mal and old is not None:
+        try:
+            before = json.loads(old["info"] or "{}").get("mal")
+        except ValueError:
+            before = None
+        if before != mal:
+            # Nouvel indice sûr (id MyAnimeList) : la reconnaissance réessaie sans attendre 3 jours.
+            db.execute("UPDATE site_seasons SET checked_at = NULL WHERE site_page_id = ? AND match_state = 'pending'",
+                       (page_id,))
     db.execute("UPDATE planning SET site_page_id = ? WHERE source_id = ? AND source_key = ?",
                (page_id, source_id, details.key))
     return page_id

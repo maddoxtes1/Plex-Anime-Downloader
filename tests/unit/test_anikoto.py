@@ -101,6 +101,8 @@ class ParserTests(unittest.TestCase):
         self.assertEqual((season.label, season.kind, season.announced, season.lang), ("Saison 1", "tv", 12, "vostfr"))
         self.assertEqual(details.info["titles"], ["Fool Night", "フールナイト"])
         self.assertEqual((details.info["format"], details.info["start"]), ("ONA", "Nov 26, 2026"))
+        double = WATCH.replace(" Fool Night </h1>", " Love, Chunibyo &amp;amp; Other Delusions! </h1>")
+        self.assertEqual(ak.parse_series(double, "x")[0].title, "Love, Chunibyo & Other Delusions!")   # échappé deux fois
         movie = WATCH.replace("<span>ONA</span>", "<span>Movie</span>")
         self.assertEqual(ak.parse_series(movie, "x")[0].seasons[0].label, "Film 1")
         with self.assertRaises(NotFoundError):
@@ -178,6 +180,7 @@ class SourceTests(unittest.TestCase):
 
     def test_series_and_langs_need_one_episode_call(self):
         details = self.source.series(CatalogItem("fool-night-faef2", "x", "/watch/fool-night-faef2"))
+        self.assertEqual((details.info["mal"], details.info["mal_url"]), (64459, "https://myanimelist.net/anime/64459"))
         season = details.seasons[0]
         for lang in ("vostfr", "vosten", "va", "vastfr"):
             self.assertGreater(self.source.season_lang(season, lang).episode_count, 0)

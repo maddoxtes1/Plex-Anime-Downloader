@@ -71,11 +71,22 @@ def parse_sitemap_list(body: str) -> list[CatalogItem]:
     return [seen[k] for k in sorted(seen)]
 
 
+def _text(fragment: str) -> str:
+    """HTML -> texte. Le site échappe parfois deux fois (« &amp;amp; ») : on déséchappe jusqu'au bout."""
+    text = re.sub(r"<[^>]+>", " ", fragment or "")
+    for _ in range(3):
+        unescaped = html.unescape(text)
+        if unescaped == text:
+            break
+        text = unescaped
+    return " ".join(text.split())
+
+
 def _meta(page: str, label: str) -> str:
     match = re.search(r"%s:\s*<span[^>]*>(.*?)</span>\s*</div>" % re.escape(label), page or "", re.S | re.I)
     if not match:
         return ""
-    return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", match.group(1))).split())
+    return _text(match.group(1))
 
 
 @dataclass
@@ -92,7 +103,7 @@ def parse_series(page: str, slug: str) -> tuple[SeriesDetails, int]:
         raise NotFoundError(f"Anikoto : {slug}, fiche sans id")
     anime_id = int(found.group(1))
     h1 = re.search(r"<h1[^>]*>(.*?)</h1>", page, re.S)
-    title = " ".join(html.unescape(re.sub(r"<[^>]+>", " ", h1.group(1))).split()) if h1 else slug
+    title = _text(h1.group(1)) if h1 else slug
     jp = re.search(r'<h1[^>]*data-jp="([^"]+)"', page) or re.search(r'class="names?[^"]*"[^>]*>([^<]+)<', page)
     kind_raw = _meta(page, "Type").lower()
     kind = KINDS.get(kind_raw, "tv")
@@ -103,7 +114,7 @@ def parse_series(page: str, slug: str) -> tuple[SeriesDetails, int]:
     poster = re.search(r'<meta property="og:image" content="([^"]+)"', page)
     season = AnikotoSeasonRef(label=f"{LABELS[kind]} 1", path=f"/watch/{slug}", lang="vostfr", number=1,
                               kind=kind, announced=announced, anime_id=anime_id, slug=slug)
-    titles = [t for t in [title, html.unescape(jp.group(1)).strip().rstrip(";") if jp else ""] if t]
+    titles = [t for t in [title, _text(jp.group(1)).rstrip(";") if jp else ""] if t]
     info = {"format": _meta(page, "Type"), "start": _meta(page, "Aired") or _meta(page, "Premiered"),
             "status": _meta(page, "Status"), "titles": titles,
             "image": poster.group(1) if poster else None, "episodes": announced}
@@ -169,7 +180,7 @@ def parse_schedule_day(fragment: str, day_start: int) -> list[PlanningItem]:
             continue
         slug, episode, site_type = link.group(1).lower(), int(link.group(2)), link.group(3).lower()
         name = re.search(r'class="title[^"]*"[^>]*>(.*?)</div>', block, re.S)
-        title = " ".join(html.unescape(re.sub(r"<[^>]+>", " ", name.group(1))).split()) if name else slug
+        title = _text(name.group(1)) if name else slug
         release = day_start + int(clock.group(1)) * 3600 + int(clock.group(2)) * 60
         weekday = dt.datetime.fromtimestamp(release, PLANNING_TZ).weekday()
         for lang, (version_type, _) in VERSIONS.items():
@@ -238,8 +249,13 @@ class AnikotoSource(Source):
 
     def series(self, item: CatalogItem) -> SeriesDetails:
         details, anime_id = parse_series(self.fetch(f"/watch/{item.key}"), item.key)
-        self._episodes[anime_id] = parse_episodes(
-            self.ajax(f"/ajax/episode/list/{anime_id}?vrf=", self.url(f"/watch/{item.key}")))
+        episodes = parse_episodes(self.ajax(f"/ajax/episode/list/{anime_id}?vrf=", self.url(f"/watch/{item.key}")))
+        self._episodes[anime_id] = episodes
+        mal = next((e.mal for e in episodes if e.mal), None)
+        if mal:
+            # Id MyAnimeList de l'œuvre : la reconnaissance AniList le prend en premier (exact).
+            details.info["mal"] = mal
+            details.info["mal_url"] = f"https://myanimelist.net/anime/{mal}"
         return details
 
     def season_lang(self, season: SeasonRef, lang: str) -> SeasonLangPage | None:

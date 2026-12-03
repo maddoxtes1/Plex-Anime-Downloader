@@ -225,7 +225,39 @@ def _anchor_candidates(db: Database, client: AniListClient, page, season) -> lis
     return scored
 
 
+MAL_SCORE = 100                    # id MyAnimeList donné par le site : l'œuvre exacte
+
+
+def _mal_id(page) -> int | None:
+    try:
+        value = json.loads(page["info"] or "{}").get("mal")
+        return int(value) if value else None
+    except (ValueError, TypeError, AttributeError):
+        return None
+
+
+def _try_mal(db: Database, client: AniListClient, page, season, now: int) -> int | None:
+    """Anikoto : chaque fiche donne l'id MyAnimeList de son œuvre ; AniList sait la retrouver.
+    Seulement pour une page à une saison (une fiche = une œuvre)."""
+    mal = _mal_id(page)
+    if mal is None or len(_seasons(db, page["id"])) != 1:
+        return None
+    from apps.server.core.anilist import cached_mal
+    media_id = cached_mal(db, client, mal)
+    if media_id is None:
+        return None
+    franchise_id = fr.build(db, client, media_id, now)
+    with db.transaction():
+        _recognized(db, season["id"], media_id, MAL_SCORE, "auto", candidates=[[media_id, MAL_SCORE]], now=now)
+    sites.rebind_season(db, season["id"], now)
+    log.info("%s : %s -> AniList %s (id MAL %s)", page["title"], season["label"], media_id, mal)
+    return franchise_id
+
+
 def _try_anchor(db: Database, client: AniListClient, page, season, now: int) -> int | None:
+    franchise_id = _try_mal(db, client, page, season, now)
+    if franchise_id is not None:
+        return franchise_id
     candidates = _anchor_candidates(db, client, page, season)
     auto, _review = _thresholds(db)
     if candidates:

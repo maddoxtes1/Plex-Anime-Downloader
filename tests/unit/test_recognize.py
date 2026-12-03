@@ -16,6 +16,7 @@ from tests.unit.test_franchises import MEDIA
 
 NOW = 1_800_000_000
 ANIME_SAMA, FRANIME = 1, 2
+ANIKOTO = 4                         # id de la source dans une base neuve (migration 032)
 DAL_TV = [15583, 19163, 100722, 116605, 151380]
 
 
@@ -39,6 +40,12 @@ class FakeAniList:
 
     def media_batch(self, ids):
         return [MEDIA[i] for i in ids if i in MEDIA]
+
+    MAL = {999: 19163}                     # id MyAnimeList -> fiche AniList (Date A Live II)
+
+    def media_by_mal(self, mal_id):
+        self.searches.append(f"mal:{mal_id}")
+        return MEDIA.get(self.MAL.get(mal_id))
 
 
 class RecognizeTest(unittest.TestCase):
@@ -75,6 +82,30 @@ class RecognizeTest(unittest.TestCase):
             ("Mayuri Judgment", "/date-a-live/film", "film", 1, 1, 1),
             ("OAV", "/date-a-live/oav", "ova", 1, 1, 2),
         ])
+
+    def test_mal_id_from_the_site_wins(self):
+        """Anikoto : une fiche = une œuvre, avec son id MyAnimeList -> l'œuvre AniList exacte, même
+        quand le titre anglais du site ne ressemble à rien de connu."""
+        _, ids = self.page(ANIKOTO, "zzz-xyzzy-qq1", "Zzz Xyzzy", [("Saison 1", "/watch/zzz", "tv", 1, 1, 10)])
+        season = ids["Saison 1"]
+        rc.recognize_page(self.db, self.client, self.db.one("SELECT id FROM site_pages WHERE key = 'zzz-xyzzy-qq1'")["id"], NOW)
+        self.assertEqual(self.state(season), (None, "pending"))          # par le nom : rien
+        checked = self.db.one("SELECT checked_at FROM site_seasons WHERE id = ?", (season,))["checked_at"]
+        self.assertIsNotNone(checked)
+        # Le site donne l'id MAL au passage suivant : la saison est retentée tout de suite.
+        page_id = sites.store_page(self.db, ANIKOTO, SeriesDetails(key="zzz-xyzzy-qq1", title="Zzz Xyzzy", path="/watch/zzz",
+                                                                    seasons=[], info={"mal": 999}), NOW + 10)
+        self.assertIsNone(self.db.one("SELECT checked_at FROM site_seasons WHERE id = ?", (season,))["checked_at"])
+        self.assertEqual(rc.recognize_page(self.db, self.client, page_id, NOW + 20), 1)
+        self.assertEqual(self.state(season), (19163, "auto"))
+        self.assertIn("mal:999", self.client.searches)
+
+    def test_unknown_mal_id_falls_back_to_the_name(self):
+        page_id, ids = self.page(ANIKOTO, "date-a-live-ii-abc12", "Date A Live II", [("Saison 1", "/watch/dal2", "tv", 1, 1, 10)])
+        self.db.execute("UPDATE site_pages SET info = ? WHERE id = ?", ('{"mal": 4242}', page_id))
+        rc.recognize_page(self.db, self.client, page_id, NOW)
+        self.assertIn("mal:4242", self.client.searches)
+        self.assertNotEqual(self.state(ids["Saison 1"])[1], "error")
 
     def state(self, season_id):
         row = self.db.one("SELECT media_id, match_state, episode_offset FROM site_seasons WHERE id = ?", (season_id,))

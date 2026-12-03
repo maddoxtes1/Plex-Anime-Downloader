@@ -125,6 +125,21 @@ def cached_search(db: Database, client: AniListClient, text: str) -> list[int]:
     return ids
 
 
+def cached_mal(db: Database, client: AniListClient, mal_id: int) -> int | None:
+    """Fiche AniList (id) d'un id MyAnimeList, en cache comme les recherches (clé `mal:<id>`)."""
+    key = f"mal:{int(mal_id)}"
+    row = db.one("SELECT result_ids, fetched_at FROM anilist_searches WHERE query = ?", (key,))
+    if row is not None and time.time() - row["fetched_at"] < SEARCH_CACHE_TTL:
+        ids = json.loads(row["result_ids"])
+        return ids[0] if ids else None
+    media = client.media_by_mal(int(mal_id))
+    ids = [save_media(db, media)] if media else []
+    db.execute("INSERT INTO anilist_searches (query, result_ids, fetched_at) VALUES (?, ?, ?) "
+               "ON CONFLICT(query) DO UPDATE SET result_ids = excluded.result_ids, fetched_at = excluded.fetched_at",
+               (key, json.dumps(ids), int(time.time())))
+    return ids[0] if ids else None
+
+
 def best_title(media) -> str | None:
     return media["title_english"] or media["title_romaji"] or media["title_native"]
 

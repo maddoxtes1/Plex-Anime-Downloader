@@ -41,12 +41,13 @@ query ($search: String!) {{
 }}
 """
     media = f"query ($id: Int!) {{ Media(id: $id, type: ANIME) {{ {fields} }} }}"
+    by_mal = f"query ($idMal: Int!) {{ Media(idMal: $idMal, type: ANIME) {{ {fields} }} }}"
     batch = f"""
 query ($ids: [Int]) {{
   Page(perPage: 50) {{ media(id_in: $ids, type: ANIME) {{ {fields} }} }}
 }}
 """
-    return search, media, batch
+    return search, media, batch, by_mal
 
 
 def flat(media: dict) -> dict:
@@ -73,7 +74,7 @@ class AniListClient:
 
     def __init__(self, session: requests.Session | None = None, min_interval: float = MIN_INTERVAL,
                  sleep=time.sleep):
-        self.search_query, self.media_query, self.batch_query = queries(self.fields)
+        self.search_query, self.media_query, self.batch_query, self.mal_query = queries(self.fields)
         self.session = session or requests.Session()
         self.session.headers.update({"Content-Type": "application/json", "Accept": "application/json"})
         self.min_interval = min_interval
@@ -113,6 +114,10 @@ class AniListClient:
 
     def media(self, anilist_id: int) -> dict | None:
         return self._post(self.media_query, {"id": anilist_id}).get("Media")
+
+    def media_by_mal(self, mal_id: int) -> dict | None:
+        """Fiche AniList d'après l'id MyAnimeList (Anikoto le donne pour chaque fiche)."""
+        return self._post(self.mal_query, {"idMal": mal_id}).get("Media")
 
     def media_batch(self, ids: list[int]) -> list[dict]:
         return ((self._post(self.batch_query, {"ids": ids}).get("Page") or {}).get("media")) or []
