@@ -80,12 +80,31 @@ class FlaresolverrClient:
         except (requests.RequestException, ValueError):
             return False
 
-    def get(self, url: str, timeout_ms: int | None = None) -> FlaresolverrResponse:
+    def create_session(self, name: str) -> None:
+        """Session Flaresolverr : un navigateur gardé ouvert, ses cookies (cf_clearance) aussi. Les
+        pages suivantes ne repassent pas le défi Cloudflare. Déjà existante : rien à faire."""
+        try:
+            data = self.session.post(f"{self.base_url}/v1", json={"cmd": "sessions.create", "session": name},
+                                     timeout=(5, 90)).json()
+        except requests.RequestException as exc:
+            raise EgressError("egress.unreachable", str(exc)) from exc
+        except ValueError as exc:
+            raise EgressError("egress.bad_response") from exc
+        if data.get("status") != "ok" and "exist" not in str(data.get("message", "")).lower():
+            raise EgressError("egress.solver_error", str(data.get("message", ""))[:200])
+
+    def get(self, url: str, timeout_ms: int | None = None, session: str | None = None,
+            session_ttl_minutes: int | None = None) -> FlaresolverrResponse:
         timeout_ms = timeout_ms or self.timeout_ms
+        payload = {"cmd": "request.get", "url": url, "maxTimeout": timeout_ms}
+        if session:
+            payload["session"] = session
+            if session_ttl_minutes:
+                payload["session_ttl_minutes"] = session_ttl_minutes
         try:
             response = self.session.post(
                 f"{self.base_url}/v1",
-                json={"cmd": "request.get", "url": url, "maxTimeout": timeout_ms},
+                json=payload,
                 timeout=(5, timeout_ms / 1000 + 15),
             )
             data = response.json()

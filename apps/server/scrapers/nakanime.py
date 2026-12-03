@@ -45,6 +45,8 @@ PLAYERS_TTL = 3 * 24 * 3600                       # lecteurs d'un épisode gard�
 EMPTY_TTL = 3600                                  # épisode sans lecteur : redemandé plus tôt
 CACHE_MAX = 200_000
 PAGE_RETRIES = 3
+SOLVER_SESSION = "pad-nakanime"                   # session Flaresolverr gardée entre les pages
+SOLVER_SESSION_TTL = 60                           # minutes : navigateur renouvelé de temps en temps
 RETRY_WAIT = 10                                   # secondes, ×1 puis ×2 entre deux essais
 SITEMAP_TTL = 30 * 60
 
@@ -151,12 +153,19 @@ class NakanimeSeasonRef(SeasonRef):
     episodes: tuple = ()           # ((numéro, titre), …) dans l'ordre du site
 
 
-def parse_series(page: str, key: str) -> SeriesDetails:
-    """Page d'épisode -> l'anime et ses saisons (lues dans `episode-picker-data`)."""
+def parse_series(page: str, key: str, path: str = "") -> SeriesDetails:
+    """Page d'épisode -> l'anime et ses saisons (lues dans `episode-picker-data`). Un film n'a pas
+    cette liste : une seule saison d'un épisode, celui de la page. Page illisible : NotFoundError
+    (l'anime est sauté, le crawler continue)."""
     picker = _script_json(page, "episode-picker-data")
-    if not isinstance(picker, dict) or not isinstance(picker.get("seasons"), list):
-        raise FetchError("Nakanime : page d'épisode sans liste des saisons")
     side = _script_json(page, "episode-sidebar-data") or {}
+    if not isinstance(picker, dict) or not isinstance(picker.get("seasons"), list):
+        current = _EPISODE_URL.search(path or "")
+        if not side or current is None:
+            raise NotFoundError(f"Nakanime : anime {key}, page d'épisode illisible")
+        picker = {"animeId": int(current.group(1)), "seasons": [
+            {"number": int(current.group(2)), "name": "Film" if side.get("isSingleEpisode") else "",
+             "episodes": [{"number": int(current.group(3)), "title": str(side.get("title") or "")}]}]}
     anime_id = int(picker.get("animeId") or key)
     fmt = str(side.get("formatLabel") or "").strip().lower()
     base = "film" if fmt == "film" or side.get("isSingleEpisode") else "ova" if fmt in ("oav", "ova") else "tv"
@@ -228,6 +237,7 @@ def build_lang_page(season: NakanimeSeasonRef, lang: str,
 # --- Cache des lecteurs (entre deux tours : une page Flaresolverr par épisode coûte cher) ----
 
 _players: dict[tuple, tuple[float, dict]] = {}
+_solver_sessions: set[str] = set()                # sorties Flaresolverr où la session existe
 _sitemaps: dict[str, tuple[float, object]] = {}
 _lock = threading.Lock()
 
@@ -236,6 +246,7 @@ def clear_cache() -> None:
     with _lock:
         _players.clear()
         _sitemaps.clear()
+        _solver_sessions.clear()
 
 
 def _cached_players(key: tuple, now: float):
@@ -283,12 +294,15 @@ class NakanimeSource(Source):
         for attempt in range(1, PAGE_RETRIES + 1):
             self.pacer.wait()
             try:
-                result = self.fetcher.client.get(url)
+                result = self._solver_get(url)
                 body = _check_response(result.status, result.body, None, url)
                 break
             except EgressError as exc:
                 if exc.key != "egress.solver_error":
                     raise FetchError(exc.key) from exc
+                if "session" in exc.detail.lower():              # Flaresolverr redémarré : session perdue
+                    with _lock:
+                        _solver_sessions.discard(self.fetcher.client.base_url)
                 error = BlockedError(f"Flaresolverr : {exc.detail}")
             except BlockedError as exc:
                 error = exc
@@ -307,6 +321,18 @@ class NakanimeSource(Source):
         if result.user_agent:
             self.session.headers["User-Agent"] = result.user_agent
         return body
+
+    def _solver_get(self, url: str):
+        """Par la session Flaresolverr de Nakanime (créée au besoin) : le défi Cloudflare n'est passé
+        qu'une fois, les pages suivantes répondent en 1–2 s au lieu de 10–30 s."""
+        client = self.fetcher.client
+        with _lock:
+            ready = client.base_url in _solver_sessions
+        if not ready:
+            client.create_session(SOLVER_SESSION)
+            with _lock:
+                _solver_sessions.add(client.base_url)
+        return client.get(url, session=SOLVER_SESSION, session_ttl_minutes=SOLVER_SESSION_TTL)
 
     def api_post(self, path: str, payload: dict, referer: str):
         self.pacer.wait()
@@ -375,7 +401,7 @@ class NakanimeSource(Source):
             if path is None:
                 raise
             page = self.page(path)
-        details = parse_series(page, item.key)
+        details = parse_series(page, item.key, path)
         found = _EPISODE_URL.search(path)
         current = episode_id(page)
         if found and current:

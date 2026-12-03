@@ -64,12 +64,21 @@ SOURCES = [
 class FakeClient:
     """Flaresolverr factice : une page par URL, avec des cookies comme le vrai."""
 
+    base_url = "http://flaresolverr:8191"
+
     def __init__(self, pages):
         self.pages = pages
         self.calls = []
+        self.sessions = []
+        self.used = set()
 
-    def get(self, url, timeout_ms=None):
+    def create_session(self, name):
+        self.sessions.append(name)
+
+    def get(self, url, timeout_ms=None, session=None, session_ttl_minutes=None):
         self.calls.append(url)
+        if session is not None:
+            self.used.add(session)
         if url not in self.pages:
             return FlaresolverrResponse(404, url, "not found", [], "")
         return FlaresolverrResponse(200, url, self.pages[url],
@@ -147,8 +156,17 @@ class ParserTests(unittest.TestCase):
         self.assertEqual([(s.label, s.kind) for s in details.seasons], [("Film 1", "film")])
 
     def test_page_without_picker(self):
-        with self.assertRaises(FetchError):
-            nk.parse_series("<html>Just a moment</html>", "1")
+        from apps.server.scrapers.base import NotFoundError
+        with self.assertRaises(NotFoundError):                    # sauté, ne bloque pas le crawler
+            nk.parse_series("<html>Just a moment</html>", "1", "/anime/1/season/1/episode/1")
+
+    def test_film_page_without_picker(self):
+        film = dict(SIDEBAR, title="5 centimètres par seconde", formatLabel="Film", isSingleEpisode=True)
+        page = (f'<main data-episode-id="77"><script id="episode-sidebar-data" type="application/json">'
+                f'{json.dumps(film)}</script></main>')
+        details = nk.parse_series(page, "12", "/anime/12/season/1/episode/1")
+        self.assertEqual([(s.label, s.kind, s.episodes) for s in details.seasons],
+                         [("Film 1", "film", ((1, "5 centimètres par seconde"),))])
 
     def test_players(self):
         players = nk.parse_players(SOURCES)
@@ -216,6 +234,28 @@ class SourceTests(unittest.TestCase):
         self.assertEqual(len(self.session.cookies), 1)            # remplacés à chaque page, pas empilés
         self.assertEqual(self.session.headers["User-Agent"], "Mozilla/5.0 Flaresolverr")
 
+    def test_pages_share_one_solver_session(self):
+        self.source.series(CatalogItem("1326", "x", "/anime/1326/x"))
+        self.source.page("/anime/1326/season/1/episode/2")
+        self.assertEqual(self.client.sessions, ["pad-nakanime"])     # créée une seule fois
+        self.assertEqual(self.client.used, {"pad-nakanime"})
+        nk.NakanimeSource("https://nakanime.tv", FlaresolverrFetcher(self.client), session=self.session,
+                          sleep=lambda s: None).page("/anime/1326/season/1/episode/3")
+        self.assertEqual(self.client.sessions, ["pad-nakanime"])     # gardée entre deux instances
+
+    def test_lost_session_is_recreated(self):
+        from apps.server.core.egress import EgressError
+        real_get, fails = self.client.get, [1]
+
+        def lost(url, timeout_ms=None, **kw):
+            if fails[0]:
+                fails[0] -= 1
+                raise EgressError("egress.solver_error", "This session does not exist.")
+            return real_get(url, **kw)
+        self.client.get = lost
+        self.source.page("/anime/1326/season/1/episode/2")
+        self.assertEqual(self.client.sessions, ["pad-nakanime", "pad-nakanime"])
+
     def test_first_episode_fallback(self):
         details = self.source.series(CatalogItem("9", "x", "/anime/9/special"))
         self.assertEqual([(s.label, s.kind) for s in details.seasons], [("Spécial 0", "special")])
@@ -239,7 +279,7 @@ class SourceTests(unittest.TestCase):
         from apps.server.scrapers.base import BlockedError
         real_get, fails = self.client.get, [2]
 
-        def flaky(url, timeout_ms=None):
+        def flaky(url, timeout_ms=None, **_):
             if fails[0]:
                 fails[0] -= 1
                 raise EgressError("egress.solver_error", "Timeout after 60.0 seconds")
