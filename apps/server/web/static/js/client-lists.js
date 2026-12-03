@@ -172,11 +172,22 @@
   }
 
   async function requests(state) {
-    const list = state.raw.requests || [];
-    await loadMeta([], list.map((r) => r.franchise_id), list.map((r) => r.media_id));
     const decide = can(state, "manage_queue");
+    // Sans le droit de décider, je ne vois que mes demandes (et je peux les annuler).
+    const list = (state.raw.requests || []).filter((r) => decide || r.user_id === myId);
+    await loadMeta([], list.map((r) => r.franchise_id), list.map((r) => r.media_id));
     return list.map((r) => {
       let side;
+      const cancel = () => {
+        const b = el("button", "link small cl-remove", t("requests.cancel"));
+        b.type = "button";
+        b.addEventListener("click", () => {
+          if (window.confirm(t("requests.cancel_confirm").replace("{title}", r.title || ""))) {
+            act("request.cancel", { id: r.id });
+          }
+        });
+        return b;
+      };
       if (decide) {
         side = el("div", "cl-decide");
         const yes = el("button", "primary", t("requests.approve"));
@@ -185,8 +196,10 @@
         yes.addEventListener("click", () => act("request.approve", { id: r.id }));
         no.addEventListener("click", () => act("request.refuse", { id: r.id }));
         side.append(yes, no);
+        if (r.user_id === myId) side.append(cancel());
       } else {
-        side = el("span", "cl-pill", t("cl.pending"));
+        side = el("div", "cl-side-stack");
+        side.append(el("span", "cl-pill", t("cl.pending")), cancel());
       }
       return row({ franchiseId: r.franchise_id, title: r.title, when: date(r.created_at),
                    who: t("cl.requested_by").replace("{name}", r.username), what: scope(r), side });

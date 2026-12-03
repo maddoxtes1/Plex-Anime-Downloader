@@ -10,12 +10,25 @@
   if (!S || !side) return;
   const myId = parseInt(document.body.dataset.userId, 10);
 
+  // Les entrées marquées data-need sont cachées par défaut (pas de flash) et montrées si j'ai un des
+  // droits listés (« a b c » = l'un des trois). La page ouverte sans le droit est remplacée par un
+  // message : le serveur ne connaît pas les permissions (elles sont dans la copie chiffrée).
+  const main = document.querySelector("[data-client-main]");
+  const denied = document.querySelector("[data-client-denied]");
+
   function apply(state) {
     const me = (state.raw.members || []).find((m) => m.user_id === myId);
     if (me) {
-      const can = (perm) => me.role === "owner" || Boolean(me.permissions && me.permissions[perm])
+      const has = (perm) => me.role === "owner" || Boolean(me.permissions && me.permissions[perm])
         || (perm === "manage_queue" && Boolean(me.permissions && me.permissions.manage_client));
+      const can = (need) => need.split(/\s+/).some(has);
       side.querySelectorAll("[data-need]").forEach((el) => { el.hidden = !can(el.dataset.need); });
+      const current = side.querySelector('[aria-current="page"][data-need]');
+      if (current && main && denied) {
+        const blocked = !can(current.dataset.need);
+        denied.hidden = !blocked;
+        Array.from(main.children).forEach((child) => { if (child !== denied) child.hidden = blocked; });
+      }
     }
     const lib = state.raw.library;
     const waiting = lib ? lib.items.filter((i) => i.status === "review" || i.status === "not_found").length : 0;

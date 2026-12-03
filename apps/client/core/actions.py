@@ -26,6 +26,7 @@ PERMISSIONS = {
     "job.retry": ("manage_queue",),
     "request.approve": ("manage_queue",),
     "request.refuse": ("manage_queue",),
+    "request.cancel": ("request", "auto_approve", "manage_queue"),   # la sienne seulement, sauf manage_queue
     "config.set": ("manage_client",),
     "invite.create": ("manage_client",),
     "invite.revoke": ("manage_client",),
@@ -238,6 +239,10 @@ def _request_refuse(db: Database, data: dict, member: dict, config: dict) -> Non
     members_mod.decide_request(db, member, data.get("id"), approve=False)
 
 
+def _request_cancel(db: Database, data: dict, member: dict, config: dict) -> None:
+    members_mod.cancel_request(db, member, data.get("id"))
+
+
 def _invite_create(db: Database, data: dict, member: dict, config: dict) -> None:
     members_mod.create_invite(db, member, data)
 
@@ -255,7 +260,7 @@ def _library(fn):
 
 APPLY = {"watchlist.add": _watchlist_add, "watchlist.remove": _watchlist_remove, "job.retry": _job_retry,
          "config.set": _config_set,
-         "request.approve": _request_approve, "request.refuse": _request_refuse,
+         "request.approve": _request_approve, "request.refuse": _request_refuse, "request.cancel": _request_cancel,
          "invite.create": _invite_create,
          "invite.revoke": lambda db, d, m, c: members_mod.revoke_invite(db, d.get("id")),
          "member.set": lambda db, d, m, c: members_mod.set_permissions(db, m, d.get("user_id"), d.get("permissions")),

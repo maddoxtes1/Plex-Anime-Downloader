@@ -1052,5 +1052,10 @@
   "welcome.respect.title": "Un espace partagé",
   "welcome.respect.text": "Le serveur et ses connexions sont partagés avec les autres membres : utilise-le raisonnablement, ne partage pas ton compte ni tes liens d'invitation publiquement.",
   "welcome.foot": "En continuant, tu confirmes avoir lu et compris ces points. Ce message n'apparaît qu'une seule fois.",
-  "welcome.ok": "Je comprends"
+  "welcome.ok": "Je comprends",
+  "requests.cancel": "Annuler la demande",
+  "requests.cancel_confirm": "Annuler ta demande pour « {title} » ?",
+  "request.not_yours": "Tu ne peux annuler que tes propres demandes.",
+  "cl.denied.title": "Tu n'as pas accès à cette section",
+  "cl.denied.text": "Le propriétaire de ce client ne t'a pas donné ce droit. Demande-lui si tu en as besoin."
 }

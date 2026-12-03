@@ -157,6 +157,20 @@ def decide_request(db: Database, actor: dict, request_id, approve: bool):
     return dict(row)
 
 
+def cancel_request(db: Database, actor: dict, request_id) -> dict:
+    """Retirer une demande en attente : la sienne, ou n'importe laquelle avec « gérer la file »."""
+    if not isinstance(request_id, int):
+        raise MemberError("request.unknown")
+    row = db.one("SELECT * FROM requests WHERE id = ? AND status = 'pending'", (request_id,))
+    if row is None:
+        raise MemberError("request.unknown")
+    if row["user_id"] != actor["user_id"] and not permissions_of(actor).get("manage_queue"):
+        raise MemberError("request.not_yours")
+    db.execute("DELETE FROM requests WHERE id = ?", (request_id,))
+    log.info("Demande %s annulée par %s.", request_id, actor.get("username"))
+    return dict(row)
+
+
 # --- Ce qui part au serveur et dans la copie chiffrée --------------------------------------------
 
 def public_list(db: Database) -> list[dict]:

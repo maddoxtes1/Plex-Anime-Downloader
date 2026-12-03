@@ -353,6 +353,21 @@ class JobsEndToEndTest(ClientServerTest):
             envelope = crypto.make_envelope(seed, friend_id, cid, action, data)
             denied = friend.post(f"{self.base}/api/v1/clients/{cid}/action", json={"envelope": envelope})
             self.assertEqual(denied.json()["error"], "action.forbidden")
+        # Il peut annuler SA demande (une 2e, la 1re reste pour la suite) ; pas celle d'un autre.
+        envelope = crypto.make_envelope(seed, friend_id, cid, "watchlist.add",
+                                        {"franchise_id": self.franchise, "media_id": 2, "lang": "vostfr",
+                                         "mode": "once", "title": "Fool Night 2", "library_folder": ""})
+        self.assertEqual(friend.post(f"{self.base}/api/v1/clients/{cid}/action", json={"envelope": envelope}).json(),
+                         {"ok": True, "info": "request.pending"})
+        second = self.client_db.one("SELECT id FROM requests WHERE status = 'pending' AND media_id = 2")["id"]
+        from apps.client.core import members as members_mod
+        with self.assertRaises(members_mod.MemberError) as caught:
+            members_mod.cancel_request(self.client_db, {"user_id": 999, "role": "member", "permissions": '{"request": true}'},
+                                       second)
+        self.assertEqual(caught.exception.key, "request.not_yours")
+        envelope = crypto.make_envelope(seed, friend_id, cid, "request.cancel", {"id": second})
+        self.assertEqual(friend.post(f"{self.base}/api/v1/clients/{cid}/action", json={"envelope": envelope}).status_code, 200)
+        self.assertIsNone(self.client_db.one("SELECT id FROM requests WHERE id = ?", (second,)))
         # La copie chiffrée est lisible par l'ami et montre la demande au propriétaire.
         self.assertTrue(wait_for(lambda: len((self.snapshot() or {}).get("requests", [])) == 1, 10))
         data = friend.get(f"{self.base}/api/v1/clients/{cid}/snapshot").json()

@@ -1232,3 +1232,8 @@ a.ad-todo:hover { background: rgb(127 127 127 / .1); }
 .welcome-points p { margin: 0; line-height: 1.55; }
 .welcome form { display: flex; justify-content: flex-end; }
 .welcome-ok { min-width: 12rem; font-size: 1.05rem; padding: .7rem 1.4rem; }
+
+.cl-denied { display: grid; gap: .6rem; justify-items: start; padding: 2rem 1.4rem; border-radius: 16px;
+  background: var(--surface); border: 1px solid var(--border); }
+.cl-denied h2 { margin: 0; font-size: 1.2rem; }
+.cl-denied p { margin: 0; }
