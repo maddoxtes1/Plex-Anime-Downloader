@@ -47,11 +47,13 @@ class AuthTest(unittest.TestCase):
     def post(self, url, body, headers=HEADERS):
         return self.http.post(url, json=body, headers=headers, base_url=f"http://{HOST}")
 
-    def setup_admin(self, username="maddox"):
+    def setup_admin(self, username="maddox", accept=True):
         seed, body = make_identity(username)
         body["setup_code"] = "test-code-0000"  # insensible à la casse
         response = self.post("/api/v1/auth/setup", body)
         self.assertEqual(response.status_code, 201, response.get_json())
+        if accept:
+            self.post("/welcome", {})                      # « Je comprends » (avertissement des nouveaux comptes)
         return seed
 
     def login(self, username, seed):
@@ -85,6 +87,21 @@ class AuthTest(unittest.TestCase):
         self.setup_admin()
         columns = {r["name"] for r in self.app.config["DB"].all("PRAGMA table_info(users)")}
         self.assertFalse({"password", "password_hash"} & columns)
+
+    def test_new_account_sees_the_notice_once(self):
+        self.setup_admin(accept=False)
+        response = self.http.get("/catalogue")
+        self.assertEqual((response.status_code, response.headers["Location"]), (302, "/welcome"))
+        self.assertEqual(self.http.get("/admin").headers["Location"], "/welcome")
+        page = self.http.get("/welcome").get_data(as_text=True)
+        self.assertIn("Je comprends", page)
+        self.assertIn("rapporter de l'argent", page.replace("&#39;", "'"))
+        self.assertEqual(self.http.get("/static/css/app.css").status_code, 200)        # pas bloqué
+        response = self.post("/welcome", {})
+        self.assertEqual((response.status_code, response.headers["Location"]), (302, "/catalogue"))
+        self.assertEqual(self.http.get("/catalogue").status_code, 200)
+        self.assertEqual(self.http.get("/welcome").headers["Location"], "/catalogue")   # une seule fois
+        self.assertIsNotNone(self.app.config["DB"].one("SELECT notice_accepted_at FROM users")["notice_accepted_at"])
 
     def test_login_flow(self):
         seed = self.setup_admin()

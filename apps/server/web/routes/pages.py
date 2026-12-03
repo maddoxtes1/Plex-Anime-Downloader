@@ -251,6 +251,23 @@ def claim(client_id: int):
                            js_messages=JS_MESSAGE_PREFIXES + ("claim.",))
 
 
+@bp.get("/welcome")
+@login_required
+def welcome():
+    """Avertissement montré une fois à chaque nouveau compte, avant le reste du site."""
+    if g.user["notice_accepted_at"]:
+        return redirect(url_for("pages.catalogue"))
+    return render_template("welcome.html")
+
+
+@bp.post("/welcome")
+@login_required
+def welcome_accept():
+    current_app.config["DB"].execute("UPDATE users SET notice_accepted_at = ? WHERE id = ? AND notice_accepted_at IS NULL",
+                                     (int(time.time()), g.user["id"]))
+    return redirect(url_for("pages.catalogue"))
+
+
 @bp.get("/account")
 @login_required
 def account():

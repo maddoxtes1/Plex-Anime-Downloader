@@ -1040,5 +1040,17 @@
   "source.anikoto": "Anikoto",
   "ad.rc.src.anikoto": "Anikoto",
   "lang.vosten": "VOSTEN",
-  "lang.vastfr": "VASTFR"
+  "lang.vastfr": "VASTFR",
+  "welcome.title": "Avant de commencer",
+  "welcome.lead": "Bienvenue {name} ! Ton compte est créé. Prends une minute pour lire ceci : c'est ce qui fait que cette application existe et reste ce qu'elle est.",
+  "welcome.money.title": "Un projet perso, pas un commerce",
+  "welcome.money.text": "Cette application n'a pas été créée pour rapporter de l'argent. Rien n'y est vendu : pas d'abonnement, pas de publicité, pas de dons obligatoires, et aucune donnée n'est revendue. Personne ne doit te faire payer pour y avoir accès.",
+  "welcome.selfhost.title": "Pour ta médiathèque à toi",
+  "welcome.selfhost.text": "Elle sert à remplir ta propre médiathèque, sur ton propre serveur (Plex, Jellyfin ou une autre solution auto-hébergée), pour toi et tes proches. Elle n'a pas été créée pour diffuser le contenu ailleurs : pas de remise en ligne sur des sites de streaming, des réseaux sociaux, des plateformes de partage ou des serveurs publics.",
+  "welcome.content.title": "D'où vient le contenu",
+  "welcome.content.text": "Les vidéos viennent de sites tiers ; l'application ne les héberge pas et ne fait que les récupérer pour ton serveur. Tu restes responsable de ce que tu télécharges et de l'usage que tu en fais, selon les lois de ton pays (notamment le droit d'auteur). Si une œuvre te plaît, soutiens ses créateurs quand tu le peux.",
+  "welcome.respect.title": "Un espace partagé",
+  "welcome.respect.text": "Le serveur et ses connexions sont partagés avec les autres membres : utilise-le raisonnablement, ne partage pas ton compte ni tes liens d'invitation publiquement.",
+  "welcome.foot": "En continuant, tu confirmes avoir lu et compris ces points. Ce message n'apparaît qu'une seule fois.",
+  "welcome.ok": "Je comprends"
 }

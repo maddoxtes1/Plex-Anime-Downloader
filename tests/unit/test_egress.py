@@ -155,6 +155,7 @@ class AdminPagesTest(unittest.TestCase):
         body["setup_code"] = "TEST-CODE-0000"
         self.assertEqual(self.http.post("/api/v1/auth/setup", json=body, headers=HEADERS,
                                         base_url=f"http://{HOST}").status_code, 201)
+        self.http.post("/welcome", headers=HEADERS, base_url=f"http://{HOST}")
 
     def tearDown(self):
         self.tmp.cleanup()

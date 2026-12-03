@@ -301,6 +301,7 @@ class CataloguePagesTest(unittest.TestCase):
         _, body = make_identity("admin1")
         body["setup_code"] = "TEST-CODE-0000"
         self.http.post("/api/v1/auth/setup", json=body, headers=HEADERS, base_url=f"http://{HOST}")
+        self.http.post("/welcome", headers=HEADERS, base_url=f"http://{HOST}")
         db = self.app.config["DB"]
         crawler_id = db.one("SELECT c.id FROM crawlers c JOIN sources s ON s.id = c.source_id WHERE c.kind = 'catalog' AND s.name = 'anime-sama'")["id"]
         egress_id = eg.add_egress(db, "direct", "http://flaresolverr:8191")

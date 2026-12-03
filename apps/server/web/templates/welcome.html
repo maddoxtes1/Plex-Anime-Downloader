@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}{{ t("welcome.title") }}{% endblock %}
+{% block content %}
+<section class="welcome">
+  <div class="welcome-card">
+    <span class="welcome-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 8v5M12 16.5v.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
+    <h1>{{ t("welcome.title") }}</h1>
+    <p class="welcome-lead">{{ t("welcome.lead", name=g.user.username) }}</p>
+    <div class="welcome-points">
+      <div><h2>{{ t("welcome.money.title") }}</h2><p>{{ t("welcome.money.text") }}</p></div>
+      <div><h2>{{ t("welcome.selfhost.title") }}</h2><p>{{ t("welcome.selfhost.text") }}</p></div>
+      <div><h2>{{ t("welcome.content.title") }}</h2><p>{{ t("welcome.content.text") }}</p></div>
+      <div><h2>{{ t("welcome.respect.title") }}</h2><p>{{ t("welcome.respect.text") }}</p></div>
+    </div>
+    <p class="muted small">{{ t("welcome.foot") }}</p>
+    <form method="post" action="{{ url_for('pages.welcome_accept') }}">
+      <button type="submit" class="primary welcome-ok">{{ t("welcome.ok") }}</button>
+    </form>
+  </div>
+</section>
+{% endblock %}

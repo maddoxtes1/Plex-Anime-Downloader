@@ -96,6 +96,7 @@ class JobsEndToEndTest(ClientServerTest):
         self.session.headers["Origin"] = self.base
         response = self.session.post(f"{self.base}/api/v1/clients/{self.connection['client_id']}/claim", json=body)
         self.assertEqual(response.status_code, 200, response.text)
+        self.session.post(f"{self.base}/welcome")              # « Je comprends » (nouveau compte)
         self.user_id = response.json()["client_id"] and db.one("SELECT id FROM users WHERE username = 'maddox'")["id"]
 
     def action(self, data, seed=None, action="watchlist.add"):
@@ -326,6 +327,7 @@ class JobsEndToEndTest(ClientServerTest):
         self.assertIsNone(self.db.one("SELECT id FROM users WHERE username = 'intrus'"))
         response = friend.post(f"{self.base}/api/v1/clients/{cid}/invite", json=dict(body, invite_pk=invite_pk, sig=sig))
         self.assertEqual(response.status_code, 200, response.text)
+        friend.post(f"{self.base}/welcome")
         friend_id = response.json()["user_id"]
         self.assertTrue(wait_for(lambda: self.db.one(
             "SELECT 1 FROM client_members_public WHERE client_id = ? AND user_id = ?", (cid, friend_id)) is not None))

@@ -65,6 +65,7 @@ class PublicLinkPagesTest(unittest.TestCase):
             _, body = make_identity("admin1")
             body["setup_code"] = "TEST-CODE-0000"
             http.post("/api/v1/auth/setup", json=body, headers=HEADERS, base_url=f"http://{HOST}")
+            http.post("/welcome", headers=HEADERS, base_url=f"http://{HOST}")
             set_setting(app.config["DB"], "registration_mode", "public")
             code = clients.public_code(app.config["DB"])
             self.assertIn(f"/link/{code}", http.get("/admin/links").get_data(as_text=True))

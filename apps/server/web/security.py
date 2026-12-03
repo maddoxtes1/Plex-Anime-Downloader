@@ -33,6 +33,10 @@ def _same_origin() -> bool:
     return bool(request.headers.get("HX-Request") or request.headers.get("X-Requested-With"))
 
 
+# Pages permises avant d'avoir lu l'avertissement des nouveaux comptes.
+NOTICE_FREE = {"pages.welcome", "pages.welcome_accept", "pages.logout", "static"}
+
+
 def init_security(app: Flask) -> None:
     @app.before_request
     def _load_user_and_check_origin():
@@ -45,6 +49,11 @@ def init_security(app: Flask) -> None:
                 session.clear()
             else:
                 g.user = user
+                # Nouveau compte : l'avertissement d'abord (une seule fois), quel que soit le chemin
+                # (inscription, invitation, réclamation d'un client, premier admin).
+                if (not user["notice_accepted_at"] and request.method == "GET" and not request.headers.get("HX-Request")
+                        and request.endpoint not in NOTICE_FREE and not request.path.startswith(("/api/", "/static/"))):
+                    return redirect(url_for("pages.welcome"))
         # Toutes les routes qui modifient quelque chose (le WebSocket du client est un GET).
         # /api/v1/pair et /api/v1/client/… : appelés par le client (jeton « Bearer », pas un navigateur,
         # pas de cookie) -> pas de CSRF possible.
