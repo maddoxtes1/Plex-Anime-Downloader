@@ -21,17 +21,26 @@ def claim(db: Database, source_id: int, crawler_id: int, now: int | None = None)
     """Réserve le prochain lien de cette source. Retourne une ligne avec les champs dont les
     résolveurs ont besoin (`link_key`, `jeton`, `season_path`, `source_key`, `host`), ou None."""
     now = int(time.time()) if now is None else now
+    free = "q.next_try_at <= ? AND (q.locked_by IS NULL OR q.locked_at < ?)"
     with db.transaction():
-        row = db.one(
-            "SELECT q.link_key_id FROM resolve_queue q JOIN link_keys lk ON lk.id = q.link_key_id "
-            "JOIN site_langs sl ON sl.id = lk.site_lang_id JOIN site_seasons ss ON ss.id = sl.site_season_id "
-            "JOIN site_pages sp ON sp.id = ss.site_page_id "
-            "WHERE sp.source_id = ? AND q.next_try_at <= ? AND (q.locked_by IS NULL OR q.locked_at < ?) "
-            "ORDER BY q.first_time DESC, "
-            "EXISTS (SELECT 1 FROM client_follows cf JOIN works w ON w.media_id = ss.media_id "
-            "WHERE cf.lang = sl.lang AND (cf.media_id = w.media_id OR cf.franchise_id = w.franchise_id)) DESC, "
-            "q.queued_at, q.link_key_id LIMIT 1",
+        # Deux recherches courtes au lieu d'un tri de toute la file : le premier lien d'un épisode
+        # suivi (partant des suivis, peu nombreux) et le premier de la file (index par source).
+        # Ordre inchangé : jamais résolus d'abord, suivis devant dans chaque groupe, puis l'arrivée.
+        followed = db.one(
+            "SELECT q.link_key_id, q.first_time FROM client_follows cf "
+            "JOIN works w ON (cf.media_id = w.media_id OR cf.franchise_id = w.franchise_id) "
+            "JOIN site_seasons ss ON ss.media_id = w.media_id "
+            "JOIN site_pages sp ON sp.id = ss.site_page_id AND sp.source_id = ? "
+            "JOIN site_langs sl ON sl.site_season_id = ss.id AND sl.lang = cf.lang "
+            "JOIN link_keys lk ON lk.site_lang_id = sl.id JOIN resolve_queue q ON q.link_key_id = lk.id "
+            f"WHERE {free} ORDER BY q.first_time DESC, q.queued_at, q.link_key_id LIMIT 1",
             (source_id, now, now - LOCK_TTL))
+        row = db.one(
+            f"SELECT q.link_key_id, q.first_time FROM resolve_queue q WHERE q.source_id = ? AND {free} "
+            "ORDER BY q.first_time DESC, q.queued_at, q.link_key_id LIMIT 1",
+            (source_id, now, now - LOCK_TTL))
+        if followed is not None and (row is None or followed["first_time"] >= row["first_time"]):
+            row = followed
         if row is None:
             return None
         db.execute("UPDATE resolve_queue SET locked_by = ?, locked_at = ? WHERE link_key_id = ?",
