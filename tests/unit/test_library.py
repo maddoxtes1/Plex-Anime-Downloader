@@ -179,9 +179,15 @@ class LibraryTest(unittest.TestCase):
         self.assertEqual(self.db.one("SELECT status FROM library_items WHERE id = ?", (item,))["status"], "ignored")
         with self.assertRaises(ValueError):
             library.choose(self.db, 12345, 1)
-        for name in ("library.scan", "library.choose", "library.ignore", "library.reset", "library.delete"):
+        for name in ("library.choose", "library.ignore", "library.reset"):          # Approbation
             self.assertIn(name, actions.APPLY)
             self.assertEqual(actions.PERMISSIONS[name], ("manage_client",))
+        for name in ("library.scan", "library.delete"):                             # Bibliothèque
+            self.assertIn(name, actions.APPLY)
+            self.assertEqual(actions.PERMISSIONS[name], ())
+            self.assertFalse(actions._allowed({"role": "member", "user_id": 2, "permissions": json.dumps(
+                {"manage_client": True, "manage_queue": True})}, name))
+            self.assertTrue(actions._allowed({"role": "owner", "user_id": 1, "permissions": "{}"}, name))
 
     def test_manual_split(self):
         """Approbation : tranches d'épisodes -> œuvres du catalogue (version Kai comprise)."""

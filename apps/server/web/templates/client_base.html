@@ -3,6 +3,8 @@
   Pages d'un client : barre de gauche (Téléchargements, Demandes, Historique, Suivis | Bibliothèque,
   Approbation, Membres) + la page. Chaque page dit son onglet dans {% block client_tab %}.
   Les liens marqués data-need sont cachés si la copie chiffrée dit que je n'ai pas ce droit.
+  Téléchargements, Historique : tous. Demandes : demander ou gérer les téléchargements. Suivis : gérer
+  les téléchargements. Approbation, Paramètres : gérer le client. Bibliothèque : propriétaire seulement.
 #}
 {% block content %}
 {% set active = self.client_tab()|trim %}
@@ -24,11 +26,11 @@
     </div>
     <nav class="client-side-nav" aria-label="{{ client.name }}">
       {{ side_link(active, "pages.client_page", "nav.downloads", "downloads", '<path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>') }}
-      {{ side_link(active, "pages.client_requests", "nav.requests", "requests", '<path d="M4 6h16v10H8l-4 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>', need="request auto_approve manage_queue", count="data-requests-count") }}
+      {{ side_link(active, "pages.client_requests", "nav.requests", "requests", '<path d="M4 6h16v10H8l-4 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>', need="request manage_queue", count="data-requests-count") }}
       {{ side_link(active, "pages.client_history", "nav.history", "history", '<circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 8v4l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>') }}
       {{ side_link(active, "pages.client_follows", "nav.follows", "follows", '<path d="M12 20s-7-4.5-7-10a4 4 0 017-2.5A4 4 0 0119 10c0 5.5-7 10-7 10z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>', need="manage_queue") }}
       <hr data-need="manage_client"{{ hide }}>
-      {{ side_link(active, "pages.client_library", "nav.library", "library", '<path d="M5 4v16M10 4v16M15 5l4 15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>', need="manage_client") }}
+      {{ side_link(active, "pages.client_library", "nav.library", "library", '<path d="M5 4v16M10 4v16M15 5l4 15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>', need="owner") }}
       {{ side_link(active, "pages.client_approval", "nav.approval", "approval", '<path d="M5 12l4 4 10-10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>', need="manage_client", count="data-approval-count") }}
       <hr data-need="manage_client"{{ hide }}>
       {{ side_link(active, "pages.client_settings", "nav.settings", "settings", '<path d="M4 7h10M18 7h2M4 17h4M12 17h8M14 5v4M8 15v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>', need="manage_client") }}

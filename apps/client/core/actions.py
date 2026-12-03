@@ -32,11 +32,11 @@ PERMISSIONS = {
     "invite.revoke": ("manage_client",),
     "member.set": ("manage_client",),
     "member.remove": ("manage_client",),     # ou soi-même (quitter le client)
-    "library.scan": ("manage_client",),      # D55 : animes déjà présents dans les bibliothèques
+    "library.scan": (),                      # D55 ; page Bibliothèque : propriétaire seulement
     "library.choose": ("manage_client",),
     "library.ignore": ("manage_client",),
     "library.reset": ("manage_client",),
-    "library.delete": ("manage_client",),
+    "library.delete": (),                    # propriétaire seulement (fichiers du disque)
     "library.map": ("manage_client",),         # page Approbation : tranches d'épisodes -> œuvres du catalogue      # supprimer une série / saison / des épisodes du disque
 }
 

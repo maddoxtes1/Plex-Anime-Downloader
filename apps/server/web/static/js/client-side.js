@@ -28,8 +28,8 @@
   function apply(state) {
     const me = (state.raw.members || []).find((m) => m.user_id === myId);
     if (me) {
-      const has = (perm) => me.role === "owner" || Boolean(me.permissions && me.permissions[perm])
-        || (perm === "manage_queue" && Boolean(me.permissions && me.permissions.manage_client));
+      // « owner » : seulement le propriétaire (Bibliothèque). Chaque droit compte pour lui seul.
+      const has = (perm) => me.role === "owner" || (perm !== "owner" && Boolean(me.permissions && me.permissions[perm]));
       const can = (need) => need.split(/\s+/).some(has);
       side.querySelectorAll("[data-need]").forEach((el) => { el.hidden = !can(el.dataset.need); });
       const current = side.querySelector('[aria-current="page"][data-need]');
