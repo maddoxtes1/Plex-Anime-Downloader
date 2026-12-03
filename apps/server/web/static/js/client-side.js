@@ -56,5 +56,7 @@
 
   S.onChange(apply);
   S.get();
+  // Le propriétaire peut changer mes droits pendant que la page est ouverte : relu toutes les 30 s.
+  setInterval(() => { if (!document.hidden) S.refresh(); }, 30000);
   }
 })();

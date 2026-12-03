@@ -23,8 +23,9 @@
   const LIVE = { queued: "…", running: "⟳", waiting_links: "⏸", failed: "!" };
 
   function wanted() {
+    // [data-client-side] : toute page d'un client (sa barre dépend des permissions de la copie).
     return document.querySelector("[data-episode-id], [data-franchise-id], #add-dialog, [data-client-page], "
-                                  + "[data-requests-count]") !== null;
+                                  + "[data-requests-count], [data-client-side]") !== null;
   }
 
   function openSealed(sealed, boxSk) {
