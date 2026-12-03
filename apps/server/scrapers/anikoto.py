@@ -18,12 +18,14 @@ DUB (audio anglais) -> « va » (sans sous-titres) et « vastfr » (sous-titres 
 """
 from __future__ import annotations
 
+import datetime as dt
 import html
 import json
 import re
 import threading
 import time
 from dataclasses import dataclass
+from zoneinfo import ZoneInfo
 
 import requests
 
@@ -146,6 +148,40 @@ def build_lang_page(season: AnikotoSeasonRef, lang: str, episodes: list[EpisodeR
                           episodes=pages)
 
 
+# --- Planning ----------------------------------------------------------------------------
+# `/ajax/schedule/page?tz=0` : la semaine (lundi -> dimanche) avec le début de chaque jour
+# (`.sc-day[data-time]`, minuit UTC avec tz=0) ; `/ajax/schedule/date?tz=0&time=<jour>` : les sorties du
+# jour, `<a href="/watch/<slug>/ep-<n>?type=sub|dub"><div class="time">HH:MM</div>` (heure UTC).
+PLANNING_TZ = ZoneInfo("Europe/Paris")            # jour de la semaine compté comme les autres sources
+
+
+def parse_schedule_days(fragment: str) -> list[int]:
+    return [int(t) for t in re.findall(r'class="sc-day[^"]*"\s+data-time="(\d+)"', fragment or "")]
+
+
+def parse_schedule_day(fragment: str, day_start: int) -> list[PlanningItem]:
+    items: list[PlanningItem] = []
+    seen = set()
+    for block in re.findall(r'<a\b[^>]*class="item"[^>]*>.*?</a>', fragment or "", re.S):
+        link = re.search(r'href="[^"]*/watch/([a-z0-9][a-z0-9\-]*)/ep-(\d+)\?type=(sub|dub)"', block, re.I)
+        clock = re.search(r'class="time"[^>]*>\s*(\d{1,2}):(\d{2})', block)
+        if not link or not clock:
+            continue
+        slug, episode, site_type = link.group(1).lower(), int(link.group(2)), link.group(3).lower()
+        name = re.search(r'class="title[^"]*"[^>]*>(.*?)</div>', block, re.S)
+        title = " ".join(html.unescape(re.sub(r"<[^>]+>", " ", name.group(1))).split()) if name else slug
+        release = day_start + int(clock.group(1)) * 3600 + int(clock.group(2)) * 60
+        weekday = dt.datetime.fromtimestamp(release, PLANNING_TZ).weekday()
+        for lang, (version_type, _) in VERSIONS.items():
+            if version_type != site_type or (slug, episode, lang) in seen:
+                continue
+            seen.add((slug, episode, lang))
+            items.append(PlanningItem(weekday=weekday, key=slug, title=title,
+                                      season_path=f"/watch/{slug}?lang={lang}", lang=lang, release_ts=release,
+                                      season_label="S1", episode=episode))
+    return items
+
+
 # --- Source ------------------------------------------------------------------------------
 
 _sitemaps: dict[str, tuple[float, object]] = {}
@@ -216,4 +252,9 @@ class AnikotoSource(Source):
         return build_lang_page(season, lang, episodes)
 
     def planning(self) -> list[PlanningItem]:
-        return []                  # planning du site pas encore étudié
+        """La semaine en cours (lundi -> dimanche, comme le site l'affiche) ; la suivante le lundi."""
+        referer = self.url("/schedule")
+        items: list[PlanningItem] = []
+        for day_start in parse_schedule_days(self.ajax("/ajax/schedule/page?tz=0", referer)):
+            items += parse_schedule_day(self.ajax(f"/ajax/schedule/date?tz=0&time={day_start}", referer), day_start)
+        return items

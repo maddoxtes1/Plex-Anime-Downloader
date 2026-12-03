@@ -121,6 +121,45 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(pages["va"].path, "/watch/fool-night-faef2?lang=va")
 
 
+WEEK = json.dumps({"status": 200, "result": '<div class="sc-week"><div class="sc-day past" data-time="1795996800" '
+                   'data-label="Mon 30 Nov"></div><div class="sc-day on today" data-time="1796256000" data-label="Thu 3 Dec">'
+                   '</div></div>'})
+DAY = json.dumps({"status": 200, "result": """<div class="items"><a class="item" href="https://anikoto.cz/watch/rilakkuma-qvmgp/ep-35?type=sub">
+  <div class="time" data-tip="8745">00:26</div><div class="ep"><span>Episode 35</span></div>
+  <div class="title d-title" data-jp="Rilakkuma">
+    Rilakkuma
+  </div></a><a class="item" href="https://anikoto.cz/watch/keroro-gunsou-1c327/ep-10?type=dub">
+  <div class="time">23:30</div><div class="title d-title">Keroro Gunsou</div></a></div>"""})
+
+
+@unittest.skipUnless(READY, "dépendances serveur absentes")
+class PlanningTests(unittest.TestCase):
+    def test_day(self):
+        import datetime as dt
+        items = ak.parse_schedule_day(json.loads(DAY)["result"], 1796256000)          # jeu. 3 déc. 00:00 UTC
+        self.assertEqual([(i.key, i.lang, i.episode, i.season_path) for i in items], [
+            ("rilakkuma-qvmgp", "vostfr", 35, "/watch/rilakkuma-qvmgp?lang=vostfr"),
+            ("rilakkuma-qvmgp", "vosten", 35, "/watch/rilakkuma-qvmgp?lang=vosten"),
+            ("keroro-gunsou-1c327", "va", 10, "/watch/keroro-gunsou-1c327?lang=va"),
+            ("keroro-gunsou-1c327", "vastfr", 10, "/watch/keroro-gunsou-1c327?lang=vastfr")])
+        self.assertEqual(items[0].title, "Rilakkuma")
+        self.assertEqual(dt.datetime.fromtimestamp(items[0].release_ts, dt.timezone.utc).strftime("%d %H:%M"), "03 00:26")
+        self.assertEqual(items[0].weekday, 3)                                          # jeudi (heure de Paris)
+        self.assertEqual(items[2].weekday, 4)                                          # 23:30 UTC = vendredi à Paris
+
+    def test_week_calls_each_day(self):
+        calls = []
+
+        def answer(url):
+            calls.append(url)
+            return FakeResponse(WEEK if "schedule/page" in url else DAY)
+        source = ak.AnikotoSource("https://anikoto.cz", FakeFetcher({}), session=FakeSession(answer))
+        self.assertEqual(len(source.planning()), 8)
+        self.assertEqual(calls, ["https://anikoto.cz/ajax/schedule/page?tz=0",
+                                 "https://anikoto.cz/ajax/schedule/date?tz=0&time=1795996800",
+                                 "https://anikoto.cz/ajax/schedule/date?tz=0&time=1796256000"])
+
+
 @unittest.skipUnless(READY, "dépendances serveur absentes")
 class SourceTests(unittest.TestCase):
     def setUp(self):
