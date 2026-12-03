@@ -194,7 +194,7 @@ class AdminPagesTest(unittest.TestCase):
         proxy_id = db.one("SELECT id FROM proxies")["id"]
         self.assertIn("5.181.233.70", self.post(f"/admin/proxies/{proxy_id}/test", {}).get_data(as_text=True))
         self.assertIn("Proxys HTTP", self.http.get("/admin/egresses").get_data(as_text=True))
-        links = db.one("SELECT id FROM crawlers WHERE kind = 'links'")
+        links = db.one("SELECT c.id FROM crawlers c JOIN sources s ON s.id = c.source_id WHERE c.kind = 'links' AND s.name = 'anime-sama'")
         if links:
             self.post(f"/admin/crawlers/{links['id']}", {"proxy_id": str(proxy_id), "delay_ms": "1500", "enabled": "1"})
             self.assertEqual(db.one("SELECT proxy_id FROM crawlers WHERE id = ?", (links["id"],))["proxy_id"], proxy_id)

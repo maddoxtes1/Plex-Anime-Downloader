@@ -290,7 +290,7 @@ def recognize():
     db = _db()
     query = (request.args.get("q") or "").strip()[:100]
     show = request.args.get("show") if request.args.get("show") in ("linked", "new") else "all"
-    src = request.args.get("src") if request.args.get("src") in ("anime-sama", "franime", "nakanime", "both") else ""
+    src = request.args.get("src") if request.args.get("src") in ("anime-sama", "franime", "nakanime", "anikoto", "both") else ""
     page = max(request.args.get("page", 1, type=int) or 1, 1)
     queue, total, pages = [], 0, 1
     if not query:

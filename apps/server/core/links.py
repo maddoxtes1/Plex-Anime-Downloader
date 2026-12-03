@@ -180,4 +180,77 @@ class NakanimeResolver:
         return url
 
 
-RESOLVERS = {"anime-sama": AnimeSamaResolver, "franime": FranimeResolver, "nakanime": NakanimeResolver}
+# --- Anikoto ------------------------------------------------------------------------------------
+
+class AnikotoResolver:
+    """`<data-ids>#<sub|dub>` -> `/ajax/server/list?servers=<data-ids>` (boutons SUB / DUB) ->
+    `/ajax/server?get=<data-link-id>` -> URL MegaPlay. Le serveur « Vidstream-2 » (segments MPEG-TS
+    ordinaires) passe avant « HD-1 / HD-2 » (même vidéo, `?s=tcdn` retiré par mp4mdl). La langue du
+    lien choisit les sous-titres que mp4mdl intègre : `#subs=fr|en|none`."""
+
+    default_delay_ms = 1500
+    PREFERRED = ("e54", "323")         # data-sv-id : Vidstream-2, HD-1 / HD-2
+
+    def __init__(self, base_url: str, proxy_url: str | None = None, session: requests.Session | None = None, **_):
+        self.base_url = base_url.rstrip("/")
+        self.session = session or requests.Session()
+        if proxy_url:
+            self.session.proxies.update({"http": proxy_url, "https": proxy_url})
+        self.session.headers.update({"User-Agent": BROWSER_UA, "X-Requested-With": "XMLHttpRequest",
+                                     "Accept": "application/json, text/javascript, */*; q=0.01"})
+
+    def _ajax(self, path: str, referer: str):
+        try:
+            response = self.session.get(self.base_url + path, headers={"Referer": referer}, timeout=(10, 30))
+        except requests.RequestException as exc:
+            raise NetworkError(str(exc)[:200]) from exc
+        if response.status_code == 429:
+            retry = response.headers.get("Retry-After")
+            raise RateLimited(float(retry) if retry and retry.isdigit() else None)
+        if response.status_code == 403:
+            raise Blocked("HTTP 403")
+        if response.status_code >= 500:
+            raise NetworkError(f"HTTP {response.status_code}")
+        if response.status_code >= 400:
+            raise LinkError(f"HTTP {response.status_code}")
+        try:
+            return json.loads(response.text).get("result")
+        except (ValueError, AttributeError) as exc:
+            raise LinkError(f"réponse inattendue : {response.text[:80]}") from exc
+
+    def resolve(self, link) -> str:
+        import re
+        from urllib.parse import quote, urlparse, urlunparse
+        from apps.server.scrapers.anikoto import VERSIONS
+        ids, _, site_type = str(link["link_key"]).partition("#")
+        version = VERSIONS.get(link["lang"])
+        if not ids or site_type not in ("sub", "dub") or version is None:
+            raise LinkError(f"lien inattendu : {str(link['link_key'])[:60]}")
+        referer = f"{self.base_url}{str(link['season_path']).split('?')[0]}"
+        fragment = self._ajax(f"/ajax/server/list?servers={quote(ids, safe='')}", referer)
+        if not isinstance(fragment, str):
+            raise LinkError("liste des serveurs vide")
+        block = re.search(r'data-type="%s"(.*?)(?:data-type="|$)' % site_type, fragment, re.S)
+        servers = re.findall(r'data-sv-id="([^"]+)"[^>]*data-link-id="([^"]+)"', block.group(1) if block else "")
+        if not servers:
+            raise LinkError(f"aucun serveur {site_type.upper()}")
+        servers.sort(key=lambda s: self.PREFERRED.index(s[0]) if s[0] in self.PREFERRED else len(self.PREFERRED))
+        found = None
+        for _, link_id in servers:
+            result = self._ajax(f"/ajax/server?get={quote(link_id, safe='')}", referer)
+            url = result.get("url") if isinstance(result, dict) else None
+            if isinstance(url, str) and url.startswith("https://"):
+                found = found or url
+                if (urlparse(url).hostname or "").lower() == "megaplay.buzz":
+                    found = url
+                    break
+        if found is None:
+            raise LinkError("aucun lecteur dans les serveurs")
+        parsed = urlparse(found)
+        if (parsed.hostname or "").lower() == "megaplay.buzz":
+            found = urlunparse(parsed._replace(query="", fragment=f"subs={version[1]}"))
+        return found
+
+
+RESOLVERS = {"anime-sama": AnimeSamaResolver, "franime": FranimeResolver, "nakanime": NakanimeResolver,
+             "anikoto": AnikotoResolver}

@@ -145,7 +145,7 @@ class CrawlerTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.db = open_server_db(Path(self.tmp.name) / "server.db")
         CatalogCrawlerManager(self.db).ensure_rows()
-        self.crawler_id = self.db.one("SELECT id FROM crawlers WHERE kind = 'catalog'")["id"]
+        self.crawler_id = self.db.one("SELECT c.id FROM crawlers c JOIN sources s ON s.id = c.source_id WHERE c.kind = 'catalog' AND s.name = 'anime-sama'")["id"]
         self.fetcher = FakeFetcher()
         self.sleeps = []
         # Heure fixe (mercredi 3 h) : à l'heure réelle, une sortie du planning de test peut tomber
@@ -302,7 +302,7 @@ class CataloguePagesTest(unittest.TestCase):
         body["setup_code"] = "TEST-CODE-0000"
         self.http.post("/api/v1/auth/setup", json=body, headers=HEADERS, base_url=f"http://{HOST}")
         db = self.app.config["DB"]
-        crawler_id = db.one("SELECT id FROM crawlers WHERE kind = 'catalog'")["id"]
+        crawler_id = db.one("SELECT c.id FROM crawlers c JOIN sources s ON s.id = c.source_id WHERE c.kind = 'catalog' AND s.name = 'anime-sama'")["id"]
         egress_id = eg.add_egress(db, "direct", "http://flaresolverr:8191")
         eg.record_ok(db, egress_id, None)
         db.execute("UPDATE crawlers SET delay_ms = 0")
@@ -564,7 +564,7 @@ class CataloguePagesTest(unittest.TestCase):
     def test_admin_crawlers(self):
         self.assertEqual(self.http.get("/admin/crawlers").status_code, 200)
         db = self.app.config["DB"]
-        crawler_id = db.one("SELECT id FROM crawlers WHERE kind = 'catalog'")["id"]
+        crawler_id = db.one("SELECT c.id FROM crawlers c JOIN sources s ON s.id = c.source_id WHERE c.kind = 'catalog' AND s.name = 'anime-sama'")["id"]
         egress_id = db.one("SELECT id FROM egresses")["id"]
         response = self.http.post(f"/admin/crawlers/{crawler_id}", data={"egress_id": str(egress_id), "delay_ms": "2500", "enabled": "1"},
                                   headers=HEADERS, base_url=f"http://{HOST}")

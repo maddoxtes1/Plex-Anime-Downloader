@@ -75,7 +75,7 @@ class AutoDownloadTest(unittest.TestCase):
     def test_followed_links_first(self):
         old = self.add_episode(1, 1)              # plus ancien dans la file
         followed = self.add_episode(2, 1)
-        crawler = self.db.one("SELECT id FROM crawlers WHERE kind = 'links'")["id"]
+        crawler = self.db.one("SELECT c.id FROM crawlers c JOIN sources s ON s.id = c.source_id WHERE c.kind = 'links' AND s.name = 'anime-sama'")["id"]
         self.assertEqual(resolve.claim(self.db, 1, crawler)["id"], old)
         resolve.release(self.db, old)
         self.follow()

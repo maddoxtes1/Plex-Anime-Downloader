@@ -8,7 +8,7 @@ from .naming import (
     validate_format, validate_library_folder,
 )
 
-LANGS = ("vf", "vostfr", "vqc", "va", "vkr", "vcn")
+LANGS = ("vf", "vostfr", "vosten", "vqc", "va", "vastfr", "vkr", "vcn")
 _TIME = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 MAX_LIBRARIES = 20
 # Catégories d'une bibliothèque (D53) : séries, OAV (+ spéciaux), films. Sans réglage : les trois.

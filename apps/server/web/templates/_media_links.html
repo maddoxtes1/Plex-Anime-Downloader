@@ -3,7 +3,7 @@
 <img class="{{ cls }}" src="{{ url_for('static', filename='img/sources/' ~ name ~ ('.svg' if name == 'anilist' else '.png')) }}" alt="" loading="lazy">
 {%- endmacro %}
 
-{% set SITE_NAMES = {"anilist": "AniList", "anime-sama": "Anime-Sama", "franime": "FrAnime", "nakanime": "Nakanime"} %}
+{% set SITE_NAMES = {"anilist": "AniList", "anime-sama": "Anime-Sama", "franime": "FrAnime", "nakanime": "Nakanime", "anikoto": "Anikoto"} %}
 
 {# Bouton vers un site, avec son logo. #}
 {% macro site_button(name, url, cls="button ghost site-button") -%}

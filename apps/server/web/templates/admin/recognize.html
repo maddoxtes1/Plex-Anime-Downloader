@@ -56,7 +56,7 @@
         {% endfor %}
       </span>
       <span class="cl-filter">
-        {% for key in ("", "anime-sama", "franime", "nakanime", "both") %}
+        {% for key in ("", "anime-sama", "franime", "nakanime", "anikoto", "both") %}
         <a href="{{ qs({'src': key, 'page': ''}) }}" {% if src == key %}class="on"{% endif %}><span>{{ t("ad.rc.src." ~ (key or "all")) }}</span></a>
         {% endfor %}
       </span>

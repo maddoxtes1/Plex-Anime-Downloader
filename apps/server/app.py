@@ -88,7 +88,7 @@ def create_app(env: Env | None = None, start_local_client: bool = True,
         return Markup('<time datetime="{}" data-local-time>{} UTC</time>'.format(
             _time.strftime("%Y-%m-%dT%H:%M:%SZ", utc), _time.strftime("%H:%M", utc)))
 
-    LANG_ORDER = ("vostfr", "vf", "vf1", "vf2", "vqc", "va", "vj", "vkr", "vcn", "var")
+    LANG_ORDER = ("vostfr", "vf", "vf1", "vf2", "vqc", "vosten", "va", "vastfr", "vj", "vkr", "vcn", "var")
 
     @app.template_filter("langsort")
     def _langsort(langs):

@@ -54,7 +54,7 @@ class LinksTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.db = open_server_db(Path(self.tmp.name) / "server.db")
         CatalogCrawlerManager(self.db).ensure_rows()
-        self.crawler_id = self.db.one("SELECT id FROM crawlers WHERE kind = 'links'")["id"]
+        self.crawler_id = self.db.one("SELECT c.id FROM crawlers c JOIN sources s ON s.id = c.source_id WHERE c.kind = 'links' AND s.name = 'anime-sama'")["id"]
         self.db.execute("UPDATE crawlers SET delay_ms = 0")
         # Plan v3 : une page de site, une saison reconnue, trois liens dans la file de résolution.
         page_id = sites.store_page(self.db, 1, SeriesDetails(key="a", title="A", path="/catalogue/a/", seasons=[]))

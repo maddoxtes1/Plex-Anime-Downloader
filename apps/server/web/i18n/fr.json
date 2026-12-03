@@ -1036,5 +1036,9 @@
   "source.nakanime": "Nakanime",
   "ad.rc.src.nakanime": "Nakanime",
   "egress.fails": "{n} échec(s)",
-  "egress.last_fail": "dernier"
+  "egress.last_fail": "dernier",
+  "source.anikoto": "Anikoto",
+  "ad.rc.src.anikoto": "Anikoto",
+  "lang.vosten": "VOSTEN",
+  "lang.vastfr": "VASTFR"
 }
