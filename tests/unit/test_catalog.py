@@ -581,6 +581,14 @@ class CataloguePagesTest(unittest.TestCase):
         self.http.post(f"/admin/crawlers/{franime}", data={"egress_id": str(egress_id), "delay_ms": "12000", "enabled": "1"},
                        headers=HEADERS, base_url=f"http://{HOST}")
         self.assertEqual(db.one("SELECT egress_id FROM crawlers WHERE id = ?", (franime,))["egress_id"], egress_id)
+        # Stats en direct : seulement les chiffres, en hx-swap-oob, un bloc par crawler et par source.
+        page = self.http.get("/admin/crawlers").get_data(as_text=True)
+        self.assertIn("/admin/crawlers/live", page)
+        live = self.http.get("/admin/crawlers/live").get_data(as_text=True)
+        self.assertIn(f'id="crawler-meta-{crawler_id}" hx-swap-oob="true"', live)
+        self.assertIn(f'id="crawler-dot-{franime}"', live)
+        self.assertIn('id="src-kpis-', live)
+        self.assertNotIn("<form", live)
 
 
 if __name__ == "__main__":

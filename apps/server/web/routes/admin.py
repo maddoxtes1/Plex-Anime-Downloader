@@ -231,9 +231,7 @@ def settings():
                            modes=REGISTRATION_MODES), (400 if errors else 200)
 
 
-@bp.get("/crawlers")
-@admin_required
-def crawlers():
+def _crawlers_data():
     from apps.server.core.catalog import crawler_cursor
     db = _db()
     rows = db.all("SELECT c.*, s.name AS source_name FROM crawlers c JOIN sources s ON s.id = c.source_id "
@@ -245,10 +243,27 @@ def crawlers():
     sources = db.all("SELECT id, name FROM sources WHERE name IN (%s)" % ",".join("?" * len(links.RESOLVERS)),
                      tuple(links.RESOLVERS))
     from apps.server.core import admin_stats
-    every, age = admin_stats.cached_progress()            # calculé en fond (quelques secondes sur une grosse base)
-    progress = {s["id"]: (every or {}).get(s["id"]) or resolve.EMPTY_PROGRESS for s in sources}
+    every, age = admin_stats.cached_progress()            # bonnes / mortes : calculé en fond (plus cher)
+    live = admin_stats.live_progress(db)                  # file, débit, dernier lien : en direct
+    progress = {s["id"]: live.get(s["id"]) or resolve.EMPTY_PROGRESS for s in sources}
+    return items, sources, progress, every, age
+
+
+@bp.get("/crawlers")
+@admin_required
+def crawlers():
+    items, sources, progress, every, age = _crawlers_data()
     return render_template("admin/crawlers.html", crawlers=items, link_sources=sources, progress=progress,
                            progress_ready=every is not None, progress_age=int(age or 0), **egress_context())
+
+
+@bp.get("/crawlers/live")
+@admin_required
+def crawlers_live():
+    """Stats des crawlers (toutes les 5 s) : seulement les chiffres, en hx-swap-oob."""
+    items, sources, progress, _, _ = _crawlers_data()
+    return render_template("admin/_crawlers_live_response.html", crawlers=items, link_sources=sources,
+                           progress=progress)
 
 
 

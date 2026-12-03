@@ -1,0 +1,36 @@
+{# Morceaux de la page Crawlers qui bougent : rendus dans la page, puis renvoyés toutes les 5 s
+   (hx-swap-oob, par id) sans toucher aux formulaires en cours d'édition. #}
+{% macro source_kpis(s, p, oob=False) %}
+<div class="ad-kpis" id="src-kpis-{{ s.id }}"{% if oob %} hx-swap-oob="true"{% endif %}>
+  <div class="ad-kpi"><span class="ad-kpi-value ad-good">{{ p.get("ok", 0)|thousands }}</span><span class="muted small">{{ t("crawlers.links_ok", source=s.name) }}</span></div>
+  <div class="ad-kpi"><span class="ad-kpi-value">{{ p.get("pending", 0)|thousands }}</span><span class="muted small">{{ t("crawlers.links_pending") }}</span></div>
+  <div class="ad-kpi"><span class="ad-kpi-value {% if p.get('dead') %}ad-bad{% endif %}">{{ p.get("dead", 0)|thousands }}</span><span class="muted small">{{ t("crawlers.links_dead") }}</span></div>
+  <div class="ad-kpi"><span class="ad-kpi-value">{{ p.get("last_hour", 0)|thousands }}</span><span class="muted small">{{ t("crawlers.links_hour") }}</span></div>
+</div>
+{% endmacro %}
+
+{% macro crawler_dot(c, oob=False) %}
+<span id="crawler-dot-{{ c.id }}" class="ad-dot-wrap {{ 'ok' if c.enabled and not c.cursor.last_error else ('warn' if c.enabled else 'bad') }}"{% if oob %} hx-swap-oob="true"{% endif %}><span class="ad-dot" aria-hidden="true"></span></span>
+{% endmacro %}
+
+{% macro crawler_meta(c, progress, oob=False) %}
+<div class="ad-crawler-meta small muted" id="crawler-meta-{{ c.id }}"{% if oob %} hx-swap-oob="true"{% endif %}>
+  {% set cur = c.cursor %}
+  {% if c.kind == "links" %}{% set p = progress.get(c.source_id) %}
+  {% if p %}<span>{{ t("crawlers.rate", n=p.per_min) }}</span>
+  {% if p.eta_hours %}<span>{{ t("crawlers.eta", h=p.eta_hours) }}</span>{% endif %}
+  {% if p.last_at %}<span>{{ t("crawlers.last_link") }} {{ p.last_at|datetime }} ({{ p.last_host }})</span>{% endif %}{% endif %}
+  {% else %}
+  <span>{{ t("crawlers.position", page=cur.page or 1, last=cur.last_page or "?", index=cur.index or 0) }}</span>
+  {% if cur.last_item %}<span>{{ t("crawlers.last_item") }} {{ cur.last_item }}</span>{% endif %}
+  {% if cur.last_planning %}<span>{{ t("crawlers.last_planning") }} {{ cur.last_planning|datetime }}</span>{% endif %}
+  {% if cur.laps %}<span>{{ t("crawlers.laps", n=cur.laps) }}</span>{% endif %}
+  {% endif %}
+  {% if cur.last_error %}<span class="error-text">{{ cur.last_error }}</span>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro live_fragment(crawlers, link_sources, progress) %}
+{% for s in link_sources %}{{ source_kpis(s, progress[s.id], oob=True) }}{% endfor %}
+{% for c in crawlers %}{{ crawler_dot(c, oob=True) }}{{ crawler_meta(c, progress, oob=True) }}{% endfor %}
+{% endmacro %}

@@ -152,6 +152,35 @@ def _progress(db: Database, now: int) -> dict[int, dict]:
     return out
 
 
+def live_progress(db: Database, now: int | None = None) -> dict[int, dict]:
+    """Ce qui bouge (file, débit, dernier lien), lu en quelques ms grâce aux index : pour la page
+    Crawlers rafraîchie en direct. Les URL bonnes / mortes (plus chères) viennent du calcul en fond."""
+    now = int(time.time()) if now is None else now
+    every, _ = cached_progress()
+    out = {k: dict(v) for k, v in (every or {}).items()}
+    blank = lambda: {"ok": 0, "dead": 0, "pending": 0, "new": 0, "recheck": 0, "last_hour": 0, "per_min": 0,
+                     "eta_hours": None, "last_host": None, "last_at": None}
+    for p in out.values():
+        p.update(pending=0, new=0, recheck=0, last_hour=0, per_min=0, eta_hours=None)
+    # Compter la file (des centaines de milliers de lignes) coûte ~1 s : refait toutes les 30 s seulement.
+    queue = _cached("queue", lambda: db.all("SELECT source_id AS s, COUNT(*) AS n, IFNULL(SUM(first_time), 0) AS new "
+                                            "FROM resolve_queue WHERE source_id IS NOT NULL GROUP BY source_id"), 30)
+    for r in queue:
+        out.setdefault(r["s"], blank()).update(pending=r["n"], new=r["new"], recheck=r["n"] - r["new"])
+    for r in db.all(f"SELECT sp.source_id AS s, COUNT(*) AS hour, SUM(lk.resolved_at > ?) AS five, "
+                    f"MAX(lk.resolved_at) AS last FROM link_keys lk {_LINK_SOURCE} WHERE lk.resolved_at > ? "
+                    f"GROUP BY sp.source_id", (now - 300, now - 3600)):
+        p = out.setdefault(r["s"], blank())
+        p.update(last_hour=r["hour"], per_min=round((r["five"] or 0) / 5, 1))
+        last = db.one(f"SELECT lk.host FROM link_keys lk {_LINK_SOURCE} WHERE lk.resolved_at = ? AND sp.source_id = ? "
+                      "LIMIT 1", (r["last"], r["s"]))
+        p.update(last_at=r["last"], last_host=last["host"] if last else p.get("last_host"))
+    for p in out.values():
+        if p["per_min"]:
+            p["eta_hours"] = round(p["pending"] / p["per_min"] / 60, 1)
+    return out
+
+
 def start_warmer(db: Database, hub=None, db_path: Path | None = None, every: int = 25) -> None:
     """Chiffres de l'admin préparés en fond : la vue d'ensemble et les pages s'ouvrent sans attendre."""
     import threading
