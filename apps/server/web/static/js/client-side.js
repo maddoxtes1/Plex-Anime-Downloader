@@ -7,10 +7,12 @@
 
   // Ce script est dans la page, avant client-state.js (en bas de base.html) : il attend que tous
   // les scripts soient chargés, sinon PadClientState n'existe pas encore et rien ne s'affiche.
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", start);
-  } else {
+  // (Un script « defer » tourne quand readyState vaut déjà « interactive » : on attend PadClientState
+  // lui-même, pas l'état du document. DOMContentLoaded part après tous les scripts « defer ».)
+  if (window.PadClientState) {
     start();
+  } else {
+    document.addEventListener("DOMContentLoaded", start);
   }
 
   function start() {
