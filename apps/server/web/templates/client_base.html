@@ -6,9 +6,11 @@
 #}
 {% block content %}
 {% set active = self.client_tab()|trim %}
+{# Le serveur sait qui est propriétaire : il voit tout d'office (les autres attendent la copie chiffrée). #}
+{% set hide = '' if client.owner_id == g.user.id else ' hidden' %}
 {% macro side_link(active, endpoint, key, tab, icon, need=None, count=None) %}
 <a href="{{ url_for(endpoint, client_id=client.id) }}" class="client-side-link" {% if tab == active %}aria-current="page"{% endif %}
-   {% if need %}data-need="{{ need }}" hidden{% endif %}>
+   {% if need %}data-need="{{ need }}"{{ hide }}{% endif %}>
   <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">{{ icon|safe }}</svg>
   <span>{{ t(key) }}</span>
   {% if count %}<span class="count-badge" {{ count }} hidden></span>{% endif %}
@@ -25,10 +27,10 @@
       {{ side_link(active, "pages.client_requests", "nav.requests", "requests", '<path d="M4 6h16v10H8l-4 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>', need="request auto_approve manage_queue", count="data-requests-count") }}
       {{ side_link(active, "pages.client_history", "nav.history", "history", '<circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 8v4l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>') }}
       {{ side_link(active, "pages.client_follows", "nav.follows", "follows", '<path d="M12 20s-7-4.5-7-10a4 4 0 017-2.5A4 4 0 0119 10c0 5.5-7 10-7 10z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>', need="manage_queue") }}
-      <hr data-need="manage_client" hidden>
+      <hr data-need="manage_client"{{ hide }}>
       {{ side_link(active, "pages.client_library", "nav.library", "library", '<path d="M5 4v16M10 4v16M15 5l4 15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>', need="manage_client") }}
       {{ side_link(active, "pages.client_approval", "nav.approval", "approval", '<path d="M5 12l4 4 10-10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>', need="manage_client", count="data-approval-count") }}
-      <hr data-need="manage_client" hidden>
+      <hr data-need="manage_client"{{ hide }}>
       {{ side_link(active, "pages.client_settings", "nav.settings", "settings", '<path d="M4 7h10M18 7h2M4 17h4M12 17h8M14 5v4M8 15v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>', need="manage_client") }}
     </nav>
   </aside>

@@ -5,6 +5,15 @@
 (function () {
   "use strict";
 
+  // Ce script est dans la page, avant client-state.js (en bas de base.html) : il attend que tous
+  // les scripts soient chargés, sinon PadClientState n'existe pas encore et rien ne s'affiche.
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", start);
+  } else {
+    start();
+  }
+
+  function start() {
   const S = window.PadClientState;
   const side = document.querySelector("[data-client-side]");
   if (!S || !side) return;
@@ -47,4 +56,5 @@
 
   S.onChange(apply);
   S.get();
+  }
 })();

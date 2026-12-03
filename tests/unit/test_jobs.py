@@ -219,6 +219,10 @@ class JobsEndToEndTest(ClientServerTest):
         # Pages du client (barre de gauche) et infos du catalogue pour les ID de sa copie.
         for tab in ("", "/requests", "/history", "/follows", "/library", "/approval", "/members"):
             self.assertEqual(self.session.get(f"{self.base}/clients/{cid}{tab}").status_code, 200, tab)
+        # Propriétaire : toutes les sections de la barre, sans attendre la copie chiffrée.
+        side = self.session.get(f"{self.base}/clients/{cid}/settings").text
+        self.assertIn('data-need="manage_client">', side)
+        self.assertNotIn('data-need="manage_client" hidden', side)
         meta = self.session.get(f"{self.base}/clients/{cid}/meta?f={self.franchise}&m=1&e=999").json()
         self.assertEqual(meta["franchises"][str(self.franchise)]["title"], "Fool Night")
         self.assertEqual(meta["works"]["1"]["label"], "Saison 1")
