@@ -21,12 +21,14 @@ mais jamais envoyés aux clients (comme pour les autres sources).
 """
 from __future__ import annotations
 
+import datetime as dt
 import html
 import json
 import re
 import threading
 import time
 from dataclasses import dataclass
+from zoneinfo import ZoneInfo
 from urllib.parse import unquote, urlparse
 
 import requests
@@ -56,6 +58,8 @@ _SEASON_NAME = [(re.compile(r"\b(?:oav|ova)s?\b", re.I), "ova"),
                 (re.compile(r"\bfilms?\b|\bmovies?\b", re.I), "film"),
                 (re.compile(r"\bsp[ée]cials?\b", re.I), "special")]
 LABELS = {"tv": "Saison", "ova": "OAV", "film": "Film", "special": "Spécial"}
+SITE_TZ = ZoneInfo("Europe/Paris")              # `releaseTime` « 14:00 » sans fuseau : heure de Paris
+AVAILABLE_DELAY = dt.timedelta(minutes=20)       # le site affiche « Dispo vers 14:20 » pour une sortie à 14:00
 
 
 class RefusedError(FetchError):
@@ -232,6 +236,108 @@ def build_lang_page(season: NakanimeSeasonRef, lang: str,
     sep = "&" if "?" in season.path else "?"
     return SeasonLangPage(lang=lang, path=f"{season.path}{sep}lang={lang}", available_langs=available,
                           jeton=None, episodes=episodes)
+
+
+# --- Planning ---------------------------------------------------------------------------
+
+def week_bounds(now: float) -> tuple[dt.date, dt.date]:
+    """Lundi et dimanche de la semaine en cours : le site planifie loin, on ne garde que la semaine
+    (le lundi suivant, l'appel suivant prend la nouvelle)."""
+    today = dt.datetime.fromtimestamp(now, SITE_TZ).date()
+    monday = today - dt.timedelta(days=today.weekday())
+    return monday, monday + dt.timedelta(days=6)
+
+
+def _first(row: dict, *keys):
+    for key in keys:
+        value = row.get(key)
+        if value not in (None, "", []):
+            return value
+    return None
+
+
+def iter_releases(obj, day=None):
+    """Toutes les sorties d'une réponse de `/api/schedule`, avec le jour du groupe qui les contient.
+    Forme constatée (2026-12-03) : `{days: [{date, episodes: [{id, number, title, seasonNumber,
+    languages, anime: {id, title, posterUrl, releaseTime: "07:45"}}]}]}` (tolérant : liste plate aussi)."""
+    if isinstance(obj, list):
+        for value in obj:
+            yield from iter_releases(value, day)
+    elif isinstance(obj, dict):
+        anime = obj.get("anime") if isinstance(obj.get("anime"), dict) else {}
+        if obj.get("animeId") is not None or anime.get("id") is not None:
+            yield obj, day
+            return
+        if isinstance(obj.get("date"), str) and any(isinstance(v, list) for v in obj.values()):
+            day = obj["date"]
+        for value in obj.values():
+            if isinstance(value, (list, dict)):
+                yield from iter_releases(value, day)
+
+
+def _release_time(row: dict, day: str | None) -> dt.datetime | None:
+    """`releaseTime` / `releaseAt` / `airingAt` : ISO (avec fuseau), timestamp, ou « HH:MM » + jour."""
+    value = _first(row, "releaseAt", "releasedAt", "airingAt", "releaseDate", "releaseTime", "date")
+    if isinstance(value, (int, float)) and value > 10**9:
+        return dt.datetime.fromtimestamp(value / 1000 if value > 10**11 else value, SITE_TZ)
+    if not isinstance(value, str):
+        return None
+    text = value.strip()
+    try:
+        parsed = dt.datetime.fromisoformat(text.replace("Z", "+00:00"))
+        return parsed if parsed.tzinfo else parsed.replace(tzinfo=SITE_TZ)
+    except ValueError:
+        pass
+    match = re.match(r"^(\d{1,2})[:h](\d{2})", text)
+    date = row.get("date") if isinstance(row.get("date"), str) else day
+    if match and date:
+        try:
+            base = dt.date.fromisoformat(date[:10])
+        except ValueError:
+            return None
+        return dt.datetime(base.year, base.month, base.day, int(match.group(1)), int(match.group(2)), tzinfo=SITE_TZ)
+    return None
+
+
+def parse_schedule(data, monday: dt.date, sunday: dt.date) -> list[PlanningItem]:
+    items: list[PlanningItem] = []
+    seen = set()
+    for row, day in iter_releases(data):
+        anime = row.get("anime") if isinstance(row.get("anime"), dict) else {}
+        try:
+            anime_id = int(_first(row, "animeId") or anime.get("id"))
+        except (TypeError, ValueError):
+            continue
+        when = _release_time(row, day) or (_release_time(anime, day) if anime else None)
+        if when is None:
+            continue
+        local = when.astimezone(SITE_TZ)
+        if not monday <= local.date() <= sunday:
+            continue
+        episode_obj = row.get("episode") if isinstance(row.get("episode"), dict) else {}
+        season = _first(row, "seasonNumber") or episode_obj.get("seasonNumber") or 1
+        number = _first(row, "episodeNumber", "number") or episode_obj.get("number") or (
+            row.get("episode") if isinstance(row.get("episode"), int) else None)
+        try:
+            season, number = int(season), int(number) if number is not None else None
+        except (TypeError, ValueError):
+            continue
+        langs = row.get("languages") or row.get("language") or anime.get("languages") or ["VOSTFR"]
+        langs = [langs] if isinstance(langs, str) else langs
+        title = str(_first(anime, "title", "name") or _first(row, "animeTitle", "title") or anime_id)
+        poster = _first(anime, "posterUrl", "poster", "image") or _first(row, "posterUrl", "thumb")
+        for raw in langs:
+            lang = LANGS.get(str(raw.get("code") if isinstance(raw, dict) else raw).strip().lower())
+            if lang is None or (anime_id, season, number, lang) in seen:
+                continue
+            seen.add((anime_id, season, number, lang))
+            items.append(PlanningItem(
+                weekday=local.weekday(), key=str(anime_id), title=title,
+                season_path=f"/anime/{anime_id}/season/{season}?lang={lang}", lang=lang,
+                release_ts=int((when + AVAILABLE_DELAY).timestamp()),
+                image_url=poster if isinstance(poster, str) and poster.startswith("https://") else None,
+                season_label=f"S{season}", episode=number))
+    return items
 
 
 # --- Cache des lecteurs (entre deux tours : une page Flaresolverr par épisode coûte cher) ----
@@ -446,5 +552,27 @@ class NakanimeSource(Source):
                      ", ".join(page.available_langs) or "aucune langue")
         return page
 
+    def api_get(self, path: str):
+        self.pacer.wait()
+        try:
+            response = self.session.get(self.base_url + path, headers={"Referer": self.url("/schedule")},
+                                        timeout=(10, 30))
+        except requests.RequestException as exc:
+            raise FetchError(str(exc)[:200]) from exc
+        if response.status_code == 429:
+            raise BlockedError(f"HTTP 429 sur {path}")
+        if response.status_code >= 400:
+            raise FetchError(f"HTTP {response.status_code} sur {path}")
+        return parse_api(response.content, response.headers.get("x-enc") == "1")
+
     def planning(self) -> list[PlanningItem]:
-        return []                  # planning du site pas encore étudié
+        """Page Calendrier : `GET /api/schedule?from=<lundi>&to=<dimanche>` (route lue dans le script
+        de la page). Le site planifie plusieurs semaines : on ne garde que la semaine en cours."""
+        monday, sunday = week_bounds(self.clock())
+        data = self.api_get(f"/api/schedule?from={monday.isoformat()}&to={sunday.isoformat()}")
+        items = parse_schedule(data, monday, sunday)
+        if not items:
+            log.warning("[nakanime] planning vide, réponse reçue : %s", json.dumps(data, ensure_ascii=False)[:600])
+        else:
+            log.info("[nakanime] planning : %d sortie(s) du %s au %s", len(items), monday, sunday)
+        return items

@@ -188,6 +188,69 @@ class ParserTests(unittest.TestCase):
 
 
 @unittest.skipUnless(READY, "dépendances serveur absentes")
+class PlanningTests(unittest.TestCase):
+    def test_week_bounds(self):
+        import datetime as dt
+        now = dt.datetime(2026, 12, 2, 12, 0, tzinfo=nk.SITE_TZ).timestamp()     # mercredi
+        self.assertEqual(nk.week_bounds(now), (dt.date(2026, 11, 30), dt.date(2026, 12, 6)))
+
+    def test_grouped_by_day(self):
+        import datetime as dt
+        data = {"days": [
+            {"date": "2026-12-02", "releases": [
+                {"animeId": 1266, "anime": {"title": "Sasaki and Peeps", "posterUrl": "https://img/x.jpg"},
+                 "seasonNumber": 2, "episode": {"number": 9}, "releaseTime": "14:20", "languages": ["VOSTFR"]},
+                {"animeId": 33, "anime": {"title": "Moi quand je me réincarne en épée"}, "seasonNumber": 2,
+                 "episodeNumber": 10, "releaseTime": "16:50", "languages": ["VOSTFR", "VF", "VA"]}]},
+            {"date": "2026-12-08", "releases": [                                  # semaine suivante : ignorée
+                {"animeId": 5, "anime": {"title": "Plus tard"}, "seasonNumber": 1, "episodeNumber": 1,
+                 "releaseTime": "10:00", "languages": ["VOSTFR"]}]}]}
+        items = nk.parse_schedule(data, dt.date(2026, 11, 30), dt.date(2026, 12, 6))
+        self.assertEqual([(i.key, i.weekday, i.lang, i.season_path, i.episode, i.season_label) for i in items], [
+            ("1266", 2, "vostfr", "/anime/1266/season/2?lang=vostfr", 9, "S2"),
+            ("33", 2, "vostfr", "/anime/33/season/2?lang=vostfr", 10, "S2"),
+            ("33", 2, "vf", "/anime/33/season/2?lang=vf", 10, "S2")])
+        when = dt.datetime.fromtimestamp(items[0].release_ts, nk.SITE_TZ)
+        self.assertEqual((when.day, when.hour, when.minute), (2, 14, 40))      # + 20 min : « Dispo vers »
+        self.assertEqual(items[0].image_url, "https://img/x.jpg")
+
+    def test_real_shape(self):
+        import datetime as dt
+        data = {"days": [{"date": "2026-11-30", "episodes": [
+            {"id": 190824, "number": 43, "title": "My Partner", "seasonNumber": 1, "languages": ["VOSTFR"],
+             "anime": {"id": 2663, "slug": "star-detective-precure", "title": "Star Detective PreCure!",
+                       "posterUrl": "https://image.tmdb.org/t/p/w500/z.jpg", "releaseTime": "07:45"}}]}]}
+        items = nk.parse_schedule(data, dt.date(2026, 11, 30), dt.date(2026, 12, 6))
+        self.assertEqual([(i.key, i.weekday, i.lang, i.episode, i.title) for i in items],
+                         [("2663", 0, "vostfr", 43, "Star Detective PreCure!")])
+        when = dt.datetime.fromtimestamp(items[0].release_ts, nk.SITE_TZ)
+        self.assertEqual((when.day, when.hour, when.minute), (30, 8, 5))
+
+    def test_flat_iso_list(self):
+        import datetime as dt
+        data = {"data": [{"anime": {"id": 7, "title": "X"}, "seasonNumber": 1, "episodeNumber": 3,
+                          "releaseAt": "2026-12-05T13:30:00Z", "languages": [{"code": "vf"}]}]}
+        items = nk.parse_schedule(data, dt.date(2026, 11, 30), dt.date(2026, 12, 6))
+        self.assertEqual([(i.key, i.weekday, i.lang) for i in items], [("7", 5, "vf")])
+        self.assertEqual(dt.datetime.fromtimestamp(items[0].release_ts, nk.SITE_TZ).hour, 14)   # 13:30 UTC = 14:30 Paris
+
+    def test_planning_calls_the_week(self):
+        import datetime as dt
+        session = FakeSession({})
+        answer = {"days": [{"date": "2026-12-03", "releases": [
+            {"animeId": 9, "anime": {"title": "Y"}, "seasonNumber": 1, "episodeNumber": 2, "releaseTime": "20:00",
+             "languages": ["VOSTFR"]}]}]}
+        calls = []
+        session.get = lambda url, headers=None, timeout=None: calls.append(url) or FakeResponse(nk.xor_stream(
+            json.dumps(answer).encode(), 0x33, 0x44))
+        source = nk.NakanimeSource("https://nakanime.tv", FlaresolverrFetcher(FakeClient({})), session=session,
+                                   clock=lambda: dt.datetime(2026, 12, 2, 9, 0, tzinfo=nk.SITE_TZ).timestamp())
+        items = source.planning()
+        self.assertEqual(calls, ["https://nakanime.tv/api/schedule?from=2026-11-30&to=2026-12-06"])
+        self.assertEqual([(i.key, i.weekday) for i in items], [("9", 3)])
+
+
+@unittest.skipUnless(READY, "dépendances serveur absentes")
 class SourceTests(unittest.TestCase):
     def setUp(self):
         nk.clear_cache()
